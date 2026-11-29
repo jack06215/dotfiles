@@ -27,7 +27,7 @@ daily actions do not use the prefix: they are on `Alt` keys.
 | [`tmux.conf`](tmux.conf) | The config. |
 | [`TUTORIAL.md`](TUTORIAL.md) | A guide to this config for a tmux beginner, with a full key reference. |
 | [`which-key.yaml`](which-key.yaml) | The menu for `prefix`, then `Space`. The plugin reads its config only from its own folder, so `tmux.conf` links this file there. After an edit, press `prefix`, then `r`. The file header gives two quoting rules. If you break one, the menu fails without an error. |
-| [`executable_dev-workspace.sh`](executable_dev-workspace.sh) | Makes or attaches a four-pane coding session: an editor above a strip of logs, shell and server panes. The first WezTerm tab runs it. `-r` deletes the session and makes it again. |
+| [`executable_dev-workspace.sh`](executable_dev-workspace.sh) | Makes or attaches a three-pane coding session: an editor above a strip with a logs pane and a shell pane. The first WezTerm tab runs it. `-r` deletes the session and makes it again. |
 | [`agent-hatch/`](agent-hatch/) | The plugin behind `prefix`, then `y` and `u`. It is a fork of craftzdog/tmux-claude-hatch (MIT). Each agent's hooks write the agent status on its pane, so one picker covers all agents. |
 
 ## Plugins
