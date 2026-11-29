@@ -1,16 +1,16 @@
 #!/bin/sh
-# Create (or re-attach to) the "opal" coding workspace: a four-pane
-# arrangement of a full-width editor over a strip of logs, shell and srv.
+# Create (or re-attach to) the "opal" coding workspace: a three-pane
+# arrangement of a full-width editor over a strip of logs and shell.
 #
 #   +-------------------------------------------+
 #   |                                           |
 #   |                 1 editor                  |
 #   |                100% x 85%                 |
 #   |                                           |
-#   +------+----------------------------+-------+
-#   | 2    |          3 shell           | 4 srv |  <- full width, 15% tall
-#   | logs |                            |       |
-#   +------+----------------------------+-------+
+#   +---------------------+---------------------+
+#   |       2 logs        |       3 shell       |  <- full width, 15% tall
+#   |                     |                     |
+#   +---------------------+---------------------+
 #
 # Usage:
 #   dev-workspace.sh [-r] [session-name] [directory]
@@ -32,11 +32,11 @@
 #
 # Optional auto-start commands (empty by default — panes are plain shells):
 #   TMUX_WS_EDITOR=nvim   TMUX_WS_SHELL=...
-#   TMUX_WS_LOGS='...'    TMUX_WS_SRV='kubectl port-forward ...'
+#   TMUX_WS_LOGS='...'
 #
 # Sizes: the strip is 15% of the height and spans the full width, and the editor
-# takes everything above it. Inside the strip, srv is 15% of the width (at least
-# 30 columns) and logs is 15% of what is left after srv.
+# takes everything above it. Inside the strip, logs and shell each take half of
+# the width.
 #
 # WHY THE SIZES ARE RE-APPLIED ON EVERY ATTACH (relayout + set-hook, below):
 # splitting at build time is not enough. WezTerm spawns this tab at its default
@@ -44,8 +44,8 @@
 # matter how big the display is. tmux then *scales* the finished layout when the
 # client attaches at the real size rather than re-deriving it, and the result is
 # proportionally wrong in a way no amount of care in the splits can prevent:
-# a 318x94 window came out with the editor at 168x52 (53% of the width) instead
-# of 270x83 (85%), because the 30-column floor was 37% of an 80-column window.
+# the 5-line floor of the strip is 21% of a 24-line window, so after scaling
+# the strip of a 94-line window is about 20 lines tall instead of 14 (15%).
 # Re-deriving on client-attached and client-resized fixes that, and also means
 # moving between a laptop screen and an external monitor re-normalizes instead
 # of accumulating drift.
@@ -86,8 +86,6 @@ relayout() {
   # Below this there is no arrangement worth forcing; leave tmux's own alone.
   [ "$w" -ge 60 ] && [ "$h" -ge 20 ] || return 0
 
-  srv_w=$((w * 15 / 100))
-  [ "$srv_w" -ge 30 ] || srv_w=30
   bottom_h=$((h * 15 / 100))
   [ "$bottom_h" -ge 5 ] || bottom_h=5
 
@@ -96,15 +94,14 @@ relayout() {
   editor_h=$((h - bottom_h - 2))
 
   set -- $ids
-  # $1 editor  $2 logs  $3 shell  $4 srv
-  # A session built with the old six-pane layout records six ids; leave it alone
-  # until it is rebuilt with -r.
-  [ $# -eq 4 ] || return 0
+  # $1 editor  $2 logs  $3 shell
+  # A session built with a different layout records a different number of ids;
+  # leave it alone until it is rebuilt with -r.
+  [ $# -eq 3 ] || return 0
 
   tmux resize-pane -t "$1" -y "$editor_h"
-  tmux resize-pane -t "$4" -x "$srv_w"
-  # -1 for the border between shell and srv.
-  tmux resize-pane -t "$2" -x $(((w - srv_w - 1) * 15 / 100))
+  # -1 for the border between logs and shell.
+  tmux resize-pane -t "$2" -x $(((w - 1) / 2))
 }
 
 # Hook entry point. Kept before the interactive path so it never tries to attach.
@@ -170,21 +167,18 @@ if ! tmux has-session -t "=$session" 2> /dev/null; then
   trap 'tmux kill-session -t "=$session" 2> /dev/null || true' EXIT
 
   # The strip is split off the untouched window first, so it runs the full
-  # width; srv and logs then divide only the strip.
-  shell=$(tmux split-window -t "$editor" -v -c "$start_dir" -P -F '#{pane_id}')
-  srv=$(tmux split-window -t "$shell" -h -c "$start_dir" -P -F '#{pane_id}')
-  # -b puts the new pane before the target, i.e. to its left.
-  logs=$(tmux split-window -t "$shell" -h -b -c "$start_dir" -P -F '#{pane_id}')
+  # width; shell then divides only the strip.
+  logs=$(tmux split-window -t "$editor" -v -c "$start_dir" -P -F '#{pane_id}')
+  shell=$(tmux split-window -t "$logs" -h -c "$start_dir" -P -F '#{pane_id}')
 
   trap - EXIT
 
   tmux set-option -w -t "$session:opal" pane-border-status top
   tmux set-option -w -t "$session:opal" pane-border-format ' #P #{pane_title} '
-  tmux set-option -w -t "$session:opal" @opal_panes "$editor $logs $shell $srv"
+  tmux set-option -w -t "$session:opal" @opal_panes "$editor $logs $shell"
 
   tmux select-pane -t "$logs" -T logs
   tmux select-pane -t "$shell" -T shell
-  tmux select-pane -t "$srv" -T srv
 
   # Quoted so a path with spaces survives tmux's own parsing of the hook body.
   hook="run-shell -b \"'$self' --relayout '$session:opal'\""
@@ -194,12 +188,11 @@ if ! tmux has-session -t "=$session" 2> /dev/null; then
 
   autostart "$logs" "${TMUX_WS_LOGS:-}"
   autostart "$shell" "${TMUX_WS_SHELL:-}"
-  autostart "$srv" "${TMUX_WS_SRV:-}"
   autostart "$editor" "${TMUX_WS_EDITOR:-}"
 
   tmux select-pane -t "$editor" -T editor
   # `select-pane -T` only sets the title, it does not move focus, so this
-  # second call is what actually lands you in the editor rather than in logs
+  # second call is what actually lands you in the editor rather than in shell
   # (the last pane split, which tmux leaves active).
   tmux select-pane -t "$editor"
 fi
