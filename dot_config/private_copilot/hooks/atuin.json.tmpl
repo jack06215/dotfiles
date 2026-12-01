@@ -1,0 +1,37 @@
+{{- /*
+    atuin's agent history hook, which records each shell command Copilot runs
+    in atuin's history with copilot as its author. This is the file that
+    `atuin setup --only --agent-history --agents copilot` writes to
+    $COPILOT_HOME/hooks/atuin.json. chezmoi writes it instead, so that every
+    machine gets it with the atuin path that lookPath finds. Claude Code's half
+    is the $atuinHooks block in ~/.config/claude/settings.json, which also says
+    why the hook is on for the company machine.
+
+    The file uses Claude Code's hook format, as atuin writes it, and not the
+    Copilot format that agent-hatch.json uses. `atuin hook copilot` parses
+    only the payload that Copilot sends for this format: PascalCase event
+    names, snake_case fields, and Bash as the shell tool's name (agent-hatch's
+    format gets toolName bash).
+
+    The template renders empty when atuin isn't on PATH, so chezmoi creates no
+    file there. A hook file that names a missing atuin would fail on every
+    shell command.
+*/ -}}
+{{- $atuin := lookPath "atuin" -}}
+{{- if $atuin -}}
+{{-   $hook := printf "{ \"matcher\": \"^Bash$\", \"hooks\": [{ \"type\": \"command\", \"exec\": %s, \"args\": [\"hook\", \"copilot\"] }] }" ($atuin | quote) -}}
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {{ $hook }}
+    ],
+    "PostToolUse": [
+      {{ $hook }}
+    ],
+    "PostToolUseFailure": [
+      {{ $hook }}
+    ]
+  }
+}
+{{ end -}}

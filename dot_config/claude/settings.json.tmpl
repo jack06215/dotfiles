@@ -39,7 +39,8 @@
        company machine too, because its atuin history can't leave it: the
        atuin config there points sync_address at a host that never resolves,
        and .chezmoiscripts/run_after_block-atuin-cloud.sh blocks atuin's
-       cloud hosts in /etc/hosts. */ -}}
+       cloud hosts in /etc/hosts. Copilot's half is
+       ~/.config/copilot/hooks/atuin.json. */ -}}
 {{- $atuin := lookPath "atuin" -}}
 {{- $atuinHooks := "" -}}
 {{- if $atuin -}}
