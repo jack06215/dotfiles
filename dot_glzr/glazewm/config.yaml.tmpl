@@ -122,8 +122,6 @@ window_rules:
       # Lively Wallpaper render surfaces.
       - window_process: { equals: "Lively" }
         window_class: { regex: "HwndWrapper*" }
-      # WezTerm (leave unmanaged/floating).
-      - window_process: { equals: "wezterm-gui" }
       # WSLg windows (Linux GUI apps from WSL2, such as gpg's pinentry). The
       # Windows side is a Remote Desktop RemoteApp window, and WSLg's Wayland
       # compositor keeps its own copy of where that window is. When GlazeWM
