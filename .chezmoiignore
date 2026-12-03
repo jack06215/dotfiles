@@ -179,12 +179,18 @@ Library/**
 {{ end }}
 
 # Termux's own config, for the Android phone only. The app and Termux:Boot
-# read ~/.termux; ~/.config/termux holds only scripts run by hand.
+# read ~/.termux; ~/.config/termux holds only scripts run by hand. Termux runs
+# ~/bin/termux-url-opener and termux-file-editor when something is shared to
+# it, and termux-notify.sh is the Claude Code hook that only the Termux
+# settings call.
 {{ if ne .chezmoi.os "android" }}
 .termux
 .termux/**
 .config/termux
 .config/termux/**
+bin
+bin/**
+.config/claude/termux-notify.sh
 {{ end }}
 
 # Not wanted on the WSL2 box: local Whisper transcription (whisper-mic,

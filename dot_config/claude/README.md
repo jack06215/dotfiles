@@ -8,6 +8,7 @@ folder, so Claude Code reads it instead of `~/.claude`.
 | --- | --- |
 | [`settings.json.tmpl`](settings.json.tmpl) | The settings: model, permissions, sandbox, hooks and status line. |
 | [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. It must run under the macOS `/bin/bash` 3.2, so it uses no bash 4 features. |
+| [`executable_termux-notify.sh`](executable_termux-notify.sh) | Termux only. The hook that posts an Android notification when Claude Code waits for you. |
 | [`agents/`](agents/) | Subagents: `bazel-verify`, `cpp-explore`, `deep-reflector`, `insight-documenter` and `instruction-reflector`. |
 | [`symlink_skills.tmpl`](symlink_skills.tmpl) | Makes `~/.config/claude/skills` a relative symlink to [`skills/`](../../skills/) at the repository root. A skill edit takes effect without `chezmoi apply`. |
 
@@ -32,3 +33,8 @@ folder, so Claude Code reads it instead of `~/.claude`.
   Claude Code does not read because of `CLAUDE_CONFIG_DIR`. Thus this template
   calls the Orca hook script on the same events. The hook does work only in an
   Orca pane.
+- **Termux notifications.** On Termux only, a hook runs
+  [`executable_termux-notify.sh`](executable_termux-notify.sh). It posts an
+  Android notification on a permission prompt, on a question from Claude Code
+  and when a turn ends. It removes the notification when you send a prompt or
+  the session ends. The other machines rely on the terminal bell.
