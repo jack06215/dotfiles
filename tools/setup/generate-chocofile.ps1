@@ -6,7 +6,7 @@
 #
 # There is no Bazel target for this one: no rule in the workspace can wrap a
 # .ps1 - not sh_binary, and not the py_binary that
-# //tools/setup:export_powertoys_settings runs on - and rewriting this in Python
+# //tools/setup:copy_untrap_settings runs on - and rewriting this in Python
 # just to get one has not been worth it.
 # `pwsh tools/setup/generate-chocofile.ps1`, from the repo root, is the entry
 # point.

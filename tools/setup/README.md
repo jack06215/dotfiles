@@ -1,15 +1,18 @@
 # Setup tools (repo only)
 
 These tools maintain this repository. Most of them read a live machine and
-write its state back into the checkout: a package manifest, an extension list or
-app settings. chezmoi does not install this folder.
+write its state back into the checkout, such as a package manifest. chezmoi
+does not install this folder.
+
+The VS Code extension and PowerToys settings exporters are in the monorepo, in
+`packages/config_export_tool`. They still write into this checkout:
+[`.chezmoidata/vscode.toml`](../../.chezmoidata/vscode.toml) and
+[`dot_config/powertoys/`](../../dot_config/powertoys/).
 
 | Command | Run on | What it does |
 | --- | --- | --- |
 | `bazel run //tools/setup:export_brewfile_macos` | macOS | Writes [`brewfiles/darwin`](../../brewfiles/darwin) from the installed Homebrew packages. |
 | `bazel run //tools/setup:export_brewfile_linux` | Linux, WSL2 | Writes [`brewfiles/wsl2`](../../brewfiles/wsl2) from the installed Homebrew packages. |
-| `bazel run //tools/setup:export_vscode_extensions` | macOS, Linux, WSL2 | Adds the installed VS Code extensions to [`.chezmoidata/vscode.toml`](../../.chezmoidata/vscode.toml). |
-| `bazel run //tools/setup:export_powertoys_settings` | Windows | Writes the PowerToys settings of this machine into [`dot_config/powertoys/`](../../dot_config/powertoys/). |
 | `bazel run //tools/setup:copy_untrap_settings` | any | Copies the Untrap for YouTube settings to the clipboard, base64-encoded, for the import box of the extension. |
 | `pwsh tools/setup/generate-chocofile.ps1` | Windows | Writes the Chocolatey manifest from the installed packages. |
 | `"$(chezmoi source-path)/tools/setup/generate-termux-packages.sh"` | Termux | Writes [`pkgfiles/termux`](../../pkgfiles/termux). See [`docs/termux-setup.md`](../../docs/termux-setup.md). |
