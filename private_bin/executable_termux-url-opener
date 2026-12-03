@@ -1,0 +1,45 @@
+#!/data/data/com.termux/files/usr/bin/zsh
+# Termux runs ~/bin/termux-url-opener when you share a web link to Termux from
+# another app. The link is $1. The script runs in a new Termux session, which
+# stays open after the script ends, so you can still read the output.
+#
+# zsh, not bash, so that ~/.zshenv puts ~/.local/bin on PATH: pbcopy is there.
+#
+# The menu shows only the actions that fit the link and whose tools are
+# installed. A missing tool hides its actions; this script installs nothing.
+
+url=$1
+choices=()
+
+if [[ $url == https://github.com/*/*/pull/<->* ]] && (($+commands[gh])); then
+  choices+=('PR: watch checks' 'PR: view' 'PR: diff')
+fi
+if [[ $url == https://(www.|m.|music.|)youtube.com/* || $url == https://youtu.be/* ]] \
+  && (($+commands[yt-dlp])); then
+  choices+=('YouTube: video to Movies' 'YouTube: audio (mp3) to Music' 'YouTube: subtitles to Downloads')
+fi
+if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
+  choices+=('SoundCloud: to Music')
+fi
+choices+=('Copy the link' 'Open in the browser')
+(($+commands[wget])) && choices+=('Download the file to Downloads')
+
+choice=$(gum choose --header="$url" "${choices[@]}") || exit 0
+
+case $choice in
+  'PR: watch checks') gh pr checks "$url" --watch ;;
+  'PR: view') gh pr view "$url" ;;
+  'PR: diff') gh pr diff "$url" ;;
+  'YouTube: video to Movies')
+    yt-dlp -o "$HOME/storage/movies/%(title)s.%(ext)s" -- "$url" ;;
+  'YouTube: audio (mp3) to Music')
+    yt-dlp -x --audio-format mp3 --embed-metadata \
+      -o "$HOME/storage/music/%(title)s.%(ext)s" -- "$url" ;;
+  'YouTube: subtitles to Downloads')
+    yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs 'en.*,ja.*' \
+      --convert-subs srt -o "$HOME/storage/downloads/%(title)s.%(ext)s" -- "$url" ;;
+  'SoundCloud: to Music') scdl -l "$url" --path "$HOME/storage/music" ;;
+  'Copy the link') print -rn -- "$url" | pbcopy ;;
+  'Open in the browser') termux-open-url "$url" ;;
+  'Download the file to Downloads') wget -P "$HOME/storage/downloads" -- "$url" ;;
+esac

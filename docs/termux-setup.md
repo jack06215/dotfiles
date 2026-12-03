@@ -99,3 +99,24 @@ manifest, because the next run adds it again.
   in the templates test for `android`.
 - The app and Termux:Boot read their files from `~/.termux`. For this reason,
   their config is in [`dot_termux/`](../dot_termux/), not in `dot_config/`.
+
+## Phone-only commands
+
+| Command | What it does |
+| --- | --- |
+| `caffeinate [cmd ...]` | Holds the Termux wake lock while `cmd` runs, so that Android does not let the CPU sleep and stop a long job. Without `cmd`, it holds the lock until Ctrl-C. `-t secs` holds it for that many seconds. |
+| `open path-or-url` | Opens a file or URL in its Android app, through `termux-open`. |
+
+## Share to Termux
+
+When you share something to Termux from another app, Termux runs one of these
+scripts from [`private_bin/`](../private_bin/). Each script shows a menu.
+
+| Shared item | Script | Menu |
+| --- | --- | --- |
+| A web link | `~/bin/termux-url-opener` | For a GitHub pull request: watch its checks, view it or show its diff. For YouTube: download the video, the audio as mp3 or the subtitles. For SoundCloud: download to Music. For any link: copy it, open it in the browser or download the file. |
+| A file, or text that is not a web link | `~/bin/termux-file-editor` | Edit it in `$EDITOR` or copy its text. For a `.torrent` file or a magnet link: add the torrent to Transmission. |
+
+The menu shows only the actions whose tools are installed. yt-dlp, scdl and
+Transmission are not in `pkgfiles/termux`, so install them yourself if you
+want those actions.
