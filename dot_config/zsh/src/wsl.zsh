@@ -12,14 +12,6 @@
 # on WSL2, from dot_local/bin) wrap win32yank.exe as real executables, so
 # tmux, lazygit, nvim and scripts can use them too, not just this shell.
 
-# Paste the clipboard into this shell, after showing it and asking.
-function pbexec() {
-  pbpaste | sed -n '1,200p'
-  printf "\n----- execute? -----[y/N]: "
-  read -r ans
-  [[ "$ans" == "y" ]] && source <(pbpaste)
-}
-
 function pwsh() {
   command "/mnt/c/Program Files/PowerShell/7/pwsh.exe" "$@"
 }

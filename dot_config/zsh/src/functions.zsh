@@ -60,6 +60,14 @@ function pbpaste_dump() {
   echo "Saved clipboard to $filename"
 }
 
+# Paste the clipboard into this shell, after showing it and asking.
+function pbexec() {
+  pbpaste | sed -n '1,200p'
+  printf "\n----- execute? -----[y/N]: "
+  read -r ans
+  [[ "$ans" == "y" ]] && source <(pbpaste)
+}
+
 # send_notification <message> [title] [subtitle] [sound] [url]
 #
 # Kept as the name its callers use (the notify_* shortcuts below, gh.zsh's CI
