@@ -111,7 +111,11 @@ Both scripts use the helpers in
   A notification shows while the download runs, then shows the result. When a
   download fails, tap the notification to open its log. The logs are in
   `~/.cache/termux-share/logs`. If yt-dlp fails, update it first with
-  `pip install -U yt-dlp`, because YouTube changes often break old versions.
+  `pkg upgrade python-yt-dlp`, because YouTube changes often break old
+  versions. Install yt-dlp from the Termux package, not with pip. A Python
+  upgrade breaks the commands that pip installed, because their first line
+  names the old interpreter. The Termux package gets a new build for each
+  Python upgrade.
 - **The inbox** is one Markdown file, `~/storage/shared/Documents/inbox.md`.
   It is on shared storage, so note apps and sync apps can read it. To use a
   different file, export `SHARE_INBOX` in
