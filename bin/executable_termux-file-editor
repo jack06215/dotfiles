@@ -1,0 +1,52 @@
+#!/data/data/com.termux/files/usr/bin/zsh
+# Termux runs ~/bin/termux-file-editor when you share a file to Termux and pick
+# Edit. Termux first saves the file under ~/downloads; $1 is that copy.
+#
+# Termux sends only web links to termux-url-opener. It saves any other shared
+# text as a file, so a shared magnet link arrives here as a one-line file.
+#
+# zsh, not bash, so that ~/.zshenv puts ~/.local/bin on PATH: pbcopy is there.
+#
+# ~/downloads is in Termux's private storage, which other apps cannot read,
+# and nothing else deletes files from it. So the actions that use up the copy
+# (copy, add to the inbox, add the torrent, move) delete it after they succeed.
+# Edit and view keep it.
+
+source "${ZDOTDIR:-$HOME/.config/zsh}/src/termux_share.zsh"
+
+file=$1
+choices=()
+if (($+commands[transmission-remote])) \
+  && [[ $file == *.torrent || $(head -c 7 -- "$file") == magnet: ]]; then
+  choices+=('Add the torrent')
+fi
+# file reports an empty file as binary, but an empty file is a text file.
+if [[ ! -s $file || $(file -b --mime-encoding -- "$file") != binary ]]; then
+  choices+=("Edit in ${EDITOR:-nvim}" 'Copy the text' 'Add the text to the inbox')
+  [[ $file == *.(md|markdown) ]] && (($+commands[glow])) && choices+=('View with glow')
+fi
+choices+=('Move to shared Downloads' 'Delete the copy')
+
+choice=$(gum choose --header="$file" "${choices[@]}") || exit 0
+
+case $choice in
+  Edit*) exec ${=EDITOR:-nvim} -- "$file" ;;
+  'Copy the text') pbcopy <"$file" && rm -- "$file" ;;
+  'Add the text to the inbox') share_inbox_add "$(<"$file")" && rm -- "$file" ;;
+  'View with glow') glow -p -- "$file" ;;
+  'Add the torrent')
+    transmission-remote -l >/dev/null 2>&1 \
+      || { transmission-daemon --download-dir "$HOME/storage/downloads" && sleep 3; }
+    if [[ $file == *.torrent ]]; then
+      transmission-remote -a "$file"
+    else
+      transmission-remote -a "$(head -n 1 -- "$file")"
+    fi && rm -- "$file"
+    ;;
+  'Move to shared Downloads')
+    dest=$HOME/storage/downloads/${file:t}
+    [[ -e $dest ]] && dest=${dest:r}-$(date +%Y%m%d-%H%M%S)${${dest:e}:+.${dest:e}}
+    mv -- "$file" "$dest" && print -r -- "Moved to $dest"
+    ;;
+  'Delete the copy') rm -- "$file" ;;
+esac
