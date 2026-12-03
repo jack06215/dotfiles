@@ -8,3 +8,7 @@ export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$PREFIX/var/run}/ssh-agent.socket"
 # Android denies hard links to apps, even within one filesystem, so uv's
 # default link mode always fails here and warns before falling back to a copy.
 export UV_LINK_MODE=copy
+
+# Python's webbrowser module registers no browser on Android, so a Python tool
+# that opens a URL does nothing unless $BROWSER names one. gh reads it too.
+export BROWSER=termux-open-url
