@@ -50,7 +50,7 @@ chezmoi writes [`executable_setup.sh.tmpl`](../executable_setup.sh.tmpl) to
 | Yarn v4 | Enables the corepack that comes with nodejs-lts. The shims go into `~/.local/bin`. |
 | npm globals | Installs the same list as on the other machines, without mermaid-cli. Puppeteer has no Chrome build for Android. |
 | gh extensions, tmux plugins | The same as on the other machines. |
-| Termux app | Sets zsh as the login shell, opens the storage permission prompt, and installs PlemolJP Console NF as `~/.termux/font.ttf`. |
+| Termux app | Sets zsh as the login shell. If `ls` cannot read `~/storage/shared`, it runs `termux-setup-storage` and waits up to a minute for you to grant the storage permission. Then it installs PlemolJP Console NF as `~/.termux/font.ttf`. |
 | sshd, ssh-agent | Writes `~/.ssh/authorized_keys` from the public keys of the GitHub account. Then it enables sshd (port 8022) and ssh-agent with termux-services. |
 | Claude Code | Runs [`tools/setup/termux_install_claude_code.sh`](../tools/setup/termux_install_claude_code.sh), which comes from claude-code-android. |
 | Monorepo | Clones the monorepo and runs its `tools/termux/setup.sh`. That script installs Bazel and the other packages that it needs, and makes the Bazel build of the monorepo work on Termux. |

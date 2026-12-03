@@ -505,15 +505,37 @@ function can_run_am() {
   return 1
 }
 
-# Opens Android's storage permission prompt; ~/storage appears once it is
-# granted.
+# termux-setup-storage only sends a request to the Termux app and returns at
+# once. The app then shows Android's storage permission prompt and, after the
+# grant, makes the links in ~/storage. The test is a ~/storage/shared that ls
+# can read, not the ~/storage directory, because ~/storage stays after the
+# permission is denied or revoked.
+#
+# When ~/storage exists, termux-setup-storage asks y/n before it rebuilds the
+# links. The script does not answer for you, because the rebuild deletes every
+# file in ~/storage (the shared storage that the links point to is kept).
 function setup_termux_storage() {
-  if [[ -d "${HOME}/storage" ]]; then
-    echo "${HOME}/storage exists; skipping."
+  local shared="${HOME}/storage/shared"
+  if ls "${shared}" &> /dev/null; then
+    echo "${shared} is readable; skipping."
     return 0
   fi
   can_run_am termux-setup-storage || return 0
-  termux-setup-storage || note_failure 'termux-setup-storage'
+  if ! termux-setup-storage; then
+    note_failure 'termux-setup-storage'
+    return 0
+  fi
+
+  echo 'Grant the storage permission in the Android prompt.'
+  local deadline=$((SECONDS + 60))
+  until ls "${shared}" &> /dev/null; do
+    if ((SECONDS >= deadline)); then
+      note_failure 'storage permission (grant it to Termux, then rerun setup.sh)'
+      return 0
+    fi
+    sleep 1
+  done
+  echo "${shared} is readable."
 }
 
 # PlemolJP Console NF from its GitHub release, fetched rather than tracked
