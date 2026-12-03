@@ -15,16 +15,17 @@ mean nothing. PowerToys is installed by `dot_config/powershell/chocolatey/packag
 ## Refreshing this copy from the live tree
 
 Settings changed in the PowerToys UI land in `%LOCALAPPDATA%`, not here. To
-bring them back:
+bring them back, run this on Windows, with `--dry-run` first to look:
 
 ```console
-$ bazel run //tools/setup:export_powertoys_settings                # on Windows
-$ bazel run //tools/setup:export_powertoys_settings -- --dry-run   # look first
+$ bazel run //packages/config_export_tool:export_powertoys_settings -- --dry-run
+$ bazel run //packages/config_export_tool:export_powertoys_settings
 ```
 
-`python tools/setup/export_powertoys_settings.py`, from the repo root, runs the
-same script without bazel. It is the inverse of the link script, and three
-things it deliberately does not do:
+Run these from the monorepo, which holds the script in
+`packages/config_export_tool`. It finds this directory with
+`chezmoi source-path` and writes here. It is the inverse of the link script,
+and three things it deliberately does not do:
 
 - **It does not decide what is tracked.** Only paths already in this directory
   are refreshed. Live files that are neither tracked nor on the ignore list

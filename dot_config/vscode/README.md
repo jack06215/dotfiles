@@ -27,8 +27,8 @@ Code becomes available.
 
 - chezmoi reads the list on each apply, so an edit needs no `chezmoi init`.
 - When you delete an entry, the script does not uninstall the extension.
-- `bazel run //tools/setup:export_vscode_extensions` adds the installed
-  extensions that the list does not have. It puts them under a marker at the
-  end of the list. Move them into a group.
+- `bazel run //packages/config_export_tool:export_vscode_extensions`, in the
+  monorepo, adds the installed extensions that the list does not have. It puts
+  them under a marker at the end of the list. Move them into a group.
 - nvicode (`jack06215.nvim-in-vscode`) is not in the list. The monorepo
   installs it from its own `.vsix` file.

@@ -6,8 +6,9 @@
 # an entry here does not uninstall anything. Plain data, read on every apply:
 # no `chezmoi init` needed after an edit here.
 #
-# `bazel run //tools/setup:export_vscode_extensions` appends what is installed
-# but not listed, under a marker at the end of its array; sort it into a group.
+# The monorepo's `bazel run //packages/config_export_tool:export_vscode_extensions`
+# appends what is installed but not listed, under a marker at the end of its
+# array; sort it into a group.
 #
 # Not here: jack06215.nvim-in-vscode (nvicode), which the monorepo installs from its
 # own vsix (`bazel run //packages/nvim_in_vscode:install`), not from the

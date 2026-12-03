@@ -16,26 +16,6 @@ sh_binary(
 )
 
 py_binary(
-    name = "export_powertoys_settings",
-    srcs = ["export_powertoys_settings.py"],
-    legacy_create_init = 0,
-    target_compatible_with = ["@platforms//os:windows"],
-    visibility = ["//visibility:public"],
-)
-
-py_binary(
-    name = "export_vscode_extensions",
-    srcs = ["export_vscode_extensions.py"],
-    legacy_create_init = 0,
-    target_compatible_with = select({
-        "@platforms//os:macos": [],
-        "@platforms//os:linux": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    visibility = ["//visibility:public"],
-)
-
-py_binary(
     name = "copy_untrap_settings",
     srcs = ["copy_untrap_settings.py"],
     legacy_create_init = 0,
