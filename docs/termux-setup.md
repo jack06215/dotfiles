@@ -124,7 +124,8 @@ manifest, because the next run adds it again.
 
 When you share to Termux from another app, Termux runs a script in `~/bin`
 and shows its menu in a new session. The menu shows only the actions that fit
-the link or file and whose tools are installed.
+the link or file and whose tools are installed. Transmission is not in
+`pkgfiles/termux`, so install it yourself for the torrent action.
 
 | You share | Termux runs | Actions |
 | --- | --- | --- |
@@ -163,3 +164,10 @@ Both scripts use the helpers in
   in the templates test for `android`.
 - The app and Termux:Boot read their files from `~/.termux`. For this reason,
   their config is in [`dot_termux/`](../dot_termux/), not in `dot_config/`.
+
+## Phone-only commands
+
+| Command | What it does |
+| --- | --- |
+| `caffeinate [cmd ...]` | Holds the Termux wake lock while `cmd` runs, so that Android does not let the CPU sleep and stop a long job. Without `cmd`, it holds the lock until Ctrl-C. `-t secs` holds it for that many seconds. |
+| `open path-or-url` | Opens a file or URL in its Android app, through `termux-open`. |

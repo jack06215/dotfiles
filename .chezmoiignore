@@ -182,6 +182,7 @@ Library/**
 # read ~/.termux; ~/.config/termux holds only scripts run by hand. Termux runs
 # ~/bin/termux-url-opener and ~/bin/termux-file-editor when you share a link or
 # a file to it, and termux_share.zsh holds the helpers of those two scripts.
+# termux-notify.sh is the Claude Code hook that only the Termux settings call.
 {{ if ne .chezmoi.os "android" }}
 .termux
 .termux/**
@@ -190,6 +191,7 @@ Library/**
 bin
 bin/**
 .config/zsh/src/termux_share.zsh
+.config/claude/termux-notify.sh
 {{ end }}
 
 # Not wanted on the WSL2 box: local Whisper transcription (whisper-mic,

@@ -437,3 +437,35 @@ if command -v fzf >/dev/null 2>&1; then
     bindkey -M vicmd '^R' atuin-search-with-agents
     FZF_CTRL_R_COMMAND=
 fi
+
+# A package upgrade replaces the atuin binary but does not stop the daemon
+# that is already running, so the old daemon stays up. Clients of the new
+# version can then time out on it (`atuin threads import` does). `atuin daemon
+# restart` does not always recover from this: if the daemon's socket file is
+# gone, it reports that no daemon runs, and the new daemon cannot start because
+# the old one still holds the pidfile lock. This function compares the version
+# that the daemon wrote to its pidfile with the version of the binary. If they
+# differ, it stops the old daemon by its PID and starts a new one. It runs in
+# the background so that shell startup does not wait for `atuin --version`.
+_atuin_restart_stale_daemon() {
+    emulate -L zsh
+    local pidfile=${XDG_DATA_HOME:-$HOME/.local/share}/atuin/atuin-daemon.pid
+    [[ -r $pidfile ]] || return 0
+    local -a lines=("${(@f)$(<$pidfile)}")
+    local pid=$lines[1]
+    [[ $pid == <-> && $lines[3] =~ '"version":"([^"]+)"' ]] || return 0
+    local daemon_version=$match[1]
+    local binary_version=${${(z)"$(atuin --version 2>/dev/null)"}[2]}
+    [[ -n $binary_version && $binary_version != "$daemon_version" ]] || return 0
+    # If the daemon died without removing its pidfile, the system can give
+    # its PID to an unrelated process. Do not kill that process.
+    [[ $(ps -o comm= -p $pid 2>/dev/null) == *atuin* ]] || return 0
+    kill -TERM $pid 2>/dev/null || return 0
+    local i
+    for i in {1..50}; do
+        kill -0 $pid 2>/dev/null || break
+        sleep 0.1
+    done
+    atuin daemon start --daemonize >/dev/null 2>&1
+}
+(_atuin_restart_stale_daemon &)
