@@ -54,7 +54,7 @@ chezmoi writes [`executable_setup.sh.tmpl`](../executable_setup.sh.tmpl) to
 | sshd, ssh-agent | Writes `~/.ssh/authorized_keys` from the public keys of the GitHub account. Then it enables sshd (port 8022) and ssh-agent with termux-services. |
 | Claude Code | Runs [`tools/setup/termux_install_claude_code.sh`](../tools/setup/termux_install_claude_code.sh), which comes from claude-code-android. |
 | Monorepo | Clones the monorepo and runs its `tools/termux/setup.sh`. That script installs Bazel and the other packages that it needs, and makes the Bazel build of the monorepo work on Termux. |
-| Dotfiles | Applies the dotfiles again and reloads the Termux settings. |
+| Dotfiles | Applies the dotfiles again and reloads the Termux settings. This apply also installs the Python tools (see [Python tools from pip](#python-tools-from-pip)). |
 
 ## Run it again
 
@@ -75,6 +75,33 @@ Python or Node pin, run that script yourself.
 the official termux-docker image, with the packages in `pkgfiles/termux` and
 these dotfiles. Its [README](../tools/termux-docker/README.md) tells how to
 build it and how the container differs from the phone.
+
+## Python tools from pip
+
+Some Python tools have no Termux package, for example dagster, dbt, llm and
+pre-commit. pip installs them into Termux's Python from
+[`pkgfiles/termux-pip.txt`](../pkgfiles/termux-pip.txt).
+[`pkgfiles/termux-pip-overrides.txt`](../pkgfiles/termux-pip-overrides.txt)
+holds versions that must break a pin, and the comment on each line tells why.
+
+A `pkg upgrade` to a new minor version of Python (3.14 to 3.15, for example)
+breaks all these commands. Each Python version has its own site-packages, and
+the first line of each command names the old interpreter. To install the
+tools again, run `chezmoi apply`. The script
+[`run_onchange_after_install-termux-pip-tools.sh.tmpl`](../.chezmoiscripts/run_onchange_after_install-termux-pip-tools.sh.tmpl)
+runs again when the Python version or one of the two files changes.
+
+- **Prefer a Termux package.** When Termux has a package for a tool, put it
+  in `pkgfiles/termux` and not in `termux-pip.txt`. Termux builds its packages
+  again for each Python version, and pip can then use them, for example
+  numpy, pandas, grpcio and cryptography. PyPI has no Android wheels for
+  these, so pip would compile them from source.
+- **Rust packages take a long time.** pip compiles a package that has no
+  Android wheel. A Rust package can take many minutes on a phone. pip keeps
+  the wheels that it builds, so a second install of the same version is fast.
+- **Use pip, not `uv tool` or `uv pip`.** A `uv tool` environment cannot use
+  the packages that Termux installs, so it compiles grpcio and numpy from
+  source. `uv pip` replaces Termux's python-grpcio with a build from source.
 
 ## Package manifest
 
