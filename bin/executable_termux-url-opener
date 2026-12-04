@@ -1,0 +1,97 @@
+#!/data/data/com.termux/files/usr/bin/zsh
+# Termux runs ~/bin/termux-url-opener when you share a web link to Termux from
+# another app. The link is $1. The script runs in a new Termux session, which
+# stays open after the script ends, so you can still read the output.
+#
+# zsh, not bash, so that ~/.zshenv puts ~/.local/bin on PATH: pbcopy is there.
+#
+# The menu shows only the actions that fit the link and whose tools are
+# installed. A missing tool hides its actions; this script installs nothing.
+#
+# Downloads run in the background (share_bg), so you can close the session at
+# once. A notification shows the result. The other actions need the session.
+
+source "${ZDOTDIR:-$HOME/.config/zsh}/src/termux_share.zsh"
+
+url=$1
+choices=()
+
+# The owner and repository of a github.com link, if the link has them.
+gh_path=(${(s:/:)${${url#https://github.com/}%%[?#]*}})
+if [[ $url == https://github.com/* ]] && (($#gh_path >= 2)) && (($+commands[gh])) \
+  && [[ $gh_path[1] != (settings|orgs|notifications|marketplace|topics|sponsors|apps|features|login|search|explore|users) ]]; then
+  gh_repo=$gh_path[1]/${gh_path[2]%.git}
+  if [[ $url == https://github.com/*/*/pull/<->* ]]; then
+    choices+=('PR: watch checks' 'PR: view' 'PR: diff')
+  elif [[ $url == https://github.com/*/*/issues/<->* ]]; then
+    choices+=('Issue: view')
+  fi
+  choices+=("Repo: clone $gh_repo")
+fi
+if [[ $url == https://(www.|m.|music.|)youtube.com/* || $url == https://youtu.be/* ]] \
+  && (($+commands[yt-dlp])); then
+  choices+=('YouTube: video to Movies/YouTube' 'YouTube: audio (mp3) to Music/Samsung/YouTube' 'YouTube: subtitles to Downloads')
+  (($+commands[claude])) && choices+=('YouTube: summarize with Claude')
+fi
+if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
+  choices+=('SoundCloud: to Music')
+fi
+choices+=('Add to the inbox')
+(($+commands[claude])) && choices+=('Summarize the page with Claude')
+choices+=('Copy the link' 'Open in the browser')
+(($+commands[wget])) && choices+=('Download the file to Downloads')
+
+choice=$(gum choose --header="$url" "${choices[@]}") || exit 0
+
+summarize() {
+  local summary
+  print -r -- 'Claude is writing the summary...'
+  summary=$("$@") || exit 1
+  share_show_markdown "$summary"
+  gum confirm 'Add the link and the summary to the inbox?' \
+    && share_inbox_add "$url"$'\n\n'"$summary"
+}
+
+case $choice in
+  'PR: watch checks') gh pr checks "$url" --watch ;;
+  'PR: view') gh pr view "$url" ;;
+  'PR: diff') gh pr diff "$url" ;;
+  'Issue: view') gh issue view --comments "$url" ;;
+  'Repo: clone '*)
+    dir=$HOME/workspace/$gh_repo
+    if [[ -d $dir ]]; then
+      print -r -- "$gh_repo is already in $dir"
+    else
+      gh repo clone "$gh_repo" "$dir"
+    fi
+    ;;
+  'YouTube: video to Movies/YouTube')
+    share_bg 'YouTube video' "$url" \
+      yt-dlp -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
+  'YouTube: audio (mp3) to Music/Samsung/YouTube')
+    share_bg 'YouTube audio' "$url" \
+      yt-dlp -x --audio-format mp3 --embed-metadata \
+      -o "$HOME/storage/music/Samsung/YouTube/%(title)s.%(ext)s" -- "$url" ;;
+  'YouTube: subtitles to Downloads')
+    share_bg 'YouTube subtitles' "$url" \
+      yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs 'en.*,ja.*' \
+      --convert-subs srt -o "$HOME/storage/downloads/%(title)s.%(ext)s" -- "$url" ;;
+  'YouTube: summarize with Claude')
+    print -r -- 'Downloading the subtitles...'
+    transcript=$(share_youtube_transcript "$url") || exit 1
+    summarize claude -p 'Summarize the YouTube video whose transcript is below. Write Markdown: one sentence that says what the video is about, then the key points as a bulleted list. Write in English.' <<<"$transcript"
+    ;;
+  'SoundCloud: to Music')
+    share_bg 'SoundCloud' "$url" scdl -l "$url" --path "$HOME/storage/music" ;;
+  'Add to the inbox') share_inbox_add "$url" ;;
+  'Summarize the page with Claude')
+    # The prompt goes before --allowed-tools, because that option takes all
+    # the words after it as tool names.
+    summarize claude -p "Fetch $url and summarize the page. Write Markdown: one sentence that says what the page is, then the key points as a bulleted list. Write in English." \
+      --allowed-tools WebFetch
+    ;;
+  'Copy the link') print -rn -- "$url" | pbcopy ;;
+  'Open in the browser') termux-open-url "$url" ;;
+  'Download the file to Downloads')
+    share_bg 'Download' "$url" wget -P "$HOME/storage/downloads" -- "$url" ;;
+esac

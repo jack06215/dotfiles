@@ -74,7 +74,10 @@ COPY --chown=1000:1000 . $SOURCE_DIR
 # `login` runs the commands in the environment of a Termux session. It sets
 # LD_PRELOAD for termux-exec, which the environment of the base image does not
 # set.
-RUN login -c "chezmoi init --apply --source '$SOURCE_DIR' && chsh -s zsh"
+#
+# SKIP_TERMUX_PIP_TOOLS keeps the pip tools of pkgfiles/termux-pip.txt out of
+# the image, as the image also leaves out the other slow steps of setup.sh.
+RUN login -c "SKIP_TERMUX_PIP_TOOLS=1 chezmoi init --apply --source '$SOURCE_DIR' && chsh -s zsh"
 
 # gh copies the one-time code of `gh auth login` to the clipboard by default,
 # through termux-clipboard-set. That command waits for the Termux:API app,

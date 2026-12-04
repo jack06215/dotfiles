@@ -54,7 +54,7 @@ chezmoi writes [`executable_setup.sh.tmpl`](../executable_setup.sh.tmpl) to
 | sshd, ssh-agent | Writes `~/.ssh/authorized_keys` from the public keys of the GitHub account. Then it enables sshd (port 8022) and ssh-agent with termux-services. |
 | Claude Code | Runs [`tools/setup/termux_install_claude_code.sh`](../tools/setup/termux_install_claude_code.sh), which comes from claude-code-android. |
 | Monorepo | Clones the monorepo and runs its `tools/termux/setup.sh`. That script installs Bazel and the other packages that it needs, and makes the Bazel build of the monorepo work on Termux. |
-| Dotfiles | Applies the dotfiles again and reloads the Termux settings. |
+| Dotfiles | Applies the dotfiles again and reloads the Termux settings. This apply also installs the Python tools (see [Python tools from pip](#python-tools-from-pip)). |
 
 ## Run it again
 
@@ -76,6 +76,33 @@ the official termux-docker image, with the packages in `pkgfiles/termux` and
 these dotfiles. Its [README](../tools/termux-docker/README.md) tells how to
 build it and how the container differs from the phone.
 
+## Python tools from pip
+
+Some Python tools have no Termux package, for example dagster, dbt, llm and
+pre-commit. pip installs them into Termux's Python from
+[`pkgfiles/termux-pip.txt`](../pkgfiles/termux-pip.txt).
+[`pkgfiles/termux-pip-overrides.txt`](../pkgfiles/termux-pip-overrides.txt)
+holds versions that must break a pin, and the comment on each line tells why.
+
+A `pkg upgrade` to a new minor version of Python (3.14 to 3.15, for example)
+breaks all these commands. Each Python version has its own site-packages, and
+the first line of each command names the old interpreter. To install the
+tools again, run `chezmoi apply`. The script
+[`run_onchange_after_install-termux-pip-tools.sh.tmpl`](../.chezmoiscripts/run_onchange_after_install-termux-pip-tools.sh.tmpl)
+runs again when the Python version or one of the two files changes.
+
+- **Prefer a Termux package.** When Termux has a package for a tool, put it
+  in `pkgfiles/termux` and not in `termux-pip.txt`. Termux builds its packages
+  again for each Python version, and pip can then use them, for example
+  numpy, pandas, grpcio and cryptography. PyPI has no Android wheels for
+  these, so pip would compile them from source.
+- **Rust packages take a long time.** pip compiles a package that has no
+  Android wheel. A Rust package can take many minutes on a phone. pip keeps
+  the wheels that it builds, so a second install of the same version is fast.
+- **Use pip, not `uv tool` or `uv pip`.** A `uv tool` environment cannot use
+  the packages that Termux installs, so it compiles grpcio and numpy from
+  source. `uv pip` replaces Termux's python-grpcio with a build from source.
+
 ## Package manifest
 
 `pkgfiles/termux` lists the packages, one on each line. `setup.sh` reads it from
@@ -93,6 +120,44 @@ leaves out the Termux base system and the packages in its `EXCLUDED` list. To
 exclude a package, add it to `EXCLUDED`. Do not delete its line from the
 manifest, because the next run adds it again.
 
+## Share links and files to Termux
+
+When you share to Termux from another app, Termux runs a script in `~/bin`
+and shows its menu in a new session. The menu shows only the actions that fit
+the link or file and whose tools are installed. Transmission is not in
+`pkgfiles/termux`, so install it yourself for the torrent action.
+
+| You share | Termux runs | Actions |
+| --- | --- | --- |
+| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. SoundCloud. All links: add to the inbox, summary, copy, open in the browser, download. |
+| A file, or text that is not a link | [`termux-file-editor`](../bin/executable_termux-file-editor) | Torrent or magnet link: add to Transmission. Text: edit, copy, add to the inbox, view Markdown with glow. All files: move to shared Downloads, delete. |
+
+Both scripts use the helpers in
+[`termux_share.zsh`](../dot_config/zsh/src/termux_share.zsh).
+
+- **Downloads run in the background.** You can close the session at once.
+  A notification shows while the download runs, then shows the result. When a
+  download fails, tap the notification to open its log. The logs are in
+  `~/.cache/termux-share/logs`. If yt-dlp fails, update it first with
+  `pkg upgrade python-yt-dlp`, because YouTube changes often break old
+  versions. Install yt-dlp from the Termux package, not with pip. A Python
+  upgrade breaks the commands that pip installed, because their first line
+  names the old interpreter. The Termux package gets a new build for each
+  Python upgrade.
+- **The inbox** is one Markdown file, `~/storage/shared/Documents/inbox.md`.
+  It is on shared storage, so note apps and sync apps can read it. To use a
+  different file, export `SHARE_INBOX` in
+  [`dot_zshenv.tmpl`](../dot_zshenv.tmpl). The scripts are not interactive
+  shells, so they read only `~/.zshenv`. Each entry is one list item
+  with a timestamp.
+- **The summaries** come from `claude -p`. A YouTube summary uses the English
+  or Japanese subtitles of the video. After the summary, the script asks if it
+  adds the link and the summary to the inbox.
+- **Termux saves a shared file in `~/downloads` first.** That folder is in
+  Termux's private storage, so other apps cannot read it. The actions that use
+  up the file (copy, add to the inbox, add the torrent, move) delete the copy.
+  Edit and view keep it.
+
 ## chezmoi on Termux
 
 - chezmoi reports `.chezmoi.os` as `android`, not `linux`. The Termux branches
@@ -106,17 +171,3 @@ manifest, because the next run adds it again.
 | --- | --- |
 | `caffeinate [cmd ...]` | Holds the Termux wake lock while `cmd` runs, so that Android does not let the CPU sleep and stop a long job. Without `cmd`, it holds the lock until Ctrl-C. `-t secs` holds it for that many seconds. |
 | `open path-or-url` | Opens a file or URL in its Android app, through `termux-open`. |
-
-## Share to Termux
-
-When you share something to Termux from another app, Termux runs one of these
-scripts from [`private_bin/`](../private_bin/). Each script shows a menu.
-
-| Shared item | Script | Menu |
-| --- | --- | --- |
-| A web link | `~/bin/termux-url-opener` | For a GitHub pull request: watch its checks, view it or show its diff. For YouTube: download the video, the audio as mp3 or the subtitles. For SoundCloud: download to Music. For any link: copy it, open it in the browser or download the file. |
-| A file, or text that is not a web link | `~/bin/termux-file-editor` | Edit it in `$EDITOR` or copy its text. For a `.torrent` file or a magnet link: add the torrent to Transmission. |
-
-The menu shows only the actions whose tools are installed. yt-dlp, scdl and
-Transmission are not in `pkgfiles/termux`, so install them yourself if you
-want those actions.
