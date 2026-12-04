@@ -1,0 +1,26 @@
+# Python command-line tools that pip installs into Termux's Python, for the
+# commands that Termux has no package for. A tool with a Termux package goes in
+# pkgfiles/termux instead, because Termux rebuilds its packages for each new
+# Python version.
+#
+# .chezmoiscripts/run_onchange_after_install-termux-pip-tools.sh.tmpl installs
+# this list. It runs again when the minor version of Python changes, because
+# each Python version has its own site-packages, and the commands that pip
+# wrote for the old version stop working.
+#
+# Not scdl: it needs curl_cffi, which has no build for Android.
+dagster
+dagster-graphql
+dagster-webserver
+# dbt-core 1.12 needs dbt-core-experimental-parser, which ships only prebuilt
+# wheels and none for Android. The override in termux-pip-overrides.txt
+# applies to this version.
+dbt-core<1.12
+fastapi
+httpie
+llm
+polyfactory
+pre-commit
+python-dotenv
+strip-tags
+uvicorn

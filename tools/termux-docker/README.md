@@ -74,7 +74,10 @@ open a shell as `system`.
   `am` do not work. For this reason, the image does not run the other steps
   of `setup.sh`, such as the Go tools, the npm globals, sshd and Claude Code.
   To get them, run `~/setup.sh` in the container. It skips the steps that
-  need `am`, because the image has no `/system/bin/app_process`. For the same
+  need `am`, because the image has no `/system/bin/app_process`. The image
+  also leaves out the Python tools of `pkgfiles/termux-pip.txt`, because pip
+  compiles some of them from source. The `chezmoi apply` at the end of
+  `setup.sh` installs them. For the same
   reason, `pbcopy` and `pbpaste` stop with an error, so tmux, lazygit and the
   vi mode of zsh cannot use a clipboard.
 - The container uses the kernel of the PC. The limits that Android puts on
