@@ -30,7 +30,7 @@ if [[ $url == https://github.com/* ]] && (($#gh_path >= 2)) && (($+commands[gh])
 fi
 if [[ $url == https://(www.|m.|music.|)youtube.com/* || $url == https://youtu.be/* ]] \
   && (($+commands[yt-dlp])); then
-  choices+=('YouTube: video to Movies/YouTube' 'YouTube: audio (mp3) to Music/YouTube' 'YouTube: subtitles to Downloads')
+  choices+=('YouTube: video to Movies/YouTube' 'YouTube: audio (mp3) to Music/Samsung/YouTube' 'YouTube: subtitles to Downloads')
   (($+commands[claude])) && choices+=('YouTube: summarize with Claude')
 fi
 if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
@@ -68,10 +68,10 @@ case $choice in
   'YouTube: video to Movies/YouTube')
     share_bg 'YouTube video' "$url" \
       yt-dlp -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
-  'YouTube: audio (mp3) to Music/YouTube')
+  'YouTube: audio (mp3) to Music/Samsung/YouTube')
     share_bg 'YouTube audio' "$url" \
       yt-dlp -x --audio-format mp3 --embed-metadata \
-      -o "$HOME/storage/music/YouTube/%(title)s.%(ext)s" -- "$url" ;;
+      -o "$HOME/storage/music/Samsung/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: subtitles to Downloads')
     share_bg 'YouTube subtitles' "$url" \
       yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs 'en.*,ja.*' \

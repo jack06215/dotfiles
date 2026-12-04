@@ -101,7 +101,7 @@ the link or file and whose tools are installed.
 
 | You share | Termux runs | Actions |
 | --- | --- | --- |
-| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/YouTube`, subtitles, summary. SoundCloud. All links: add to the inbox, summary, copy, open in the browser, download. |
+| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. SoundCloud. All links: add to the inbox, summary, copy, open in the browser, download. |
 | A file, or text that is not a link | [`termux-file-editor`](../bin/executable_termux-file-editor) | Torrent or magnet link: add to Transmission. Text: edit, copy, add to the inbox, view Markdown with glow. All files: move to shared Downloads, delete. |
 
 Both scripts use the helpers in
