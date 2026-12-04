@@ -65,12 +65,16 @@ case $choice in
       gh repo clone "$gh_repo" "$dir"
     fi
     ;;
+  # Music and gallery apps list only the files in Android's media index, and
+  # Android does not add the files that Termux writes. termux-media-scan adds
+  # the finished file. yt-dlp gives it the final path, after the renames.
   'YouTube: video to Movies/YouTube')
     share_bg 'YouTube video' "$url" \
-      yt-dlp -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
+      yt-dlp --exec termux-media-scan \
+      -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: audio (mp3) to Music/Samsung/YouTube')
     share_bg 'YouTube audio' "$url" \
-      yt-dlp -x --audio-format mp3 --embed-metadata \
+      yt-dlp -x --audio-format mp3 --embed-metadata --exec termux-media-scan \
       -o "$HOME/storage/music/Samsung/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: subtitles to Downloads')
     share_bg 'YouTube subtitles' "$url" \

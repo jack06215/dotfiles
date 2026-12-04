@@ -144,6 +144,12 @@ Both scripts use the helpers in
   upgrade breaks the commands that pip installed, because their first line
   names the old interpreter. The Termux package gets a new build for each
   Python upgrade.
+- **YouTube downloads are added to Android's media index.** Music and gallery
+  apps show only the files in that index, and Android does not add the files
+  that Termux writes. After a YouTube download, the script runs
+  `termux-media-scan` on the file. To add a file that is already on the phone,
+  run `termux-media-scan <file>`, or `termux-media-scan -r <folder>` for a
+  whole folder.
 - **The inbox** is one Markdown file, `~/storage/shared/Documents/inbox.md`.
   It is on shared storage, so note apps and sync apps can read it. To use a
   different file, export `SHARE_INBOX` in
