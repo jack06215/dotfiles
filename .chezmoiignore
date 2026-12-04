@@ -179,12 +179,17 @@ Library/**
 {{ end }}
 
 # Termux's own config, for the Android phone only. The app and Termux:Boot
-# read ~/.termux; ~/.config/termux holds only scripts run by hand.
+# read ~/.termux; ~/.config/termux holds only scripts run by hand. Termux runs
+# ~/bin/termux-url-opener and ~/bin/termux-file-editor when you share a link or
+# a file to it, and termux_share.zsh holds the helpers of those two scripts.
 {{ if ne .chezmoi.os "android" }}
 .termux
 .termux/**
 .config/termux
 .config/termux/**
+bin
+bin/**
+.config/zsh/src/termux_share.zsh
 {{ end }}
 
 # Not wanted on the WSL2 box: local Whisper transcription (whisper-mic,
