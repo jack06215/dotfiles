@@ -177,3 +177,21 @@ Both scripts use the helpers in
 | --- | --- |
 | `caffeinate [cmd ...]` | Holds the Termux wake lock while `cmd` runs, so that Android does not let the CPU sleep and stop a long job. Without `cmd`, it holds the lock until Ctrl-C. `-t secs` holds it for that many seconds. |
 | `open path-or-url` | Opens a file or URL in its Android app, through `termux-open`. |
+| `termux_config [setting [value]]` | Changes a Termux app setting and reloads Termux. With no value, it shows a picker. `toggle` switches a setting that has two values. The choice goes to `~/.local/state/termux/config.json`, which [`termux.properties.tmpl`](../dot_termux/termux.properties.tmpl) reads, so `chezmoi apply` keeps it. The settings are listed below. |
+
+`termux_config` settings:
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `extraKeys` | `on`, `off` | Shows or hides the extra keys row. Hiding it keeps the layout for when you show it again. |
+| `extraKeysLayout` | `vim`, `tmux`, `minimal` | `vim` has vim commands on its popups. `tmux` sends the `M-` bindings and the `C-s` prefix from [`tmux.conf`](../dot_config/tmux/tmux.conf): window and pane moves, splits, zoom, copy mode, paste and the which-key menu. Swipe up on a key for its second action. `minimal` is one row: ESC, TAB, CTRL, ALT and the arrows. |
+| `extraKeysHeight` | `small`, `normal`, `large` | Sets the height of each extra keys row to 0.8, 1 or 1.25 times the Termux default. Use `large` when the keys are hard to hit, for example on the Fold's cover screen. |
+| `backKey` | `back`, `escape` | `escape` makes Android's back button or gesture send ESC, which is useful in nvim. The back gesture then no longer hides the keyboard or leaves the app. |
+| `volumeKeys` | `virtual`, `volume` | `virtual` makes Volume Down act as CTRL and Volume Up as an extra keys layer. `volume` gives the buttons back to the media volume. |
+| `keyboardToggle` | `show/hide`, `enable/disable` | What the keyboard toggle button does. `enable/disable` keeps the on-screen keyboard away while a hardware keyboard is in use. |
+| `bell` | `vibrate`, `ignore` | tmux forwards the bell from every window, so a bell from any program in any window makes the phone vibrate. `ignore` silences it, for meetings or at night. |
+| `theme` | `mocha`, `latte` | Writes `~/.termux/colors.properties` from the Catppuccin colours in [`catppuccin.toml`](../.chezmoidata/catppuccin.toml). `latte` is the light flavour, which is easier to read in sunlight. It also switches Termux's drawer and dialogs (`night-mode`) between dark and light. It changes Termux's own colours only. nvim (gruvbox, dark) and the tmux status bar keep their own colours. |
+| `charInput` | `off`, `on` | Turns on Termux's workaround for a Samsung keyboard bug, where letters do not appear until you press Enter. Use it only if you see that bug. |
+| `externalApps` | `off`, `on` | Lets other apps run commands in Termux, for example Tasker through Termux's command intent. The app must also hold Termux's RUN_COMMAND permission. Leave it off unless you use that. |
+
+The template also turns on `terminal-onclick-url-open`, so tapping a URL in the terminal opens it.

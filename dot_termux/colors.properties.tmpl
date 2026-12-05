@@ -1,0 +1,42 @@
+{{- /*
+    Termux's colour scheme, from the Catppuccin flavour that
+    `termux_config theme` picks. The colours come from
+    .chezmoidata/catppuccin.toml.
+
+    The ANSI slots follow Catppuccin's own terminal ports. Black and white
+    swap ends between the flavours, so that ANSI "white" stays readable on
+    the light Latte background and ANSI "black" stays readable on the dark
+    Mocha background.
+*/ -}}
+{{- $state := includeTemplate "termuxState" . | fromJson -}}
+{{- $theme := get $state "theme" | default "mocha" -}}
+{{- if not (hasKey .catppuccin $theme) -}}
+{{-   $theme = "mocha" -}}
+{{- end -}}
+{{- $c := index .catppuccin $theme -}}
+{{- $ends := dict "black" "surface1" "white" "subtext1" "brightBlack" "surface2" "brightWhite" "subtext0" -}}
+{{- if eq $theme "latte" -}}
+{{-   $ends = dict "black" "subtext1" "white" "surface2" "brightBlack" "subtext0" "brightWhite" "surface1" -}}
+{{- end -}}
+### Catppuccin {{ $theme | title }}. `termux_config theme` switches the flavour.
+background={{ $c.base }}
+foreground={{ $c.text }}
+cursor={{ $c.rosewater }}
+
+color0={{ index $c $ends.black }}
+color1={{ $c.red }}
+color2={{ $c.green }}
+color3={{ $c.yellow }}
+color4={{ $c.blue }}
+color5={{ $c.pink }}
+color6={{ $c.teal }}
+color7={{ index $c $ends.white }}
+
+color8={{ index $c $ends.brightBlack }}
+color9={{ $c.red }}
+color10={{ $c.green }}
+color11={{ $c.yellow }}
+color12={{ $c.blue }}
+color13={{ $c.pink }}
+color14={{ $c.teal }}
+color15={{ index $c $ends.brightWhite }}

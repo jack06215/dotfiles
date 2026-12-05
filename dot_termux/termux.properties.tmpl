@@ -1,3 +1,5 @@
+{{- /* With no saved state, every setting renders its default. */ -}}
+{{- $state := includeTemplate "termuxState" . | fromJson -}}
 ### This is a `.properties` [https://en.wikipedia.org/wiki/.properties] file
 ### for termux app properties and is loaded with the `java.util.Properties.load()`
 ### [https://developer.android.com/reference/java/util/Properties#load(java.io.Reader)]
@@ -17,8 +19,8 @@
 
 ### Allow external applications to execute arbitrary commands within Termux.
 ### This potentially could be a security issue, so option is disabled by
-### default. Uncomment to enable.
-# allow-external-apps = true
+### default. `termux_config externalApps on` enables it.
+allow-external-apps = {{ ternary "true" "false" (eq (get $state "externalApps") "on") }}
 
 ### Default working directory that will be used when launching the app.
 # default-working-directory = /data/data/com.termux/files/home/workspace/jack06215/monorepo/
@@ -26,20 +28,25 @@
 ### Uncomment to disable toasts shown on terminal session change.
 disable-terminal-session-change-toast = true
 
+### Open a URL in the terminal when it is tapped.
+terminal-onclick-url-open = true
+
 ### Uncomment to not show soft keyboard on application start.
 # hide-soft-keyboard-on-startup = true
 
-### Uncomment to let keyboard toggle button to enable or disable software
-### keyboard instead of showing/hiding it.
-# soft-keyboard-toggle-behaviour = enable/disable
+### `show/hide` (the Termux default) or `enable/disable` for the keyboard
+### toggle button. `enable/disable` keeps the soft keyboard away while a
+### hardware keyboard is in use. `termux_config keyboardToggle` switches it.
+soft-keyboard-toggle-behaviour = {{ if eq (get $state "keyboardToggle") "enable/disable" }}enable/disable{{ else }}show/hide{{ end }}
 
 ### Adjust terminal scrollback buffer. Max is 50000. May have negative
 ### impact on performance.
 # terminal-transcript-rows = 2000
 
-### Uncomment to use volume keys for adjusting volume and not for the
-### extra keys functionality.
-# volume-keys = volume
+### `virtual` (the Termux default) makes Volume Down act as CTRL and Volume Up
+### as an extra keys layer. `volume` gives the keys back to the media volume.
+### `termux_config volumeKeys` switches it.
+volume-keys = {{ if eq (get $state "volumeKeys") "volume" }}volume{{ else }}virtual{{ end }}
 
 ###############
 # Fullscreen mode
@@ -68,10 +75,15 @@ fullscreen = true
 
 ### Settings for choosing which set of symbols to use for illustrating keys.
 ### Choose between default, arrows-only, arrows-all, all and none
-extra-keys-style = none
+extra-keys-style = arrows-only
 
 ### Force capitalize all text in extra keys row button labels.
 # extra-keys-text-all-caps = true
+
+### Height of each extra keys row, as a multiple of the Termux default (0.4 to
+### 3). `termux_config extraKeysHeight` picks small, normal or large.
+{{- $heights := dict "small" "0.8" "normal" "1" "large" "1.25" }}
+terminal-toolbar-height = {{ get $heights (get $state "extraKeysHeight") | default "1" }}
 
 ### Default extra-key configuration
 # extra-keys = [[ESC, {key: './', popup: '~/'}],[TAB, CTRL, ALT, {key: '-', popup: '|'}, DOWN, UP]]
@@ -95,6 +107,52 @@ extra-keys-style = none
 #   {key: KEYBOARD, popup: {macro: "CTRL d", display: exit}} \
 # ]]
 
+### termux_config picks what renders here: `extraKeysLayout` chooses the vim,
+### tmux or minimal layout, and `extraKeys off` renders `extra-keys = []`.
+### Termux sizes the toolbar by its number of rows, so no rows means no toolbar.
+{{- $layout := get $state "extraKeysLayout" | default "vim" }}
+{{- if eq (get $state "extraKeys" | default "on") "off" }}
+extra-keys = []
+{{- else if eq $layout "tmux" }}
+{{- /*
+    The macros send the C-s prefix and the prefix-less M- bindings of
+    dot_config/tmux/tmux.conf. A key that changes there must change here too,
+    or the button sends a binding that no longer exists.
+*/}}
+### tmux layout: windows, panes and copy mode on one tap. Swipe up on a key
+### for the action above it.
+extra-keys = [ \
+  [ \
+    { key: ESC, popup: { macro: "ALT m", display: "Copy" } }, \
+    { macro: "ALT ,", display: "Prev", popup: { macro: "ALT s", display: "Sess" } }, \
+    { macro: "ALT ;", display: "Next", popup: { macro: "ALT i", display: "LastS" } }, \
+    { macro: "ALT c", display: "New", popup: { macro: "ALT w", display: "Scratch" } }, \
+    { key: UP, popup: { macro: "ALT k", display: "PaneUp" } }, \
+    { macro: "ALT z", display: "Zoom", popup: { macro: "ALT x", display: "Kill" } }, \
+    { macro: "ALT v", display: "Split", popup: { macro: "ALT b", display: "SplitR" } }, \
+    { macro: "CTRL s SPACE", display: "Menu", popup: { macro: "ALT p", display: "Paste" } } \
+  ], \
+  [ \
+    { key: TAB, popup: { macro: "CTRL s TAB", display: "Extrakto" } }, \
+    CTRL, \
+    ALT, \
+    { key: LEFT, popup: { macro: "ALT h", display: "PaneL" } }, \
+    { key: DOWN, popup: { macro: "ALT j", display: "PaneDn" } }, \
+    { key: RIGHT, popup: { macro: "ALT l", display: "PaneR" } }, \
+    { key: '/', popup: '~' }, \
+    { key: '-', popup: '|' } \
+  ] \
+]
+{{- else if eq $layout "minimal" }}
+### Minimal layout: one row, so the terminal keeps more of the screen.
+extra-keys = [[ \
+  ESC, TAB, CTRL, ALT, \
+  { key: LEFT, popup: HOME }, \
+  { key: DOWN, popup: PGDN }, \
+  { key: UP, popup: PGUP }, \
+  { key: RIGHT, popup: END } \
+]]
+{{- else }}
 ### Another configuration with advanced popup key usage designed for more
 ### specific use-cases. In this case, it is designed for working with Vim-like
 ### editors for faster navigation
@@ -120,13 +178,15 @@ extra-keys = [ \
     { key: ")", popup: "}" } \
   ] \
 ]
+{{- end }}
 
 ###############
 # Colors/themes
 ###############
 
-### Force black colors for drawer and dialogs
-# use-black-ui = true
+### Dark or light drawer and dialogs. It follows `termux_config theme`, so the
+### Termux UI matches the terminal colours in colors.properties.
+night-mode = {{ if eq (get $state "theme") "latte" }}false{{ else }}true{{ end }}
 
 ###############
 # HW keyboard shortcuts
@@ -151,31 +211,30 @@ extra-keys = [ \
 # Bell key
 ###############
 
-### Vibrate device (default).
-# bell-character = vibrate
-
-### Beep with a sound.
-# bell-character = beep
-
-### Ignore bell character.
-# bell-character = ignore
+### `vibrate` (the Termux default) or `ignore`. tmux forwards the bell from
+### every window, so `ignore` silences all of them. `termux_config bell`
+### switches it.
+bell-character = {{ if eq (get $state "bell") "ignore" }}ignore{{ else }}vibrate{{ end }}
 
 ###############
 # Back key
 ###############
 
-### Send the Escape key.
-# back-key=escape
-
-### Hide keyboard or leave app (default).
-# back-key=back
+### `back` hides the keyboard or leaves the app (the Termux default).
+### `escape` sends the Escape key instead. `termux_config backKey` switches it.
+{{- if eq (get $state "backKey") "escape" }}
+back-key=escape
+{{- else }}
+back-key=back
+{{- end }}
 
 ###############
 # Keyboard issue workarounds
 ###############
 
-### Letters might not appear until enter is pressed on Samsung devices
-# enforce-char-based-input = true
+### Letters might not appear until enter is pressed on Samsung devices.
+### `termux_config charInput on` turns the workaround on.
+enforce-char-based-input = {{ ternary "true" "false" (eq (get $state "charInput") "on") }}
 
 ### ctrl+space (for marking text in emacs) does not work on some devices
 # ctrl-space-workaround = true
