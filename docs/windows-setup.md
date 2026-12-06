@@ -271,19 +271,19 @@ MySQL, which is what `src/mysql.zsh` targets anyway.
 ### Version drift on first run
 
 On an existing machine, mise takes over tools Chocolatey had installed at
-different versions, so the first run moves some of them **down** to the pinned
-version:
+different versions, so the first run moves each of them to the pinned version:
 
 | Tool | Chocolatey had | `.tool-versions` pins |
 | --- | --- | --- |
-| nodejs | 24.2.0 | 23.9.0 |
+| nodejs | 24.2.0 | 24.22.1 |
 | python | 3.13.5 | 3.13.13 |
 | jq | 1.7.1 | 1.8.2 |
 | kubectl | 1.33.2 | 1.36.2 |
 | helm | 3.18.2 | 4.2.2 |
 
-This is the point of the change — `.tool-versions` becomes the single source of
-truth — but it is a downgrade for node.
+This is the point of the change: `.tool-versions` becomes the single source of
+truth. Every pin is newer than the version Chocolatey had, so each tool moves
+up.
 
 ## Package manifests
 
