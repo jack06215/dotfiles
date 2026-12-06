@@ -511,11 +511,15 @@ function can_run_am() {
 # can read, not the ~/storage directory, because ~/storage stays after the
 # permission is denied or revoked.
 #
+# The trailing slash in ${shared} makes ls open the directory that the link
+# points to. Without the slash, GNU ls shows a broken link as an entry and
+# exits 0, so a link to a missing path would pass the test.
+#
 # When ~/storage exists, termux-setup-storage asks y/n before it rebuilds the
 # links. The script does not answer for you, because the rebuild deletes every
 # file in ~/storage (the shared storage that the links point to is kept).
 function setup_termux_storage() {
-  local shared="${HOME}/storage/shared"
+  local shared="${HOME}/storage/shared/"
   if ls "${shared}" &> /dev/null; then
     echo "${shared} is readable; skipping."
     return 0
