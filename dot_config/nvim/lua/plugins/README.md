@@ -26,7 +26,7 @@ folders. See [`dot_config/nvim/README.md`](../../README.md#keymaps).
 | [`codecompanion`](codecompanion/) | olimorris/codecompanion.nvim | AI chat and inline edits (`<leader>C`). |
 | [`comment`](comment/) | numToStr/Comment.nvim | Comment keys. |
 | [`conform`](conform/) | stevearc/conform.nvim | Formatting. |
-| [`copilot`](copilot/) | zbirenbaum/copilot.lua, CopilotChat.nvim | Copilot suggestions and chat. |
+| [`copilot`](copilot/) | CopilotC-Nvim/CopilotChat.nvim | Copilot chat. |
 | [`dashboard-nvim`](dashboard-nvim/) | nvimdev/dashboard-nvim | Start screen. |
 | [`extras`](extras/) | LazyVim | The TypeScript and JSON extras. |
 | [`find-git-root`](find-git-root/) | yyk/find-git-root.nvim | `:CdGitRoot`. |

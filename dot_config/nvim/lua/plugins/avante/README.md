@@ -6,8 +6,9 @@ agentic mode.
 
 ## Setup
 
-1. Run `:Copilot auth` one time (copilot.lua). avante reads the token from
-   `~/.config/github-copilot/{hosts,apps}.json`, so it needs no API key.
+1. Run `:Avante copilot login` one time. avante shows a GitHub device code and
+   saves its own credentials in `~/.local/share/nvim/avante/copilot/`, so it
+   needs no API key. It does not read the tokens of copilot.lua or copilot.vim.
 2. Run `:Lazy sync`. The build step runs `:AvanteBuild`, which downloads the
    release libraries. On macOS, it also points those libraries at the system
    `libiconv`, because the release links a `/nix/store` path.
@@ -19,8 +20,8 @@ Put project instructions in `avante.md` at the repository root.
 
 ## Settings
 
-- Inline suggestions are off. copilot.lua does inline completion, because
-  avante with Copilot sends too many API requests.
+- Inline suggestions are off, because avante with Copilot sends too many API
+  requests.
 - The agent cannot read files that git ignores, for example `.env`.
 - The agent can use the read-only tools without asking: `view`, `ls`, `glob`,
   `grep` and `get_diagnostics`. It asks before all other tools, for example

@@ -30,8 +30,8 @@ return {
           model = "claude-opus-5.5",
         },
       },
-      -- Leave inline completion to copilot.lua: Avante warns that using
-      -- copilot here floods the API (yetone/avante.nvim#1048).
+      -- Avante warns that Copilot as the suggestions provider floods the API
+      -- (yetone/avante.nvim#1048).
       auto_suggestions_provider = nil,
       behaviour = {
         auto_suggestions = false,
@@ -69,7 +69,6 @@ return {
       "MunifTanjim/nui.nvim",
       { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } },
       "folke/snacks.nvim", -- selector + input
-      "zbirenbaum/copilot.lua", -- provides the OAuth token in ~/.config/github-copilot
       {
         -- Support for image pasting
         "HakonHarnes/img-clip.nvim",

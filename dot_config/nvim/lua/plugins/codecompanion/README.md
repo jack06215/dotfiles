@@ -13,6 +13,12 @@ expands to `CodeCompanion`.
 | Inline edit | Copilot | `gpt-6.1-sol` |
 | Optional | Ollama | `qwen3.6:35b`, with a context of 20000 tokens |
 
+The Copilot adapter has no sign-in of its own. It reads the token in
+`~/.config/github-copilot/hosts.json` or `apps.json`, which copilot.vim or
+copilot.lua writes when you sign in. This config has neither plugin, so on a
+new machine copy that file from a machine that is signed in. Do not add the
+file to the dotfiles, because it is a credential.
+
 ## Chat keys
 
 | Key (insert mode) | Action |
