@@ -11,7 +11,12 @@ agentic mode.
    needs no API key. It does not read the tokens of copilot.lua or copilot.vim.
 2. Run `:Lazy sync`. The build step runs `:AvanteBuild`, which downloads the
    release libraries. On macOS, it also points those libraries at the system
-   `libiconv`, because the release links a `/nix/store` path.
+   `libiconv`, because the release links a `/nix/store` path. On Termux, the
+   build step compiles the libraries with cargo (the `rust` package), because
+   the release libraries need glibc. The first build takes a long time, and
+   avante shows `missing avante_templates` until it is done. The Termux build
+   leaves out `avante_html2md`, which does not compile on Android, so the
+   agent's `fetch` tool does not work there.
 3. Press `<leader>aa` to open the panel. Press `<leader>a?` to select a model.
    The list comes from your Copilot plan. Set `providers.copilot.model` in
    [`config.lua`](config.lua) to one of those IDs.

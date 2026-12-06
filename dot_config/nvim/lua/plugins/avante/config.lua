@@ -4,6 +4,22 @@ return {
     -- A string, not a function: lazy.nvim calls a build function and ignores
     -- what it returns, so returning "make" never builds anything.
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
+      -- The release libs link glibc's libgcc_s and libstdc++, which Android
+      -- does not have, so dlopen fails on Termux. Compile them with cargo. A
+      -- shell command, because lazy.nvim runs it in the background, and
+      -- `:AvanteBuild source=true` blocks nvim until cargo is done.
+      --
+      -- This is `make luajit` without avante-html2md. Its html2md 0.2.17
+      -- dependency has an Android-only JNI module that does not compile with
+      -- the jni 0.22 that it requires. Only avante's fetch tool uses the
+      -- library, and that tool returns an error when it is missing. Each copy
+      -- removes the old file first, as the Makefile does, because a write into
+      -- a library that a running nvim has loaded can crash that nvim.
+      or vim.fn.has("android") == 1 and table.concat({
+        "cargo build --release --no-default-features --features=luajit --workspace --exclude avante-html2md",
+        "rm -f lua/avante_html2md.so",
+        [[for f in target/release/libavante_*.so; do n=${f##*/lib}; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
+      }, " && ")
       or {
         -- Downloads the release libs. Not `make`, whatever upstream's README
         -- says: the Makefile only compiles from source, which needs cargo.
