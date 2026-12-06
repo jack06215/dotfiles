@@ -165,6 +165,25 @@ if is_wsl or is_win then
   end
 end
 
+-- plenary.curl and mcphub.nvim write the headers of each curl response to a
+-- file in $XDG_RUNTIME_DIR, or in /tmp when that variable is not set. Termux
+-- does not set it, and Android does not let apps write to /tmp, so each of
+-- their requests fails with curl exit 23. This override gives the Lua code in
+-- this nvim $TMPDIR in its place. It does not export the variable: a shell in
+-- :terminal would then look for the ssh-agent and atuin sockets under it, and
+-- they are not there.
+if vim.fn.has("android") == 1 and os.getenv("XDG_RUNTIME_DIR") == nil and vim.env.TMPDIR then
+  local getenv, tmpdir = os.getenv, vim.env.TMPDIR
+  ---@diagnostic disable-next-line: duplicate-set-field
+  os.getenv = function(name)
+    local value = getenv(name)
+    if value == nil and name == "XDG_RUNTIME_DIR" then
+      return tmpdir
+    end
+    return value
+  end
+end
+
 -- neovim specific options
 vim.opt.completeopt = "menuone,noselect"
 vim.opt.cmdheight = 0
