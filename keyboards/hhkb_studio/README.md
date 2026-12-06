@@ -27,7 +27,7 @@ Shift.
 | Fn2 + Enter | Win + Enter | DeX Home |
 | Fn2 + N | Win + N | DeX notifications |
 | Fn2 + V | Ctrl + Alt + V | Termux paste |
-| Fn + G | Print Screen | Screenshot |
+| Fn + G | Shift + Win + S | Screenshot of an area. Print Screen does not take a screenshot in DeX. |
 | Right Alt, Fn2 + / | Left Alt + Right Shift | Changes the input language |
 
 DeX changes the language only when Shift goes down while Alt is held. With
