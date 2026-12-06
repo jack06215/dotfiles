@@ -12,9 +12,9 @@ appends a `spec` list, it does not replace it. The entries are:
 | Prefix | Group |
 | --- | --- |
 | `<leader><tab>` | Tabs |
+| `<leader>a` | Avante |
 | `<leader>b` | Buffer |
 | `<leader>c` | Code |
-| `<leader>C` | CodeCompanion |
 | `<leader>d` | Debug |
 | `<leader>f` | File/Find |
 | `<leader>g` | Git |

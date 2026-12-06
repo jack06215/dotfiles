@@ -1,12 +1,13 @@
 # copilot
 
-Two plugins for GitHub Copilot:
+[CopilotC-Nvim/CopilotChat.nvim](https://github.com/CopilotC-Nvim/CopilotChat.nvim)
+adds a chat with GitHub Copilot. Its model is `claude-sonnet-4`.
 
-- [zbirenbaum/copilot.lua](https://github.com/zbirenbaum/copilot.lua) shows
-  inline suggestions and the suggestion panel. Both are on. The plugin loads at
-  the first `:Copilot` command. After an install or an update, lazy.nvim runs
-  `:Copilot auth`.
-- [CopilotC-Nvim/CopilotChat.nvim](https://github.com/CopilotC-Nvim/CopilotChat.nvim)
-  adds a chat with Copilot. Its model is `claude-sonnet-4`.
+CopilotChat signs in by itself. If `~/.config/github-copilot/hosts.json` or
+`apps.json` holds a token, it uses that token. If not, at the first request it
+shows a GitHub device code and saves the new token in
+`~/.local/share/nvim/copilot_chat/tokens.json`.
+
+This config has no Copilot inline completion.
 
 The config is in [`config.lua`](config.lua).

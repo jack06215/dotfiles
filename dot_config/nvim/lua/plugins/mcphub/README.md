@@ -3,6 +3,8 @@
 [ravitemer/mcphub.nvim](https://github.com/ravitemer/mcphub.nvim) connects
 MCP servers to the AI chat plugins in this config.
 
+- It loads, and starts the `mcp-hub` server, at the first `:MCPHub` or the
+  first avante request. It does not load at startup.
 - It uses the global `mcp-hub` program, not a bundled one. After an install or
   an update, lazy.nvim runs `npm install -g mcp-hub@latest`. The npm config
   puts that program in `$XDG_DATA_HOME/npm/bin`.

@@ -1,0 +1,50 @@
+{{- /*
+  Installs the Python tools in pkgfiles/termux-pip.txt into Termux's Python,
+  then the versions in pkgfiles/termux-pip-overrides.txt. pkgfiles/termux-pip.txt
+  tells why these tools come from pip.
+
+  chezmoi reruns a run_onchange_ script only when its rendered text changes.
+  This text holds the minor version of Python and the checksums of the two
+  files, so the script runs again after a Python upgrade and after an edit to
+  either file. It does not run again after a patch release of Python, because
+  the site-packages directory stays the same.
+
+  Where python3 is missing (a fresh phone, before setup.sh installs the
+  packages in pkgfiles/termux) the script only prints a notice. Then the
+  version line changes when python3 is installed, so the apply at the end of
+  setup.sh runs the install.
+
+  pip, not `uv pip`: uv does not accept a package that Termux built from a
+  local source tree (python-grpcio) as the version on PyPI. It removes the
+  package and builds grpcio from source instead.
+
+  Empty (skipped) on all systems except Termux, and when SKIP_TERMUX_PIP_TOOLS
+  is set. tools/termux-docker/Dockerfile sets it, so that the image build does
+  not compile the Rust packages. chezmoi does not record a script that it
+  skips, so a later `chezmoi apply` in the container runs the install.
+*/ -}}
+{{ if and (eq .chezmoi.os "android") (not (env "SKIP_TERMUX_PIP_TOOLS")) -}}
+{{   $python := lookPath "python3" -}}
+#!/bin/bash
+set -euo pipefail
+
+#   python:                   {{ if $python }}{{ output $python "-c" "import sys; print('%d.%d' % sys.version_info[:2])" | trim }}{{ else }}not installed{{ end }}
+#   termux-pip.txt:           {{ include "pkgfiles/termux-pip.txt" | sha256sum }}
+#   termux-pip-overrides.txt: {{ include "pkgfiles/termux-pip-overrides.txt" | sha256sum }}
+
+if ! command -v python3 > /dev/null 2>&1; then
+  echo "install-termux-pip-tools: python3 not found, skipping until setup.sh installs it" >&2
+  exit 0
+fi
+
+version="$(python3 -c "import sys; print('%d.%d' % sys.version_info[:2])")"
+
+# Rust extensions built with an older PyO3 do not link libpython. Android
+# loads an extension without the symbols of the interpreter, so such an
+# extension (watchfiles is one) fails to import with "cannot locate symbol".
+# The link argument adds libpython to every Rust extension that pip builds.
+export RUSTFLAGS="-C link-arg=-lpython${version}${RUSTFLAGS:+ ${RUSTFLAGS}}"
+
+python3 -m pip install -r {{ joinPath .chezmoi.sourceDir "pkgfiles/termux-pip.txt" | quote }}
+python3 -m pip install --no-deps -r {{ joinPath .chezmoi.sourceDir "pkgfiles/termux-pip-overrides.txt" | quote }}
+{{ end -}}

@@ -179,12 +179,19 @@ Library/**
 {{ end }}
 
 # Termux's own config, for the Android phone only. The app and Termux:Boot
-# read ~/.termux; ~/.config/termux holds only scripts run by hand.
+# read ~/.termux; ~/.config/termux holds only scripts run by hand. Termux runs
+# ~/bin/termux-url-opener and ~/bin/termux-file-editor when you share a link or
+# a file to it, and termux_share.zsh holds the helpers of those two scripts.
+# termux-notify.sh is the Claude Code hook that only the Termux settings call.
 {{ if ne .chezmoi.os "android" }}
 .termux
 .termux/**
 .config/termux
 .config/termux/**
+bin
+bin/**
+.config/zsh/src/termux_share.zsh
+.config/claude/termux-notify.sh
 {{ end }}
 
 # Not wanted on the WSL2 box: local Whisper transcription (whisper-mic,
@@ -194,10 +201,4 @@ Library/**
 .config/zsh/src/myscripts/transcribe-yt
 .config/zennotes
 .config/zennotes/**
-{{ end }}
-
-# The CodeCompanion recorder keeps prompts and the code sent with them in plain
-# text. config.lua switches the extension off when this file isn't deployed.
-{{ if .myComputer.isCompanyMachine }}
-.config/nvim/lua/plugins/codecompanion/recorder.lua
 {{ end }}

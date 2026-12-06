@@ -24,3 +24,15 @@ if ((${path[(Ie)$_asdf_bin]})); then
   unset _brew_idx
 fi
 unset _asdf_bin
+
+# The same config.zsh exports DOCKER_HOST=unix://$HOME/.colima/docker.sock,
+# which is correct only for colima's default home. .zshenv moves COLIMA_HOME
+# under XDG_CONFIG_HOME, so nothing listens on that socket and every docker
+# call fails. src/darwin_post_init.zsh sets the right value, but only .zshrc
+# sources it. The tmux server is a login-only shell (wezterm.lua starts it
+# through `zsh --login -c`), and tmux gives its environment to display-popup
+# commands, which include the agent-hatch Claude Code and Copilot popups.
+# Keep this value the same as the one in darwin_post_init.zsh.
+if [[ $OSTYPE == darwin* && -n $COLIMA_HOME ]]; then
+  export DOCKER_HOST="unix://$COLIMA_HOME/default/docker.sock"
+fi

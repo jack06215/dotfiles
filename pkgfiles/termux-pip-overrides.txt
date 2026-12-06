@@ -1,0 +1,10 @@
+# Versions that pip installs with --no-deps after termux-pip.txt. Each one
+# breaks a pin of a package in termux-pip.txt, which pip cannot resolve, so
+# `pip check` reports a conflict for each line here. The conflict is expected.
+#
+# A rerun of the install first puts back the pinned version, then this one.
+#
+# dbt-core 1.11 pins mashumaro<3.15, and those versions fail on Python 3.14:
+# dbt stops at start-up with "Field ... is not serializable". dbt-adapters
+# allows mashumaro<3.18. Remove this line when dbt-core can move to 1.12.
+mashumaro==3.17

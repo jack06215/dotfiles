@@ -1,6 +1,7 @@
 #!/usr/bin/env zsh
 # shellcheck shell=bash
 
+# Login-only shells get the same value from .zlogin; keep the two in sync.
 export DOCKER_HOST="unix://$COLIMA_HOME/default/docker.sock"
 
 alias firefox='/Applications/Firefox.app/Contents/MacOS/firefox'

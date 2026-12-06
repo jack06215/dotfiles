@@ -18,6 +18,13 @@
        pane for the prefix + u picker and the status bar tile. Run through
        bash for the same Termux reason as above. */ -}}
 {{- $hatch := printf "bash %s claude" (joinPath .chezmoi.homeDir ".config/tmux/agent-hatch/hooks/status.sh") -}}
+{{- /* Android notifications when a Termux session waits for you; the header
+       of termux-notify.sh says which event posts and which clears. Empty on
+       the other machines, which leaves those hook entries out. */ -}}
+{{- $termuxNotify := "" -}}
+{{- if eq .chezmoi.os "android" -}}
+{{-   $termuxNotify = printf "bash %s" (joinPath .chezmoi.homeDir ".config/claude/termux-notify.sh") -}}
+{{- end -}}
 {{- /* Orca's agent status hook, which reports working / waiting / done to its
        tabs, dashboard and notifications. Orca installs its own copy into
        ~/.claude/settings.json, which CLAUDE_CONFIG_DIR keeps Claude Code from
@@ -83,6 +90,9 @@
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": {{ printf "%s busy" $hatch | quote }} }] },
       {{ $orcaHooks }}
+      {{- if $termuxNotify }},
+      { "hooks": [{ "type": "command", "command": {{ printf "%s clear" $termuxNotify | quote }} }] }
+      {{- end }}
     ],
     "PreToolUse": [
       {
@@ -92,6 +102,12 @@
       {{ $orcaToolHooks }}
       {{- if $atuinHooks }},
       {{ $atuinHooks }}
+      {{- end }}
+      {{- if $termuxNotify }},
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }]
+      }
       {{- end }}
     ],
     "PermissionRequest": [
@@ -115,6 +131,12 @@
         "matcher": "permission_prompt|elicitation_dialog",
         "hooks": [{ "type": "command", "command": {{ printf "%s waiting --quiet" $hatch | quote }} }]
       }
+      {{- if $termuxNotify }},
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }]
+      }
+      {{- end }}
     ],
     "SubagentStart": [
       {{ $orcaHooks }}
@@ -131,6 +153,9 @@
     "Stop": [
       { "hooks": [{ "type": "command", "command": {{ printf "%s idle" $hatch | quote }} }] },
       {{ $orcaHooks }}
+      {{- if $termuxNotify }},
+      { "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }] }
+      {{- end }}
     ],
     "StopFailure": [
       {{ $orcaHooks }}
@@ -138,6 +163,9 @@
     "SessionEnd": [
       { "hooks": [{ "type": "command", "command": {{ printf "%s gone" $hatch | quote }} }] },
       {{ $orcaHooks }}
+      {{- if $termuxNotify }},
+      { "hooks": [{ "type": "command", "command": {{ printf "%s clear" $termuxNotify | quote }} }] }
+      {{- end }}
     ]
   },
 {{- end }}

@@ -314,6 +314,16 @@ autostart = true
 ## linux/mac: ~/.local/share/atuin/atuin.sock
 ## windows: Not Supported
 # socket_path = "~/.local/share/atuin/atuin.sock"
+{{- if eq .chezmoi.os "android" }}
+## Termux does not set XDG_RUNTIME_DIR, so without this setting atuin puts its
+## socket in $TMPDIR/atuin-<uid>/ and not at the default above. The Termux app
+## empties $TMPDIR when it restarts, but the daemon keeps running, so the socket
+## is gone while the pidfile still names a live daemon. Every client then waits
+## for a timeout before it falls back to local writes, and `atuin hook
+## claude-code` runs before each Bash call that Claude Code makes. Termux's tmux
+## package moves its socket out of $TMPDIR for the same reason.
+socket_path = "{{ .chezmoi.homeDir }}/.local/share/atuin/atuin.sock"
+{{- end }}
 
 ## The daemon pidfile used for lifecycle management.
 ## Defaults to the Atuin data directory.

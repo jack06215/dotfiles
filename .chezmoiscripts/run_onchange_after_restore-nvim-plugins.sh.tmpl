@@ -1,0 +1,65 @@
+{{- /*
+  Installs the plugin versions in dot_config/nvim/lazy-lock.json, then builds
+  the Tree-sitter parsers for them.
+
+  The lockfile comes from whichever machine last ran `:Lazy update`. `chezmoi
+  apply` copies it to the other machines, but it does not change the plugins
+  that are installed there, and lazy.nvim's update checker only reports new
+  versions. Without this script a machine keeps its old plugins, and the
+  config, which is written against the locked versions, breaks on them. On
+  Neovim 0.12, for example, the old nvim-treesitter `master` branch fails on
+  every markdown code block.
+
+  chezmoi reruns a run_onchange_ script only when its rendered text changes.
+  This text holds the checksum of the lockfile, so the script runs again after
+  each change to the lockfile. It also holds the path of nvim, so the script
+  runs when nvim gets installed on a fresh machine. A `:Lazy update` that you
+  do not copy back with `chezmoi add ~/.config/nvim/lazy-lock.json` is undone
+  the next time the lockfile in the source changes.
+*/ -}}
+{{ if ne .chezmoi.os "windows" -}}
+#!/bin/bash
+set -euo pipefail
+
+#   nvim:           {{ lookPath "nvim" | default "not installed" }}
+#   lazy-lock.json: {{ include "dot_config/nvim/lazy-lock.json" | sha256sum }}
+
+if ! command -v nvim > /dev/null 2>&1; then
+  echo "restore-nvim-plugins: nvim not found, skipping until it is installed" >&2
+  exit 0
+fi
+
+nvim --headless "+Lazy! restore" +qa
+
+# A second nvim process, because the first one loaded the plugin code from
+# before the restore. The restore also starts nvim-treesitter's build hook
+# (:TSUpdate), but that hook is asynchronous and +qa stops it before it
+# finishes. LazyVim installs missing parsers in the background when
+# nvim-treesitter loads, which +qa also stops, so this step installs them and
+# waits.
+#
+# An install that +qa stopped can leave parser/<lang>.so without
+# parser-info/<lang>.revision, because nvim-treesitter writes the revision
+# file last. install() then skips the language because the parser file
+# exists, and update() fails because it cannot read the revision. So this
+# step first reinstalls each parser that has no revision file.
+nvim --headless -c 'lua
+  local timeout_ms = 30 * 60 * 1000
+  local ok, err = pcall(function()
+    local TS = require("nvim-treesitter")
+    local info_dir = require("nvim-treesitter.config").get_install_dir("parser-info")
+    local partial = vim.tbl_filter(function(lang)
+      return not vim.uv.fs_stat(vim.fs.joinpath(info_dir, lang .. ".revision"))
+    end, TS.get_installed("parsers"))
+    if #partial > 0 then
+      assert(TS.install(partial, { force = true, summary = true }):wait(timeout_ms), "parser reinstall failed")
+    end
+    local wanted = LazyVim.opts("nvim-treesitter").ensure_installed or {}
+    assert(TS.install(wanted, { summary = true }):wait(timeout_ms), "parser install failed")
+    assert(TS.update(nil, { summary = true }):wait(timeout_ms), "parser update failed")
+  end)
+  if not ok then
+    io.stderr:write("restore-nvim-plugins: " .. tostring(err) .. "\n")
+    vim.cmd("cquit 1")
+  end' +qa
+{{ end -}}

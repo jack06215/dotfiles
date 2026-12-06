@@ -6,6 +6,10 @@ return {
   -- Global install (lands in $XDG_DATA_HOME/npm/bin via npmrc); re-run on
   -- plugin updates so mcp-hub stays at the version the plugin requires.
   build = "npm install -g mcp-hub@latest",
+  -- The plugin starts the mcp-hub server when it loads. lazy.nvim loads it at
+  -- the first :MCPHub, or when avante requires an mcphub module for a
+  -- request. Without this trigger, defaults.lazy = false loads it at startup.
+  cmd = "MCPHub",
   version = false,
   opts = {
     use_bundled_binary = false, -- Use the global `mcp-hub` on PATH

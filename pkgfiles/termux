@@ -14,6 +14,7 @@ chezmoi
 clang
 cmake
 dasel
+deno
 dnsutils
 elfutils
 eza
@@ -59,6 +60,7 @@ python-grpcio
 python-numpy
 python-pandas
 python-pip
+python-yt-dlp
 ripgrep
 root-repo
 ruff

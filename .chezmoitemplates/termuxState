@@ -1,0 +1,18 @@
+{{- /*
+    termuxState prints the JSON that termux_config
+    (dot_config/zsh/src/termux_post_init.zsh) saves, or `{}` when the file
+    does not exist yet. The ~/.termux templates read their settings from it.
+
+    termux_config writes the file and then runs `chezmoi apply` on the
+    templates. The choices live outside the repo, so a later `chezmoi apply`
+    keeps them and `chezmoi diff` stays clean.
+
+    Usage:
+      {{- $state := includeTemplate "termuxState" . | fromJson -}}
+*/ -}}
+{{- $file := joinPath .chezmoi.homeDir ".local/state/termux/config.json" -}}
+{{- if stat $file -}}
+{{-   include $file -}}
+{{- else -}}
+{}
+{{- end -}}
