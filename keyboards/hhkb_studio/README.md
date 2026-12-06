@@ -8,9 +8,35 @@ You import them into the keyboard by hand.
 | --- | --- |
 | [`hhkb_studio_settings_macos.hks`](hhkb_studio_settings_macos.hks) | macOS |
 | [`hhkb_studio_settings_windows.hks`](hhkb_studio_settings_windows.hks) | Windows |
+| [`hhkb_studio_settings_termux_dex.hks`](hhkb_studio_settings_termux_dex.hks) | Termux in Samsung DeX |
 
 The files are JSON. Only the `Keymap` object is different between them. The DIP
 switches, the pointing stick and the gesture pad settings are the same.
+
+## The Samsung DeX keymap
+
+The DeX keymap is a copy of the Windows keymap with some changes, because DeX
+uses Windows shortcuts. The key that is Cmd on macOS sends Ctrl. Android keeps
+the Win (Meta) key for its own shortcuts, and Termux reads only Ctrl, Alt and
+Shift.
+
+| Keys | Sends | Does |
+| --- | --- | --- |
+| Fn + Backspace | Delete | Deletes forward |
+| Fn2 + Backspace | Win + Backspace | DeX Back |
+| Fn2 + Enter | Win + Enter | DeX Home |
+| Fn2 + N | Win + N | DeX notifications |
+| Fn2 + V | Ctrl + Alt + V | Termux paste |
+| Fn + G | Print Screen | Screenshot |
+
+The keymap needs these settings on the phone:
+
+- Physical keyboard, language switch shortcut: **Left Alt + Shift**. Do not use
+  Ctrl + Space. DeX would take it before Termux gets it, and nvim uses
+  `<C-Space>`.
+- Samsung DeX, **Cmd + arrows to move windows**: on. Fn + F and Fn + ' use it.
+
+Write the keymap to profile 3. On the keyboard, press Fn + C, then 3.
 
 ## Change a keymap
 
