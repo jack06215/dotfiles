@@ -34,6 +34,23 @@ Ollama shows in the model list (`<leader>a?`) only when a server answers at
 `http://127.0.0.1:11434`. The list then has all the models of that server,
 and the 20000-token context applies to each of them.
 
+## Claude Code
+
+`:AvanteSwitchProvider claude-code` makes the panel run your installed Claude
+Code, through the Agent Client Protocol (ACP). Claude Code uses its own
+sign-in, so sign in with `claude` in a terminal first. Add `--save` to keep
+the choice after a restart.
+
+- `setup.sh` installs the adapter, `@agentclientprotocol/claude-agent-acp`,
+  with the other global npm packages.
+- [`config.lua`](config.lua) gives the adapter the path of `claude` in
+  `CLAUDE_CODE_EXECUTABLE`. Without it, the adapter runs its own copy of
+  Claude Code, and npm installs no copy for Termux.
+- The session starts in the `permissions.defaultMode` of your Claude Code
+  settings. In this config that is `default`, so Claude Code asks before it
+  edits a file or runs a command. Press `<leader>am` to change the mode, and
+  `<leader>aM` to change the model.
+
 ## Settings
 
 - Inline suggestions are off, because avante with Copilot sends too many API

@@ -57,6 +57,20 @@ return {
           end,
         },
       },
+      -- :AvanteSwitchProvider claude-code runs the installed Claude Code, with
+      -- its own sign-in, through claude-agent-acp (setup.sh installs it).
+      -- avante's default env names the executable in
+      -- ACP_PATH_TO_CLAUDE_CODE_EXECUTABLE, but claude-agent-acp reads
+      -- CLAUDE_CODE_EXECUTABLE. Without it, the adapter runs the Claude Code
+      -- of its npm package, and npm installs none for Termux, where Node's
+      -- platform is "android". The adapter also ignores the default
+      -- ACP_PERMISSION_MODE = "bypassPermissions": the session starts in
+      -- Claude Code's permissions.defaultMode.
+      acp_providers = {
+        ["claude-code"] = {
+          env = { CLAUDE_CODE_EXECUTABLE = vim.fn.exepath("claude") },
+        },
+      },
       -- Avante warns that Copilot as the suggestions provider floods the API
       -- (yetone/avante.nvim#1048).
       auto_suggestions_provider = nil,
