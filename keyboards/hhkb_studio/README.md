@@ -28,6 +28,11 @@ Shift.
 | Fn2 + N | Win + N | DeX notifications |
 | Fn2 + V | Ctrl + Alt + V | Termux paste |
 | Fn + G | Print Screen | Screenshot |
+| Right Alt, Fn2 + / | Left Alt + Right Shift | Changes the input language |
+
+DeX changes the language only when Shift goes down while Alt is held. With
+Right Shift, Alt always goes down first. Left Shift + Left Alt sends Shift
+first, and DeX does not change the language.
 
 The keymap needs these settings on the phone:
 
