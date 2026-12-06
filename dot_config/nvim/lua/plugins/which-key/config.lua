@@ -11,9 +11,9 @@ return {
   opts = {
     spec = vim.list_extend({
       { "<leader><tab>", group = "Tabs" },
+      { "<leader>a", group = "Avante" },
       { "<leader>b", group = "Buffer" },
       { "<leader>c", group = "Code" },
-      { "<leader>C", group = "CodeCompanion" },
       { "<leader>d", group = "Debug" },
       { "<leader>f", group = "File/Find" },
       { "<leader>g", group = "Git" },

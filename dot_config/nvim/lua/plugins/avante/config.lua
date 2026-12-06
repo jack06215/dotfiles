@@ -29,6 +29,17 @@ return {
           -- /models endpoint, so check what your plan exposes with <leader>a?
           model = "claude-opus-5.5",
         },
+        ollama = {
+          model = "qwen3.6:35b",
+          extra_request_body = { options = { num_ctx = 20000 } },
+          -- avante hides Ollama until is_env_set returns true. This check asks
+          -- the local server for its models, so the model list (<leader>a?)
+          -- shows Ollama only on a machine where the server runs. A function,
+          -- because a require here at spec time would load avante at startup.
+          is_env_set = function()
+            return require("avante.providers.ollama").check_endpoint_alive()
+          end,
+        },
       },
       -- Avante warns that Copilot as the suggestions provider floods the API
       -- (yetone/avante.nvim#1048).

@@ -18,6 +18,17 @@ agentic mode.
 
 Put project instructions in `avante.md` at the repository root.
 
+## Models
+
+| Provider | Model |
+| --- | --- |
+| Copilot (default) | `claude-opus-5.5`, for the chat and for edits. |
+| Ollama | `qwen3.6:35b`, with a context of 20000 tokens. |
+
+Ollama shows in the model list (`<leader>a?`) only when a server answers at
+`http://127.0.0.1:11434`. The list then has all the models of that server,
+and the 20000-token context applies to each of them.
+
 ## Settings
 
 - Inline suggestions are off, because avante with Copilot sends too many API
@@ -35,10 +46,11 @@ Put project instructions in `avante.md` at the repository root.
 ## Keys
 
 The default keys of avante. avante sets each key only when it is free.
+which-key shows them as the `Avante` group.
 
 | Key | Action |
 | --- | --- |
-| `<leader>aa` | Ask, or open the panel. |
+| `<leader>aa` | Ask, or open the panel. In visual mode, ask about the selection. |
 | `<leader>an` | New ask. |
 | `<leader>ae` | Edit the selected block. |
 | `<leader>at` | Show or hide the panel. |
@@ -46,7 +58,7 @@ The default keys of avante. avante sets each key only when it is free.
 | `<leader>ar` | Refresh. |
 | `<leader>aS` | Stop the request. |
 | `<leader>a?` | Select a model. |
-| `<leader>ah` | Chat history. |
+| `<leader>ah` | Chat history. avante saves each chat in `~/.local/state/nvim/avante/`. |
 | `<leader>ac` | Add the current buffer to the context. |
 | `<leader>aB` | Add all buffers to the context. |
 
