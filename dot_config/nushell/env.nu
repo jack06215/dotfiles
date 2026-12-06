@@ -64,3 +64,9 @@ $env.ATUIN_DATA_DIR = (
   | default ($nu.home-dir | path join ".local" "share")
   | path join "atuin-nu"
 )
+
+# config.toml sets search_mode = "daemon-fuzzy" for zsh. The daemon socket
+# path does not depend on ATUIN_DATA_DIR, so nushell reaches the same daemon
+# as zsh, and that daemon indexes zsh's store. Plain fuzzy reads nushell's own
+# history.db directly.
+$env.ATUIN_SEARCH_MODE = "fuzzy"

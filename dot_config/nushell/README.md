@@ -51,4 +51,6 @@ version changes.
 - fzf gets `Ctrl-T`, `Ctrl-R` and `Alt-C`.
 - atuin gets the up arrow only, as in zsh.
 - `env.nu` sets `ATUIN_DATA_DIR`, so the nushell history is separate from the
-  zsh history.
+  zsh history. It also sets `ATUIN_SEARCH_MODE=fuzzy`, because the
+  `daemon-fuzzy` mode in `config.toml` searches the daemon's index of the zsh
+  history.

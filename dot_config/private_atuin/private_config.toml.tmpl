@@ -52,9 +52,16 @@ auto_sync = {{ $personal }}
 ## set it to 0 to sync after every command
 # sync_frequency = "10m"
 
-## which search mode to use
-## possible values: prefix, fulltext, fuzzy, skim
-# search_mode = "fuzzy"
+## which search mode to use for interactive search
+## possible values: prefix, fulltext, fuzzy, daemon-fuzzy
+##
+## daemon-fuzzy searches an index that the daemon ([daemon] below) keeps in
+## memory. Its syntax is the same as fuzzy, but it has no `|` (OR) operator.
+## Non-interactive `atuin search` treats it as fuzzy. Nushell overrides it
+## with ATUIN_SEARCH_MODE=fuzzy in env.nu: nushell keeps its history in a
+## separate data directory but reaches the same daemon socket, and that
+## daemon indexes the store of the shell that started it.
+search_mode = "daemon-fuzzy"
 
 ## which filter mode to use by default
 ## possible values: "global", "host", "session", "session-preload", "directory", "workspace"
@@ -133,10 +140,16 @@ auto_sync = {{ $personal }}
 ## with ^ or end with $, they'll match anywhere in the command.
 ## For details on the supported regular expression syntax, see
 ## https://docs.rs/regex/latest/regex/#syntax
-# history_filter = [
-#   "^secret-cmd",
-#   "^innocuous-cmd .*--secret=.+",
-# ]
+##
+## These commands clear the screen, close the shell or reload the zsh config.
+## Recalling one from search has no use, and they push useful commands out of
+## the up-arrow list. A new pattern only stops new entries: run
+## `atuin history prune` to delete the entries already stored.
+history_filter = [
+  "^cls$",
+  "^exit$",
+  "^zshrc_reload$",
+]
 
 ## prevent commands run with cwd matching any of these regexes from being written
 ## to history. Note that these regular expressions are unanchored, i.e. if they don't
@@ -216,29 +229,39 @@ keymap_mode = "vim-normal"
 
 [stats]
 ## Set commands where we should consider the subcommand for statistics. Eg, kubectl get vs just kubectl
-# common_subcommands = [
-#   "apt",
-#   "cargo",
-#   "composer",
-#   "dnf",
-#   "docker",
-#   "dotnet",
-#   "git",
-#   "go",
-#   "ip",
-#   "jj",
-#   "kubectl",
-#   "nix",
-#   "nmcli",
-#   "npm",
-#   "pecl",
-#   "pnpm",
-#   "podman",
-#   "port",
-#   "systemctl",
-#   "tmux",
-#   "yarn",
-# ]
+##
+## A value here replaces atuin's built-in list and does not extend it, so the
+## list repeats the built-in entries.
+common_subcommands = [
+  "apt",
+  "asdf",
+  "atuin",
+  "bazel",
+  "brew",
+  "cargo",
+  "chezmoi",
+  "composer",
+  "dnf",
+  "docker",
+  "dotnet",
+  "git",
+  "go",
+  "ip",
+  "jj",
+  "kubectl",
+  "nix",
+  "nmcli",
+  "npm",
+  "ollama",
+  "pecl",
+  "pnpm",
+  "podman",
+  "poetry",
+  "port",
+  "systemctl",
+  "tmux",
+  "yarn",
+]
 
 ## Set commands that should be totally stripped and ignored from stats
 # common_prefix = ["sudo"]
