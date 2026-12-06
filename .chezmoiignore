@@ -183,11 +183,14 @@ Library/**
 # ~/bin/termux-url-opener and ~/bin/termux-file-editor when you share a link or
 # a file to it, and termux_share.zsh holds the helpers of those two scripts.
 # termux-notify.sh is the Claude Code hook that only the Termux settings call.
+# sgu.yml lists the phone folders that sgu backs up to a USB drive.
 {{ if ne .chezmoi.os "android" }}
 .termux
 .termux/**
 .config/termux
 .config/termux/**
+.config/sgu
+.config/sgu/**
 bin
 bin/**
 .config/zsh/src/termux_share.zsh

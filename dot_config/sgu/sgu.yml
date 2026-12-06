@@ -1,0 +1,14 @@
+# What `sgu backup` copies to the USB drive, and `sgu restore` copies back.
+# sgu is the monorepo's packages/sgu, run in Termux.
+# name: SM-F956Q     # This phone's folder on the drive. Default: the model.
+# drive: AAEF-D4B9   # The drive's volume ID. Default: detected.
+folders:             # Relative to /storage/emulated/0.
+  - Download
+  - Documents
+  - Music
+  - Movies
+  - DCIM
+exclude:             # Glob patterns, matched against each file and folder name.
+  - .thumbnails
+  - .trashed-*
+  - .pending-*
