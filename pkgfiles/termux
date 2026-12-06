@@ -14,6 +14,7 @@ chezmoi
 clang
 cmake
 dasel
+deno
 dnsutils
 elfutils
 eza
