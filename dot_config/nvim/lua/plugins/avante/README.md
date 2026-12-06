@@ -6,21 +6,55 @@ agentic mode.
 
 ## Setup
 
-1. Run `:Copilot auth` one time (copilot.lua). avante reads the token from
-   `~/.config/github-copilot/{hosts,apps}.json`, so it needs no API key.
+1. Run `:Avante copilot login` one time. avante shows a GitHub device code and
+   saves its own credentials in `~/.local/share/nvim/avante/copilot/`, so it
+   needs no API key. It does not read the tokens of copilot.lua or copilot.vim.
 2. Run `:Lazy sync`. The build step runs `:AvanteBuild`, which downloads the
    release libraries. On macOS, it also points those libraries at the system
-   `libiconv`, because the release links a `/nix/store` path.
+   `libiconv`, because the release links a `/nix/store` path. On Termux, the
+   build step compiles the libraries with cargo (the `rust` package), because
+   the release libraries need glibc. The first build takes a long time, and
+   avante shows `missing avante_templates` until it is done. The Termux build
+   leaves out `avante_html2md`, which does not compile on Android, so the
+   agent's `fetch` tool does not work there.
 3. Press `<leader>aa` to open the panel. Press `<leader>a?` to select a model.
    The list comes from your Copilot plan. Set `providers.copilot.model` in
    [`config.lua`](config.lua) to one of those IDs.
 
 Put project instructions in `avante.md` at the repository root.
 
+## Models
+
+| Provider | Model |
+| --- | --- |
+| Copilot (default) | `claude-opus-5.5`, for the chat and for edits. |
+| Ollama | `qwen3.6:35b`, with a context of 20000 tokens. |
+
+Ollama shows in the model list (`<leader>a?`) only when a server answers at
+`http://127.0.0.1:11434`. The list then has all the models of that server,
+and the 20000-token context applies to each of them.
+
+## Claude Code
+
+`:AvanteSwitchProvider claude-code` makes the panel run your installed Claude
+Code, through the Agent Client Protocol (ACP). Claude Code uses its own
+sign-in, so sign in with `claude` in a terminal first. Add `--save` to keep
+the choice after a restart.
+
+- `setup.sh` installs the adapter, `@agentclientprotocol/claude-agent-acp`,
+  with the other global npm packages.
+- [`config.lua`](config.lua) gives the adapter the path of `claude` in
+  `CLAUDE_CODE_EXECUTABLE`. Without it, the adapter runs its own copy of
+  Claude Code, and npm installs no copy for Termux.
+- The session starts in the `permissions.defaultMode` of your Claude Code
+  settings. In this config that is `default`, so Claude Code asks before it
+  edits a file or runs a command. Press `<leader>am` to change the mode, and
+  `<leader>aM` to change the model.
+
 ## Settings
 
-- Inline suggestions are off. copilot.lua does inline completion, because
-  avante with Copilot sends too many API requests.
+- Inline suggestions are off, because avante with Copilot sends too many API
+  requests.
 - The agent cannot read files that git ignores, for example `.env`.
 - The agent can use the read-only tools without asking: `view`, `ls`, `glob`,
   `grep` and `get_diagnostics`. It asks before all other tools, for example
@@ -34,10 +68,11 @@ Put project instructions in `avante.md` at the repository root.
 ## Keys
 
 The default keys of avante. avante sets each key only when it is free.
+which-key shows them as the `Avante` group.
 
 | Key | Action |
 | --- | --- |
-| `<leader>aa` | Ask, or open the panel. |
+| `<leader>aa` | Ask, or open the panel. In visual mode, ask about the selection. |
 | `<leader>an` | New ask. |
 | `<leader>ae` | Edit the selected block. |
 | `<leader>at` | Show or hide the panel. |
@@ -45,7 +80,7 @@ The default keys of avante. avante sets each key only when it is free.
 | `<leader>ar` | Refresh. |
 | `<leader>aS` | Stop the request. |
 | `<leader>a?` | Select a model. |
-| `<leader>ah` | Chat history. |
+| `<leader>ah` | Chat history. avante saves each chat in `~/.local/state/nvim/avante/`. |
 | `<leader>ac` | Add the current buffer to the context. |
 | `<leader>aB` | Add all buffers to the context. |
 

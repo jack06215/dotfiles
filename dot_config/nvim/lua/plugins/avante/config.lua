@@ -4,6 +4,22 @@ return {
     -- A string, not a function: lazy.nvim calls a build function and ignores
     -- what it returns, so returning "make" never builds anything.
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
+      -- The release libs link glibc's libgcc_s and libstdc++, which Android
+      -- does not have, so dlopen fails on Termux. Compile them with cargo. A
+      -- shell command, because lazy.nvim runs it in the background, and
+      -- `:AvanteBuild source=true` blocks nvim until cargo is done.
+      --
+      -- This is `make luajit` without avante-html2md. Its html2md 0.2.17
+      -- dependency has an Android-only JNI module that does not compile with
+      -- the jni 0.22 that it requires. Only avante's fetch tool uses the
+      -- library, and that tool returns an error when it is missing. Each copy
+      -- removes the old file first, as the Makefile does, because a write into
+      -- a library that a running nvim has loaded can crash that nvim.
+      or vim.fn.has("android") == 1 and table.concat({
+        "cargo build --release --no-default-features --features=luajit --workspace --exclude avante-html2md",
+        "rm -f lua/avante_html2md.so",
+        [[for f in target/release/libavante_*.so; do n=${f##*/lib}; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
+      }, " && ")
       or {
         -- Downloads the release libs. Not `make`, whatever upstream's README
         -- says: the Makefile only compiles from source, which needs cargo.
@@ -29,9 +45,34 @@ return {
           -- /models endpoint, so check what your plan exposes with <leader>a?
           model = "claude-opus-5.5",
         },
+        ollama = {
+          model = "qwen3.6:35b",
+          extra_request_body = { options = { num_ctx = 20000 } },
+          -- avante hides Ollama until is_env_set returns true. This check asks
+          -- the local server for its models, so the model list (<leader>a?)
+          -- shows Ollama only on a machine where the server runs. A function,
+          -- because a require here at spec time would load avante at startup.
+          is_env_set = function()
+            return require("avante.providers.ollama").check_endpoint_alive()
+          end,
+        },
       },
-      -- Leave inline completion to copilot.lua: Avante warns that using
-      -- copilot here floods the API (yetone/avante.nvim#1048).
+      -- :AvanteSwitchProvider claude-code runs the installed Claude Code, with
+      -- its own sign-in, through claude-agent-acp (setup.sh installs it).
+      -- avante's default env names the executable in
+      -- ACP_PATH_TO_CLAUDE_CODE_EXECUTABLE, but claude-agent-acp reads
+      -- CLAUDE_CODE_EXECUTABLE. Without it, the adapter runs the Claude Code
+      -- of its npm package, and npm installs none for Termux, where Node's
+      -- platform is "android". The adapter also ignores the default
+      -- ACP_PERMISSION_MODE = "bypassPermissions": the session starts in
+      -- Claude Code's permissions.defaultMode.
+      acp_providers = {
+        ["claude-code"] = {
+          env = { CLAUDE_CODE_EXECUTABLE = vim.fn.exepath("claude") },
+        },
+      },
+      -- Avante warns that Copilot as the suggestions provider floods the API
+      -- (yetone/avante.nvim#1048).
       auto_suggestions_provider = nil,
       behaviour = {
         auto_suggestions = false,
@@ -69,7 +110,6 @@ return {
       "MunifTanjim/nui.nvim",
       { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } },
       "folke/snacks.nvim", -- selector + input
-      "zbirenbaum/copilot.lua", -- provides the OAuth token in ~/.config/github-copilot
       {
         -- Support for image pasting
         "HakonHarnes/img-clip.nvim",

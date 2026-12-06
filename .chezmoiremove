@@ -48,6 +48,13 @@
 # imported by lazy.nvim as plugins.cmp.
 .config/nvim/lua/plugins/cmp
 
+# avante took over from codecompanion. A deployed copy of the folder would
+# still be imported by lazy.nvim as plugins.codecompanion, which installs
+# codecompanion again. The keymap file is dead, because keymaps.lua does not
+# call it.
+.config/nvim/lua/plugins/codecompanion
+.config/nvim/lua/config/keymaps/codecompanion.lua
+
 # The Brewfile and Chocolatey exporters moved to tools/setup/, which is
 # repo-only. Run them through `bazel run //tools/setup:...` or from the
 # checkout. The PowerToys exporter is in the monorepo's

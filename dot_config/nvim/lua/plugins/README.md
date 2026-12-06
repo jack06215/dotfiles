@@ -20,13 +20,12 @@ folders. See [`dot_config/nvim/README.md`](../../README.md#keymaps).
 
 | Folder | Plugin | Job |
 | --- | --- | --- |
-| [`avante`](avante/) | yetone/avante.nvim | AI side panel through GitHub Copilot. |
+| [`avante`](avante/) | yetone/avante.nvim | AI side panel and edits through GitHub Copilot or Ollama (`<leader>a`). |
 | [`blink`](blink/) | saghen/blink.cmp | Completion, with English and Japanese word sources. |
 | [`bufferline`](bufferline/) | akinsho/bufferline.nvim | Buffer tabs, in groups by file type. |
-| [`codecompanion`](codecompanion/) | olimorris/codecompanion.nvim | AI chat and inline edits (`<leader>C`). |
 | [`comment`](comment/) | numToStr/Comment.nvim | Comment keys. |
 | [`conform`](conform/) | stevearc/conform.nvim | Formatting. |
-| [`copilot`](copilot/) | zbirenbaum/copilot.lua, CopilotChat.nvim | Copilot suggestions and chat. |
+| [`copilot`](copilot/) | CopilotC-Nvim/CopilotChat.nvim | Copilot chat. |
 | [`dashboard-nvim`](dashboard-nvim/) | nvimdev/dashboard-nvim | Start screen. |
 | [`extras`](extras/) | LazyVim | The TypeScript and JSON extras. |
 | [`find-git-root`](find-git-root/) | yyk/find-git-root.nvim | `:CdGitRoot`. |
