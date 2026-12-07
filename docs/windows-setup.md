@@ -129,6 +129,24 @@ checks each package and skips the installed ones; mise installs the pinned
 versions; PowerShell modules are updated with `Update-Module`; the font is
 skipped if the family is already registered.
 
+To apply only the Chocolatey manifest, for example after adding a package, run
+the script that `setup.ps1` uses for that section. It also needs an elevated
+PowerShell 7, and takes `-IgnoreChecksums` like `setup.ps1`:
+
+```powershell
+pwsh -File $HOME\.config\powershell\chocolatey\install.ps1
+```
+
+It installs Chocolatey if it is missing, stops the Git for Windows daemons that
+would block a `git` upgrade, then runs `choco install` on the manifest and
+`choco upgrade all`. It reads `packages.config` from its own directory, so on a
+host that applies from WSL2 (below), where Windows has no
+`~\.config\powershell`, run it from the source tree:
+
+```powershell
+pwsh -File (Join-Path (chezmoi source-path) dot_config/powershell/chocolatey/install.ps1)
+```
+
 ## Hosts that apply from WSL2
 
 On a machine whose dotfiles are applied from inside WSL2, `chezmoi apply` on the
@@ -289,7 +307,8 @@ up.
 
 ### Chocolatey
 
-`dot_config/powershell/chocolatey/packages.config`, fed to `choco install`.
+`dot_config/powershell/chocolatey/packages.config`, fed to `choco install` by
+`install.ps1` in the same directory (see [Re-running](#re-running)).
 Regenerate from what the machine has installed:
 
 ```powershell
