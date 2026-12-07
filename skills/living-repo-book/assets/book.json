@@ -1,0 +1,18 @@
+{
+  "title": "<book title>",
+  "language": "ja",
+  "repo_url": "https://github.com/<owner>/<repo>",
+  "length": [8000, 12000],
+  "ignore": ["<vendored or generated paths, such as vendor/**>"],
+  "tools": {"<tool>": "<version>"},
+  "chapters": [
+    {
+      "id": "01",
+      "title": "<chapter title>",
+      "file": "chapters/01-<slug>.md",
+      "commit": "<full 40-character hash>",
+      "watch": ["<paths this chapter explains, such as src/auth/**>"],
+      "verified_on": ["<OS the commands ran on>"]
+    }
+  ]
+}
