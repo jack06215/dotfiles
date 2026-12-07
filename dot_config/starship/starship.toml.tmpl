@@ -22,6 +22,15 @@ $character"""
 add_newline = true
 palette = 'nord'
 command_timeout = 100
+{{- /* WSL2 only. WezTerm on Windows opens its first tab in the Windows profile
+       folder (/mnt/c/Users/<name>). Starship stats every entry in the current
+       directory to find the files its modules detect, and on the 9P-mounted
+       Windows drive each stat is a round trip to Windows. A cold scan there
+       takes longer than the 30 ms default, so starship stops the scan and
+       prints a warning above the first prompt. */ -}}
+{{- if .myComputer.isWSL2 }}
+scan_timeout = 100
+{{- end }}
 
 # Drop default prompt characters
 [character]
