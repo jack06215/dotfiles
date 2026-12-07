@@ -78,7 +78,7 @@ CHEZMOI_WINDOWS_PUSH
 # The PowerShell profile points $env:STARSHIP_CONFIG here, the same path as on
 # the Linux side.
 push {{ joinPath $win ".config/starship/starship.toml" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ include "dot_config/starship/starship.toml" | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/starship/starship.toml.tmpl" . | trimSuffix "\n" }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- GlazeWM + Zebar (%USERPROFILE%\.glzr) ----
