@@ -34,7 +34,6 @@ if fields=$(echo "$input" | jq -r '[
             .model.display_name // "Claude",
             .model.id // "",
             .context_window.used_percentage // 0,
-            .context_window.context_window_size // 0,
             .context_window.total_input_tokens // 0,
             .workspace.current_dir // "~",
             .workspace.project_dir // "~",
@@ -59,7 +58,7 @@ if fields=$(echo "$input" | jq -r '[
               elif .caching_observed then "cold"
               else "" end)
         ] | map(if . == null then "" else tostring end) | join("\u001f")'); then
-  IFS=$'\x1f' read -r model_name model_id used_pct ctx_size input_tokens current_dir project_dir \
+  IFS=$'\x1f' read -r model_name model_id used_pct input_tokens current_dir project_dir \
     cost_usd duration_ms lines_added lines_removed version vim_mode effort_level fast_mode \
     session_name agent_name worktree_name pr_number pr_state pr_kind quota_5h quota_7d cache_state <<< "$fields"
 
@@ -75,7 +74,6 @@ else
   model_name="Claude"
   model_id=""
   used_pct=0
-  ctx_size=0
   input_tokens=0
   current_dir=$(pwd)
   project_dir=$(pwd)
@@ -234,13 +232,14 @@ if [ "${#session_name}" -gt 40 ]; then
   session_name="${session_name:0:39}…"
 fi
 
-# Format context usage as tokens/window (e.g. "68.2k/1M"). total_input_tokens
-# is what used_percentage is computed from, so the two always agree. The
-# window size is always round: drop the ".0" format_number leaves on it.
+# Show the context tokens without a window size. used_percentage is a share of
+# the auto-compact window (about 400k by default on a 1M model), not of
+# context_window_size. A "/1M" label beside it would contradict the percentage.
+# The JSON does not expose the auto-compact window size, so the script cannot
+# print the matching denominator.
 ctx_display=""
-if [ "${ctx_size:-0}" -gt 0 ]; then
-  size_display=$(format_number "$ctx_size")
-  ctx_display="$(format_number "$input_tokens")/${size_display/.0/}"
+if [ "${input_tokens:-0}" -gt 0 ]; then
+  ctx_display=$(format_number "$input_tokens")
 fi
 
 # Format cost

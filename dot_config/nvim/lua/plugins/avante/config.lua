@@ -34,6 +34,11 @@ return {
       },
     event = "VeryLazy",
     version = false, -- Never set this value to "*"! Never!
+    -- main loads a native avante_llm module that the v0.5.0 release libraries
+    -- do not include, so :AvanteBuild cannot download it and every request
+    -- fails with "Failed to load avante_llm native module". Remove this pin
+    -- when a release after v0.5.0 ships avante_llm.
+    tag = "v0.5.0",
     ---@module 'avante'
     ---@type avante.Config
     opts = {
