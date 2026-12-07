@@ -29,7 +29,7 @@ command_timeout = 100
        takes longer than the 30 ms default, so starship stops the scan and
        prints a warning above the first prompt. */ -}}
 {{- if .myComputer.isWSL2 }}
-scan_timeout = 100
+scan_timeout = 400
 {{- end }}
 
 # Drop default prompt characters
