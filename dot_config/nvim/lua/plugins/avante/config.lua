@@ -1,3 +1,15 @@
+-- avante.Config types the config after setup() merges in the defaults, so
+-- LuaLS reports every field that opts leaves out. (partial) makes the inherited
+-- fields optional and still checks their types. It does not apply to the class
+-- of a nested table, so behaviour gets its own partial class. avante.Config
+-- also types custom_tools as AvanteSlashCommand[], but avante calls
+-- custom_tools when it is a function (lua/avante/llm_tools/init.lua).
+---@class (partial) AvanteSetupOpts: avante.Config
+---@field behaviour? AvanteSetupOpts.Behaviour
+---@field custom_tools? AvanteLLMToolPublic[] | fun(): AvanteLLMToolPublic[]
+
+---@class (partial) AvanteSetupOpts.Behaviour: avante.Config.Behaviour
+
 return {
   {
     "yetone/avante.nvim", -- now avante-corp/avante.nvim; GitHub redirects
@@ -40,37 +52,22 @@ return {
     -- when a release after v0.5.0 ships avante_llm.
     tag = "v0.5.0",
     ---@module 'avante'
-    ---@type avante.Config
+    ---@type AvanteSetupOpts
     opts = {
       mode = "agentic",
       provider = "copilot",
       providers = {
         copilot = {
-          -- Avante's default is gpt-4o-2024-11-20. IDs come from Copilot's
-          -- /models endpoint, so check what your plan exposes with <leader>a?
           model = "claude-opus-5.5",
         },
         ollama = {
           model = "qwen3.6:35b",
           extra_request_body = { options = { num_ctx = 20000 } },
-          -- avante hides Ollama until is_env_set returns true. This check asks
-          -- the local server for its models, so the model list (<leader>a?)
-          -- shows Ollama only on a machine where the server runs. A function,
-          -- because a require here at spec time would load avante at startup.
           is_env_set = function()
             return require("avante.providers.ollama").check_endpoint_alive()
           end,
         },
       },
-      -- :AvanteSwitchProvider claude-code runs the installed Claude Code, with
-      -- its own sign-in, through claude-agent-acp (setup.sh installs it).
-      -- avante's default env names the executable in
-      -- ACP_PATH_TO_CLAUDE_CODE_EXECUTABLE, but claude-agent-acp reads
-      -- CLAUDE_CODE_EXECUTABLE. Without it, the adapter runs the Claude Code
-      -- of its npm package, and npm installs none for Termux, where Node's
-      -- platform is "android". The adapter also ignores the default
-      -- ACP_PERMISSION_MODE = "bypassPermissions": the session starts in
-      -- Claude Code's permissions.defaultMode.
       acp_providers = {
         ["claude-code"] = {
           env = { CLAUDE_CODE_EXECUTABLE = vim.fn.exepath("claude") },
