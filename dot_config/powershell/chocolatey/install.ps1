@@ -1,0 +1,130 @@
+#!/usr/bin/env pwsh
+#Requires -Version 7.0
+#Requires -RunAsAdministrator
+# Installs packages.config, the manifest next to this file, with Chocolatey,
+# then runs `choco upgrade all`. ~/setup.ps1 calls this script for its
+# Chocolatey section. Run it alone to apply a manifest edit without the
+# winget, mise, module and font sections:
+#
+#   pwsh -File ~/.config/powershell/chocolatey/install.ps1
+#   pwsh -File ~/.config/powershell/chocolatey/install.ps1 -IgnoreChecksums
+#
+# On a host that defers to WSL2, Windows has no ~/.config/powershell, so run it
+# from the chezmoi source tree instead:
+#
+#   pwsh -File (Join-Path (chezmoi source-path) dot_config/powershell/chocolatey/install.ps1)
+#
+# A failed `choco install` does not stop the upgrade. The exit code is 1 when
+# either of the two failed.
+
+[CmdletBinding()]
+param(
+    # Chocolatey refuses packages whose published checksum is missing. The old
+    # installer menu turned allowEmptyChecksums on globally, which weakens every
+    # later install too; this keeps the relaxation to a single run.
+    [switch]$IgnoreChecksums
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+# Resolved from this script's location and not through chezmoi, so the same
+# file works in ~/.config/powershell/chocolatey and in the source tree.
+$manifest = Join-Path $PSScriptRoot 'packages.config'
+
+# Chocolatey and several installers put their binaries on the machine PATH,
+# which this already-running process does not see. ~/setup.ps1 calls this
+# script in its own process, so this refresh also reaches its later sections.
+function Update-SessionPath {
+    $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = (@($machine, $user) | Where-Object { $_ }) -join ';'
+}
+
+function Install-Chocolatey {
+    if (Get-Command choco -ErrorAction SilentlyContinue) {
+        Write-Host 'Chocolatey is already installed; skipping.'
+        return
+    }
+
+    Set-ExecutionPolicy Bypass -Scope Process -Force
+    [Net.ServicePointManager]::SecurityProtocol =
+        [Net.ServicePointManager]::SecurityProtocol -bor 3072
+    Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+    Update-SessionPath
+}
+
+# Git for Windows' installer will not overwrite files a running process holds
+# open. It asks to have those processes terminated, but choco passes
+# /SUPPRESSMSGBOXES, so it answers its own prompt with Cancel and exits 1 -
+# taking git.install and then git down with it, mid-manifest.
+#
+# Everything it catches is a daemon that respawns on demand: the GnuPG helpers
+# under usr\lib\gnupg (keyboxd, gpg-agent, dirmngr) and the fsmonitor daemon
+# that dot_config/git/config keeps alive with core.fsmonitor. bash.exe is
+# deliberately left running - this script may itself have been launched from a
+# shell Git provides.
+function Stop-GitDaemons {
+    $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Git_is1'
+    $entry = Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue
+    if (-not $entry) {
+        # No Git yet, so nothing can be holding its files - a fresh machine.
+        return
+    }
+
+    $gitRoot = $entry.InstallLocation
+    $holding = @(
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Name -ne 'bash.exe' -and
+                $_.ExecutablePath -and
+                $_.ExecutablePath.StartsWith($gitRoot, 'OrdinalIgnoreCase')
+            }
+    )
+    foreach ($proc in $holding) {
+        Write-Host "Stopping $($proc.Name) ($($proc.ProcessId)); it holds files under $gitRoot"
+        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if (-not $IsWindows) {
+    throw 'install.ps1 installs Chocolatey packages and runs only on Windows.'
+}
+if (-not (Test-Path -LiteralPath $manifest)) {
+    throw "$manifest is missing; keep install.ps1 in the same directory as packages.config."
+}
+
+Install-Chocolatey
+
+# Before both the install and the upgrade below: either can be the one that
+# moves git, and nothing in between starts those daemons up again.
+Stop-GitDaemons
+
+$failures = [System.Collections.Generic.List[string]]::new()
+
+$chocoArgs = @('install', $manifest, '--yes', '--no-progress')
+if ($IgnoreChecksums) { $chocoArgs += '--ignore-checksums' }
+
+# choco exits non-zero when any single package fails, so this is recorded
+# rather than thrown - the rest of the manifest still installed.
+& choco @chocoArgs
+if ($LASTEXITCODE -ne 0) {
+    $failures.Add("choco install $manifest (exit $LASTEXITCODE)")
+}
+
+# The equivalent of `brew upgrade`: the manifest pins nothing, so this is
+# what actually moves installed packages forward on a rerun.
+& choco upgrade all --yes --no-progress
+if ($LASTEXITCODE -ne 0) {
+    $failures.Add("choco upgrade all (exit $LASTEXITCODE)")
+}
+
+Update-SessionPath
+
+if ($failures.Count -gt 0) {
+    foreach ($failure in $failures) {
+        Write-Warning "$failure failed"
+    }
+    exit 1
+}
+exit 0

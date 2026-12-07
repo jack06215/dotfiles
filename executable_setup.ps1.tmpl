@@ -72,7 +72,7 @@ $USER_ENVIRONMENT = @{
 # winget packages, for tools Chocolatey has no package for. Kept in the same
 # order as dot_config/powershell/winget/packages.json.
 $WINGET_MANIFEST = {{ joinPath .xdg.configHome "powershell/winget/packages.json" | squote }}
-$CHOCO_MANIFEST = {{ joinPath .xdg.configHome "powershell/chocolatey/packages.config" | squote }}
+$CHOCO_INSTALL = {{ joinPath .xdg.configHome "powershell/chocolatey/install.ps1" | squote }}
 $TOOL_VERSIONS = {{ joinPath .chezmoi.homeDir ".tool-versions" | squote }}
 
 # Steps that failed but did not stop the run; reported at the end.
@@ -192,89 +192,31 @@ Start an elevated PowerShell 7 and rerun:
     }
 }
 
-function Install-Chocolatey {
-    if (Test-CommandExists choco) {
-        Write-Host 'Chocolatey is already installed; skipping.'
-        return
-    }
-
-    Set-ExecutionPolicy Bypass -Scope Process -Force
-    [Net.ServicePointManager]::SecurityProtocol =
-        [Net.ServicePointManager]::SecurityProtocol -bor 3072
-    Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-    Update-SessionPath
-}
-
-# Git for Windows' installer will not overwrite files a running process holds
-# open. It asks to have those processes terminated, but choco passes
-# /SUPPRESSMSGBOXES, so it answers its own prompt with Cancel and exits 1 -
-# taking git.install and then git down with it, mid-manifest.
+# install.ps1 owns the whole Chocolatey section: bootstrapping choco, stopping
+# Git's daemons, `choco install` and `choco upgrade all`. That keeps one copy of
+# those steps and lets the script also run alone. It is called with & and not
+# as a new pwsh process, so its $env:Path refresh reaches the later sections.
 #
-# Everything it catches is a daemon that respawns on demand: the GnuPG helpers
-# under usr\lib\gnupg (keyboxd, gpg-agent, dirmngr) and the fsmonitor daemon
-# that dot_config/git/config keeps alive with core.fsmonitor. bash.exe is
-# deliberately left running - this script may itself have been launched from a
-# shell Git provides.
-function Stop-GitDaemons {
-    $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Git_is1'
-    $entry = Get-ItemProperty -Path $uninstallKey -Name InstallLocation -ErrorAction SilentlyContinue
-    if (-not $entry) {
-        # No Git yet, so nothing can be holding its files - a fresh machine.
-        return
-    }
-
-    $gitRoot = $entry.InstallLocation
-    $holding = @(
-        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-            Where-Object {
-                $_.Name -ne 'bash.exe' -and
-                $_.ExecutablePath -and
-                $_.ExecutablePath.StartsWith($gitRoot, 'OrdinalIgnoreCase')
-            }
-    )
-    foreach ($proc in $holding) {
-        Write-Host "Stopping $($proc.Name) ($($proc.ProcessId)); it holds files under $gitRoot"
-        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
-    }
-}
-
+# It does not go through Invoke-Step, as brew bundle does not in setup.sh: one
+# pass over the whole manifest can take the better part of an hour, and choco's
+# per-package lines are the only sign of which installer it is on.
 function Install-ChocolateyPackages {
-    if (-not (Test-CommandExists choco)) {
-        Add-Failure 'chocolatey packages (choco is not installed)'
-        return
-    }
-    if (-not (Test-Path -LiteralPath $CHOCO_MANIFEST)) {
-        Add-Failure "chocolatey packages ($CHOCO_MANIFEST missing; run 'chezmoi apply' first)"
+    if (-not (Test-Path -LiteralPath $CHOCO_INSTALL)) {
+        Add-Failure "chocolatey ($CHOCO_INSTALL missing; run 'chezmoi apply' first)"
         return
     }
 
-    # Before both the install and the upgrade below: either can be the one that
-    # moves git, and nothing in between starts those daemons up again.
-    Stop-GitDaemons
-
-    $chocoArgs = @('install', $CHOCO_MANIFEST, '--yes', '--no-progress')
-    if ($IgnoreChecksums) { $chocoArgs += '--ignore-checksums' }
-
-    # choco exits non-zero when any single package fails, so this is recorded
-    # rather than thrown - the rest of the manifest still installed.
-    #
-    # Neither choco run goes through Invoke-Step, as brew bundle does not in
-    # setup.sh: one pass over the whole manifest can take the better part of an
-    # hour, and choco's per-package lines are the only sign of which installer
-    # it is on.
-    & choco @chocoArgs
-    if ($LASTEXITCODE -ne 0) {
-        Add-Failure "choco install $CHOCO_MANIFEST (exit $LASTEXITCODE)"
+    try {
+        & $CHOCO_INSTALL -IgnoreChecksums:$IgnoreChecksums
     }
-
-    # The equivalent of `brew upgrade`: the manifest pins nothing, so this is
-    # what actually moves installed packages forward on a rerun.
-    & choco upgrade all --yes --no-progress
-    if ($LASTEXITCODE -ne 0) {
-        Add-Failure "choco upgrade all (exit $LASTEXITCODE)"
+    catch {
+        Add-Failure "chocolatey ($_)"
+        return
     }
-
-    Update-SessionPath
+    # install.ps1 has already printed which of its two choco runs failed.
+    if ($LASTEXITCODE -ne 0) {
+        Add-Failure "chocolatey ($CHOCO_INSTALL exit $LASTEXITCODE)"
+    }
 }
 
 function Get-WingetPackageIds {
@@ -529,10 +471,7 @@ function Invoke-ChezmoiApply {
 
 Assert-Preflight
 
-Write-Section 'Installing Chocolatey'
-Install-Chocolatey
-
-Write-Section 'Installing Chocolatey packages'
+Write-Section 'Installing Chocolatey and its packages'
 Install-ChocolateyPackages
 
 Write-Section 'Installing winget packages'
