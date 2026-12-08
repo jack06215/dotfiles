@@ -30,8 +30,11 @@ if [[ $url == https://github.com/* ]] && (($#gh_path >= 2)) && (($+commands[gh])
 fi
 if [[ $url == https://(www.|m.|music.|)youtube.com/* || $url == https://youtu.be/* ]] \
   && (($+commands[yt-dlp])); then
-  choices+=('YouTube: video to Movies/YouTube' 'YouTube: audio (mp3) to Music/Samsung/YouTube' 'YouTube: subtitles to Downloads')
-  (($+commands[claude])) && choices+=('YouTube: summarize with Claude')
+  choices+=('YouTube: video to Movies/YouTube' 'YouTube: audio (mp3) to Music/Samsung/YouTube')
+  if (($+commands[jq])); then
+    choices+=('YouTube: subtitles to Downloads')
+    (($+commands[claude])) && choices+=('YouTube: summarize with Claude')
+  fi
 fi
 if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
   choices+=('SoundCloud: to Music')
@@ -78,8 +81,7 @@ case $choice in
       -o "$HOME/storage/music/Samsung/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: subtitles to Downloads')
     share_bg 'YouTube subtitles' "$url" \
-      yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs 'en.*,ja.*' \
-      --convert-subs srt -o "$HOME/storage/downloads/%(title)s.%(ext)s" -- "$url" ;;
+      share_youtube_subs "$url" "$HOME/storage/downloads/%(title)s.%(ext)s" ;;
   'YouTube: summarize with Claude')
     print -r -- 'Downloading the subtitles...'
     transcript=$(share_youtube_transcript "$url") || exit 1
