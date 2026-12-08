@@ -49,7 +49,7 @@ fi
 choices+=('Add to the inbox')
 (($+commands[claude])) && choices+=('Summarize the page with Claude' 'Ask Claude about the page')
 choices+=('Copy the link' 'Open in the browser')
-(($+commands[qrencode])) && choices+=('Show as a QR code')
+(($+commands[qrencode])) && choices+=('Show as a QR code' 'Share as a QR image')
 (($+commands[wget])) && choices+=('Download the file to Downloads')
 
 choice=$(gum choose --header="$url" "${choices[@]}") || exit 0
@@ -105,6 +105,16 @@ case $choice in
   'Copy the link') print -rn -- "$url" | pbcopy ;;
   'Open in the browser') termux-open-url "$url" ;;
   'Show as a QR code') qrencode -t ansiutf8 -m 2 -- "$url" ;;
+  # Not a temporary file that the script deletes: share returns as soon as the
+  # share sheet opens, and the app that gets the image reads it after that.
+  # Each QR image replaces the one before it. -s 10 makes each module 10
+  # pixels, so the code stays sharp when a chat app scales the image.
+  'Share as a QR image')
+    qr=$_share_state/qr.png
+    mkdir -p -- "$_share_state" \
+      && qrencode -t png -s 10 -m 4 -o "$qr" -- "$url" \
+      && share "$qr"
+    ;;
   'Download the file to Downloads')
     share_bg 'Download' "$url" wget -P "$HOME/storage/downloads" -- "$url" ;;
 esac

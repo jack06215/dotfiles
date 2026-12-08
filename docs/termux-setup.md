@@ -129,7 +129,7 @@ the link or file and whose tools are installed. Transmission is not in
 
 | You share | Termux runs | Actions |
 | --- | --- | --- |
-| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. X, Instagram, TikTok, Reddit, Vimeo, Facebook, niconico, bilibili and Twitch: video to `Movies/<site>`. SoundCloud. All links: add to the inbox, summary, a chat with Claude about the page, copy, open in the browser, QR code, download. |
+| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. X, Instagram, TikTok, Reddit, Vimeo, Facebook, niconico, bilibili and Twitch: video to `Movies/<site>`. SoundCloud. All links: add to the inbox, summary, a chat with Claude about the page, copy, open in the browser, QR code on the screen or as an image to share, download. |
 | A file, or text that is not a link | [`termux-file-editor`](../bin/executable_termux-file-editor) | Torrent or magnet link: add to Transmission. Text: edit, copy, add to the inbox, translate between English and Japanese, proofread, view Markdown with glow. Image: read the text with Claude, shrink for upload. PDF: summary. All files: move to shared Downloads, delete. |
 
 Both scripts use the helpers in
