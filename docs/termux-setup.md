@@ -129,8 +129,8 @@ the link or file and whose tools are installed. Transmission is not in
 
 | You share | Termux runs | Actions |
 | --- | --- | --- |
-| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. SoundCloud. All links: add to the inbox, summary, copy, open in the browser, download. |
-| A file, or text that is not a link | [`termux-file-editor`](../bin/executable_termux-file-editor) | Torrent or magnet link: add to Transmission. Text: edit, copy, add to the inbox, view Markdown with glow. All files: move to shared Downloads, delete. |
+| A web link | [`termux-url-opener`](../bin/executable_termux-url-opener) | GitHub: PR checks, view and diff, issue view, clone to `~/workspace/<owner>/<repo>`. YouTube: video to `Movies/YouTube`, mp3 to `Music/Samsung/YouTube`, subtitles, summary. X, Instagram, TikTok, Reddit, Vimeo, Facebook, niconico, bilibili and Twitch: video to `Movies/<site>`. SoundCloud. All links: add to the inbox, summary, a chat with Claude about the page, copy, open in the browser, QR code on the screen or as an image to share, download. |
+| A file, or text that is not a link | [`termux-file-editor`](../bin/executable_termux-file-editor) | Torrent or magnet link: add to Transmission. Text: edit, copy, add to the inbox, translate between English and Japanese, proofread, view Markdown with glow. Image: read the text with Claude, shrink for upload. PDF: summary. All files: move to shared Downloads, delete. |
 
 Both scripts use the helpers in
 [`termux_share.zsh`](../dot_config/zsh/src/termux_share.zsh).
@@ -144,25 +144,44 @@ Both scripts use the helpers in
   upgrade breaks the commands that pip installed, because their first line
   names the old interpreter. The Termux package gets a new build for each
   Python upgrade.
-- **YouTube downloads are added to Android's media index.** Music and gallery
-  apps show only the files in that index, and Android does not add the files
-  that Termux writes. After a YouTube download, the script runs
-  `termux-media-scan` on the file. To add a file that is already on the phone,
-  run `termux-media-scan <file>`, or `termux-media-scan -r <folder>` for a
-  whole folder.
+- **A finished video or mp3 download has a Share button** in its
+  notification. The button opens Android's share sheet for the file, so you
+  can send it to a chat app, or to a computer with Quick Share.
+- **Video downloads and shrunk images are added to Android's media index.**
+  Music and gallery apps show only the files in that index, and Android does
+  not add the files that Termux writes. After a yt-dlp download or a shrink,
+  the script runs `termux-media-scan` on the file. To add a file that is
+  already on the phone, run `termux-media-scan <file>`, or
+  `termux-media-scan -r <folder>` for a whole folder.
 - **The inbox** is one Markdown file, `~/storage/shared/Documents/inbox.md`.
   It is on shared storage, so note apps and sync apps can read it. To use a
   different file, export `SHARE_INBOX` in
   [`dot_zshenv.tmpl`](../dot_zshenv.tmpl). The scripts are not interactive
   shells, so they read only `~/.zshenv`. Each entry is one list item
   with a timestamp.
-- **The summaries** come from `claude -p`. A YouTube summary uses the English
-  or Japanese subtitles of the video. After the summary, the script asks if it
-  adds the link and the summary to the inbox.
+- **The Claude actions** use `claude -p`: summaries, translations,
+  proofreading and the text in an image. A YouTube summary uses the English or
+  Japanese subtitles of the video. A PDF summary uses the text of the PDF, or
+  Claude reads the pages as images if the PDF is a scan. After the result,
+  the script offers to share it to an app, copy it, or add it to the inbox.
+- **Claude gets only the tools that the action needs.** The shared content
+  comes from other people, so text in it must not be able to make Claude run
+  commands or read your files. A text action gets no tools. A page summary
+  gets only WebFetch. An image or a scanned PDF gets only Read, in a temporary
+  folder that holds only a copy of the file. "Ask Claude about the page" is a
+  normal Claude session in `~/.cache/termux-share/claude`, where you approve
+  each tool.
 - **Termux saves a shared file in `~/downloads` first.** That folder is in
   Termux's private storage, so other apps cannot read it. The actions that use
-  up the file (copy, add to the inbox, add the torrent, move) delete the copy.
-  Edit and view keep it.
+  up the file (copy, add to the inbox, add the torrent, move, shrink and the
+  Claude actions) delete the copy. Edit and view keep it.
+- **`share` sends a file or text to another app** through Android's share
+  sheet: `share report.pdf`, `git diff | share`. It works in scripts and
+  Neovim too, through [zshfn](../dot_local/bin/README.md). The other app reads
+  the file through Termux:API, so a file in Termux's private storage works.
+  Use `share`, not `termux-share` directly: `termux-share` shares for viewing
+  unless you give `-a send`, and its `-t` option breaks a title that has a
+  space.
 
 ## chezmoi on Termux
 

@@ -31,10 +31,12 @@ golang
 gum
 htop
 hyperfine
+imagemagick
 jq
 just
 kubectl
 lazygit
+libqrencode
 libuv
 libxslt
 lsd
@@ -52,6 +54,7 @@ openssh
 patchelf
 patchelf-glibc
 pet
+poppler
 proot
 proot-distro
 python

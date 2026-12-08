@@ -23,6 +23,7 @@ typeset -A funcs=(
   claude_cmds claude.zsh
   jqc jq.zsh
   jqf jq.zsh
+  share termux_share.zsh
   tk tock.zsh
   tockpick tock.zsh
 )
