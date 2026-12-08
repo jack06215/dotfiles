@@ -1,10 +1,11 @@
 {{- /*
   WSL2 only: copies the config of the Windows apps this repo manages into the
   Windows home (.wsl.windowsHome, found by `chezmoi init`). WezTerm, starship
-  (for PowerShell's prompt), GlazeWM, Zebar, VS Code, Firefox and Windows
-  Terminal all run on Windows, read their config from C:\Users\<user>, and
-  cannot follow a symlink into the WSL filesystem - so a normal `chezmoi apply`
-  inside WSL never reached them.
+  (for PowerShell's prompt), GlazeWM, Zebar, VS Code, Firefox, Windows
+  Terminal and PowerToys all run on Windows, read their config from
+  C:\Users\<user>, and cannot follow a symlink into the WSL filesystem - so a
+  normal `chezmoi apply` inside WSL never reached them. setup.ps1 and the files
+  it reads are copied the same way.
   .chezmoiignore keeps these sources out of the Linux home on WSL2.
 
   Each file's rendered content is embedded below, so chezmoi reruns this
@@ -14,8 +15,9 @@
   - anything else - edited on the Windows side since, or there before this
     script ever ran (the hand-written configs it takes over): kept next to
     the new file as <name>.chezmoi-backup-<timestamp>, then replaced.
-  Folders owned by the app (VS Code's User dir, the Firefox profile, Windows
-  Terminal's LocalState) are only written into when they exist.
+  PowerToys does not follow these rules; its section says why. Folders owned
+  by the app (VS Code's User dir, the Firefox profile, Windows Terminal's
+  LocalState, PowerToys' settings tree) are only written into when they exist.
 */ -}}
 {{- if and .myComputer.isWSL2 .wsl.windowsHome -}}
 {{- $win := .wsl.windowsHome -}}
@@ -119,14 +121,91 @@ push_into {{ joinPath $win "AppData/Local/Packages/Microsoft.WindowsTerminal_8we
 {{ includeTemplate "dot_config/windows-terminal/settings.json.tmpl" . | trimSuffix "\n" }}
 CHEZMOI_WINDOWS_PUSH
 
+# ---- PowerToys (%LOCALAPPDATA%\Microsoft\PowerToys) ----
+# This does what run_onchange_after_link-powertoys-settings.ps1 does on a
+# native-Windows apply, and copies the same files: the tree minus README.md, the
+# .ptb backup, and any entry whose name starts with a dot, which chezmoi does not
+# apply from the source either. It does not use push(): PowerToys rewrites its settings in
+# its own format whenever it saves them, so the per-file backups that push()
+# makes would pile up on every run. Instead, the whole tree is backed up once,
+# the first time, into the same PowerToys.chezmoi-backup-* directory that the
+# native script makes. If either script has made one, this does not make
+# another. Logs are left out of that backup, as the native script leaves them
+# out.
+#
+# A changed setting that has not been exported into the repo yet is overwritten
+# here. export_powertoys_settings in the monorepo is the way back.
+pt_dir={{ joinPath $win "AppData/Local/Microsoft/PowerToys" | quote }}
+pt_copied=0
+
+# push_powertoys <relative path> < content
+function push_powertoys() {
+  local dest="$pt_dir/$1" tmp
+  tmp=$(mktemp)
+  cat > "$tmp"
+  if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
+    rm -f "$tmp"
+    return 0
+  fi
+  mkdir -p "$(dirname "$dest")"
+  cp "$tmp" "$dest"
+  rm -f "$tmp"
+  pt_copied=$((pt_copied + 1))
+}
+
+if [[ -d "$pt_dir" ]]; then
+  if ! compgen -G "$(dirname "$pt_dir")/PowerToys.chezmoi-backup-*" > /dev/null; then
+    pt_backup="$(dirname "$pt_dir")/PowerToys.chezmoi-backup-$(date +%Y%m%d%H%M%S)"
+    mkdir -p "$pt_backup"
+    # A file that Windows holds locked cannot be read through /mnt/c. The
+    # backup skips such a file instead of stopping the whole push.
+    pt_saved=$(cd "$pt_dir" && find . -type f ! -ipath '*log*' -exec cp --parents {} "$pt_backup" \; -print | wc -l) || true
+    echo "windows-push: backed up $pt_saved pre-existing PowerToys files to $(basename "$pt_backup")" >&2
+  fi
+{{- $ptSource := joinPath .chezmoi.sourceDir "dot_config/powertoys" | replace "\\" "/" }}
+{{- range (glob (printf "%s/**" $ptSource)) }}
+{{-   $rel := trimPrefix (printf "%s/" $ptSource) (. | replace "\\" "/") }}
+{{-   if not (or (stat .).isDir (hasSuffix ".md" $rel) (hasSuffix ".ptb" $rel) (regexMatch "(^|/)\\." $rel)) }}
+  push_powertoys {{ trimSuffix ".tmpl" $rel | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{- if hasSuffix ".tmpl" $rel }}
+{{ includeTemplate (printf "dot_config/powertoys/%s" $rel) $ | trimSuffix "\n" }}
+{{- else }}
+{{ include . | trimSuffix "\n" }}
+{{- end }}
+CHEZMOI_WINDOWS_PUSH
+{{-   end }}
+{{- end }}
+  echo "windows-push: copied $pt_copied changed PowerToys files into $pt_dir"
+  # PowerToys holds its settings in memory and writes them back when any of them
+  # changes, so a running instance can overwrite what was just copied.
+  if [[ $pt_copied -gt 0 ]] && /mnt/c/Windows/System32/tasklist.exe /FI "IMAGENAME eq PowerToys.exe" /NH 2> /dev/null | grep -qi '^PowerToys\.exe'; then
+    echo "windows-push: PowerToys is running and rewrites its settings from memory; restart it to pick these up" >&2
+  fi
+else
+  echo "windows-push: $pt_dir does not exist (PowerToys not installed or not run yet?), skipping its settings" >&2
+fi
+
+# ---- setup.ps1 and its mise pins (%USERPROFILE%) ----
+# A native-Windows apply is what would put these in the Windows home. On a host
+# that defers to WSL2 that apply is blocked, so without this push setup.ps1
+# runs from the copy the last native apply left behind, and installs from that
+# copy's stale ~\.tool-versions. setup.ps1 must stay a plain file: a template
+# rendered here would get Linux paths from chezmoi's WSL-side data.
+push {{ joinPath $win "setup.ps1" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ include "executable_setup.ps1" | trimSuffix "\n" }}
+CHEZMOI_WINDOWS_PUSH
+push {{ joinPath $win ".tool-versions" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ includeTemplate "dot_tool-versions.tmpl" . | trimSuffix "\n" }}
+CHEZMOI_WINDOWS_PUSH
+
 # ---- PowerShell 7 (%USERPROFILE%\Documents\PowerShell) ----
 # pwsh reads $PROFILE and its per-user PSModulePath entry only from
 # Documents\PowerShell, so the profile, MyModule and the Scripts go there rather
 # than into .config. The file list is globbed rather than spelled out, so a new
 # file under dot_config/powershell is picked up without editing this script.
 #
-# chocolatey/ and winget/ are skipped: setup.ps1 reads those manifests out of
-# ~/.config on the Windows side, and they have no business in the profile
+# chocolatey/ and winget/ go to ~\.config\powershell instead, because
+# setup.ps1 reads the manifests from there and they do not belong in the profile
 # directory.
 #
 # A .tmpl is rendered and pushed without the suffix, as chezmoi itself would
@@ -143,15 +222,17 @@ CHEZMOI_WINDOWS_PUSH
 {{- range (glob (printf "%s/**" $psSource)) }}
 {{-   if not (stat .).isDir }}
 {{-     $rel := trimPrefix (printf "%s/" $psSource) (. | replace "\\" "/") }}
-{{-     if not (or (hasPrefix "chocolatey/" $rel) (hasPrefix "winget/" $rel)) }}
-push {{ joinPath $win "Documents/PowerShell" (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{-     $destRoot := "Documents/PowerShell" }}
+{{-     if or (hasPrefix "chocolatey/" $rel) (hasPrefix "winget/" $rel) }}
+{{-       $destRoot = ".config/powershell" }}
+{{-     end }}
+push {{ joinPath $win $destRoot (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{- if hasSuffix ".tmpl" $rel }}
 {{ includeTemplate (printf "dot_config/powershell/%s" $rel) $ | trimSuffix "\n" }}
 {{- else }}
 {{ include . | trimSuffix "\n" }}
 {{- end }}
 CHEZMOI_WINDOWS_PUSH
-{{-     end }}
 {{-   end }}
 {{- end }}
 {{ end -}}

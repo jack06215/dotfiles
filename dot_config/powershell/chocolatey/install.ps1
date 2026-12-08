@@ -9,10 +9,10 @@
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1 -IgnoreChecksums
 #
-# On a host that defers to WSL2, Windows has no ~/.config/powershell, so run it
-# from the chezmoi source tree instead:
-#
-#   pwsh -File (Join-Path (chezmoi source-path) dot_config/powershell/chocolatey/install.ps1)
+# On a host that defers to WSL2, the same path works: the WSL-side apply puts
+# this directory there (run_onchange_after_push-windows-configs.sh). Run
+# `chezmoi apply` in WSL first, because a Windows-side clone of the source can
+# be behind the one WSL applies from.
 #
 # A failed `choco install` does not stop the upgrade. The exit code is 1 when
 # either of the two failed.

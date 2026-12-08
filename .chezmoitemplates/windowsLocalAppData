@@ -1,0 +1,22 @@
+{{- /*
+    windowsLocalAppData - %LOCALAPPDATA% as a Windows path, for a file that
+    PowerToys or another Windows app reads.
+
+    A native-Windows apply reads it from the environment. The WSL2 push
+    (run_onchange_after_push-windows-configs.sh) renders Windows files inside
+    WSL, where that variable is not set, so it is derived from .wsl.windowsHome
+    instead: /mnt/c/Users/<user> becomes C:\Users\<user>\AppData\Local. That
+    assumes AppData\Local is not redirected, which the push already assumes for
+    Windows Terminal. The conversion is done in the template rather than with
+    wslpath, so that rendering does not need a WSL binary.
+
+    Argument: chezmoi's data (.).
+
+    Returns "" when neither is available.
+*/ -}}
+{{- if env "LOCALAPPDATA" -}}
+{{-   env "LOCALAPPDATA" -}}
+{{- else if .wsl.windowsHome -}}
+{{-   $path := regexReplaceAll "^/mnt/([a-z])/" (joinPath .wsl.windowsHome "AppData/Local") "${1}:/" -}}
+{{-   printf "%s%s" (substr 0 1 $path | upper) (substr 1 -1 $path) | replace "/" "\\" -}}
+{{- end -}}

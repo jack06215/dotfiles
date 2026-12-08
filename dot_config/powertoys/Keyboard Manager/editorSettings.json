@@ -1,6 +1,38 @@
 {
-  "ShortcutSettingsDictionary": {},
-  "ProfileDictionary": {},
-  "ShortcutsByOperationType": {},
-  "ActiveProfile": ""
+  "ShortcutSettingsDictionary": {
+    "52f574ca-bc2a-4731-b272-ed48535b75b6": {
+      "Id": "52f574ca-bc2a-4731-b272-ed48535b75b6",
+      "Shortcut": {
+        "OriginalKeys": "91;69",
+        "TargetKeys": "",
+        "TargetApp": "",
+        "OperationType": 1,
+        "ExactMatch": false,
+        "TargetText": "",
+        "ProgramPath": "C:\\Program Files\\WindowsApps\\Files_4.4.0.0_x64__1y0xx7n9077q4\\Files.exe",
+        "ProgramArgs": "",
+        "StartInDirectory": "",
+        "Elevation": 0,
+        "IfRunningAction": 0,
+        "Visibility": 0,
+        "UriToOpen": "",
+        "Condition": 0
+      },
+      "Profiles": [
+        "default"
+      ],
+      "IsActive": true
+    }
+  },
+  "ProfileDictionary": {
+    "default": [
+      "52f574ca-bc2a-4731-b272-ed48535b75b6"
+    ]
+  },
+  "ShortcutsByOperationType": {
+    "RunProgram": [
+      "52f574ca-bc2a-4731-b272-ed48535b75b6"
+    ]
+  },
+  "ActiveProfile": "default"
 }

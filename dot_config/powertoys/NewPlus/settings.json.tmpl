@@ -1,9 +1,13 @@
 {{/* TemplateLocation is an absolute path, and PowerToys writes it back as one -
      so it is rendered from %LOCALAPPDATA% rather than committed with this
      machine's username in it. Same prefix + Microsoft\PowerToys shape as
-     run_onchange_after_link-powertoys-settings.ps1. Windows-only: .chezmoiignore
-     keeps this tree out of the macOS and WSL2 homes, where LOCALAPPDATA is
-     unset. */ -}}
+     run_onchange_after_link-powertoys-settings.ps1. .chezmoiignore keeps this
+     tree out of the macOS and WSL2 homes. The WSL2 push still renders it for
+     the Windows side, where LOCALAPPDATA is unset, so windowsLocalAppData
+     derives the path there. The value must stay one action: the PowerToys
+     exporter reads each action as a wildcard when it checks this file for
+     drift. The replace changes nothing on Windows. In WSL it turns the
+     separators that joinPath adds into backslashes. */ -}}
 {
   "properties": {
     "HideFileExtension": {
@@ -13,7 +17,7 @@
       "value": true
     },
     "TemplateLocation": {
-      "value": {{ joinPath (env "LOCALAPPDATA") "Microsoft/PowerToys/NewPlus/Templates" | toJson }}
+      "value": {{ joinPath (includeTemplate "windowsLocalAppData" .) "Microsoft/PowerToys/NewPlus/Templates" | replace "/" "\\" | toJson }}
     }
   },
   "name": "NewPlus",

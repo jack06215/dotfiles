@@ -10,7 +10,8 @@
         { "PackageIdentifier": "fullstorydev.grpcurl" },
         { "PackageIdentifier": "Zellij.Zellij" },
         { "PackageIdentifier": "aristocratos.btop4win" },
-        { "PackageIdentifier": "chmln.sd" }
+        { "PackageIdentifier": "chmln.sd" },
+        { "PackageIdentifier": "FilesCommunity.Files" }
       ],
       "SourceDetails": {
         "Argument": "https://cdn.winget.microsoft.com/cache",
