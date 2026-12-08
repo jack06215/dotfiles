@@ -9,21 +9,33 @@
 #
 # ~/downloads is in Termux's private storage, which other apps cannot read,
 # and nothing else deletes files from it. So the actions that use up the copy
-# (copy, add to the inbox, add the torrent, move) delete it after they succeed.
-# Edit and view keep it.
+# delete it after they succeed: copy, add to the inbox, add the torrent, move,
+# shrink, and the Claude actions, which then offer to share their result. Edit
+# and view keep it.
 
 source "${ZDOTDIR:-$HOME/.config/zsh}/src/termux_share.zsh"
 
 file=$1
+mime=$(file -b --mime-type -- "$file")
 choices=()
 if (($+commands[transmission-remote])) \
   && [[ $file == *.torrent || $(head -c 7 -- "$file") == magnet: ]]; then
   choices+=('Add the torrent')
 fi
-# file reports an empty file as binary, but an empty file is a text file.
-if [[ ! -s $file || $(file -b --mime-encoding -- "$file") != binary ]]; then
+# file reports an empty file as binary, but an empty file is a text file. A
+# PDF can be all ASCII, which file reports as text.
+if [[ ! -s $file || $(file -b --mime-encoding -- "$file") != binary ]] \
+  && [[ $mime != application/pdf ]]; then
   choices+=("Edit in ${EDITOR:-nvim}" 'Copy the text' 'Add the text to the inbox')
+  (($+commands[claude])) && choices+=('Translate with Claude' 'Proofread with Claude')
   [[ $file == *.(md|markdown) ]] && (($+commands[glow])) && choices+=('View with glow')
+fi
+if [[ $mime == image/* ]] && (($+commands[magick])); then
+  (($+commands[claude])) && choices+=('Read the text with Claude')
+  choices+=('Shrink for upload')
+fi
+if [[ $mime == application/pdf ]] && (($+commands[pdftotext])) && (($+commands[claude])); then
+  choices+=('Summarize with Claude')
 fi
 choices+=('Move to shared Downloads' 'Delete the copy')
 
@@ -33,7 +45,40 @@ case $choice in
   Edit*) exec ${=EDITOR:-nvim} -- "$file" ;;
   'Copy the text') pbcopy <"$file" && rm -- "$file" ;;
   'Add the text to the inbox') share_inbox_add "$(<"$file")" && rm -- "$file" ;;
+  'Translate with Claude')
+    result=$(share_claude '' 'Translate the text below. If it is in Japanese, translate it into English. Otherwise, translate it into Japanese. Keep the paragraphs, the lists and the other formatting. Write only the translation.' <"$file") || exit 1
+    rm -- "$file"
+    share_result text "$result"
+    ;;
+  'Proofread with Claude')
+    result=$(share_claude '' 'Proofread the text below. Fix the spelling, the grammar, the punctuation and any awkward wording. Keep the meaning, the tone, the language and the formatting. Write only the corrected text.' <"$file") || exit 1
+    rm -- "$file"
+    share_result text "$result"
+    ;;
   'View with glow') glow -p -- "$file" ;;
+  'Read the text with Claude')
+    result=$(share_image_text "$file") || exit 1
+    rm -- "$file"
+    share_result text "$result"
+    ;;
+  # -strip removes the metadata, which includes the place where a photo was
+  # taken.
+  'Shrink for upload')
+    dest=$(share_free_path "$HOME/storage/downloads/${${file:t}:r}-small.jpg")
+    magick "$file"'[0]' -auto-orient -resize '1600x1600>' -strip -quality 85 "$dest" || exit 1
+    termux-media-scan "$dest" >/dev/null
+    sizes=($(stat -c %s -- "$file" "$dest" | numfmt --to=iec))
+    rm -- "$file"
+    print -r -- "Saved $dest ($sizes[1] -> $sizes[2])"
+    if gum confirm 'Share it to an app?'; then
+      share "$dest"
+    fi
+    ;;
+  'Summarize with Claude')
+    result=$(share_pdf_summary "$file") || exit 1
+    rm -- "$file"
+    share_result markdown "$result" "${file:t}"
+    ;;
   'Add the torrent')
     transmission-remote -l >/dev/null 2>&1 \
       || { transmission-daemon --download-dir "$HOME/storage/downloads" && sleep 3; }
@@ -44,8 +89,7 @@ case $choice in
     fi && rm -- "$file"
     ;;
   'Move to shared Downloads')
-    dest=$HOME/storage/downloads/${file:t}
-    [[ -e $dest ]] && dest=${dest:r}-$(date +%Y%m%d-%H%M%S)${${dest:e}:+.${dest:e}}
+    dest=$(share_free_path "$HOME/storage/downloads/${file:t}")
     mv -- "$file" "$dest" && print -r -- "Moved to $dest"
     ;;
   'Delete the copy') rm -- "$file" ;;

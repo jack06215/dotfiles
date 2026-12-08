@@ -36,24 +36,23 @@ if [[ $url == https://(www.|m.|music.|)youtube.com/* || $url == https://youtu.be
     (($+commands[claude])) && choices+=('YouTube: summarize with Claude')
   fi
 fi
+# Other sites whose videos yt-dlp downloads. yt-dlp knows many more, but a
+# link to any other site would get a menu item that most often fails.
+host=${(L)${${url#*://}%%[/?#]*}}
+if [[ $host == (*.|)(x.com|twitter.com|instagram.com|tiktok.com|reddit.com|redd.it|vimeo.com|facebook.com|fb.watch|nicovideo.jp|nico.ms|bilibili.com|b23.tv|twitch.tv) ]] \
+  && (($+commands[yt-dlp])); then
+  choices+=('Video: download to Movies')
+fi
 if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
   choices+=('SoundCloud: to Music')
 fi
 choices+=('Add to the inbox')
-(($+commands[claude])) && choices+=('Summarize the page with Claude')
+(($+commands[claude])) && choices+=('Summarize the page with Claude' 'Ask Claude about the page')
 choices+=('Copy the link' 'Open in the browser')
+(($+commands[qrencode])) && choices+=('Show as a QR code')
 (($+commands[wget])) && choices+=('Download the file to Downloads')
 
 choice=$(gum choose --header="$url" "${choices[@]}") || exit 0
-
-summarize() {
-  local summary
-  print -r -- 'Claude is writing the summary...'
-  summary=$("$@") || exit 1
-  share_show_markdown "$summary"
-  gum confirm 'Add the link and the summary to the inbox?' \
-    && share_inbox_add "$url"$'\n\n'"$summary"
-}
 
 case $choice in
   'PR: watch checks') gh pr checks "$url" --watch ;;
@@ -68,16 +67,12 @@ case $choice in
       gh repo clone "$gh_repo" "$dir"
     fi
     ;;
-  # Music and gallery apps list only the files in Android's media index, and
-  # Android does not add the files that Termux writes. termux-media-scan adds
-  # the finished file. yt-dlp gives it the final path, after the renames.
   'YouTube: video to Movies/YouTube')
     share_bg 'YouTube video' "$url" \
-      yt-dlp --exec termux-media-scan \
-      -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
+      share_yt_dlp -o "$HOME/storage/movies/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: audio (mp3) to Music/Samsung/YouTube')
     share_bg 'YouTube audio' "$url" \
-      yt-dlp -x --audio-format mp3 --embed-metadata --exec termux-media-scan \
+      share_yt_dlp -x --audio-format mp3 --embed-metadata \
       -o "$HOME/storage/music/Samsung/YouTube/%(title)s.%(ext)s" -- "$url" ;;
   'YouTube: subtitles to Downloads')
     share_bg 'YouTube subtitles' "$url" \
@@ -85,19 +80,31 @@ case $choice in
   'YouTube: summarize with Claude')
     print -r -- 'Downloading the subtitles...'
     transcript=$(share_youtube_transcript "$url") || exit 1
-    summarize claude -p 'Summarize the YouTube video whose transcript is below. Write Markdown: one sentence that says what the video is about, then the key points as a bulleted list. Write in English.' <<<"$transcript"
+    summary=$(share_claude '' 'Summarize the YouTube video whose transcript is below. Write Markdown: one sentence that says what the video is about, then the key points as a bulleted list. Write in English.' <<<"$transcript") || exit 1
+    share_result markdown "$summary" "$url"
     ;;
+  # A post's text is its title, which can be longer than a file name may be,
+  # so .100B cuts the title to 100 bytes.
+  'Video: download to Movies')
+    share_bg 'Video' "$url" \
+      share_yt_dlp -o "$HOME/storage/movies/%(extractor_key)s/%(title).100B [%(id)s].%(ext)s" -- "$url" ;;
   'SoundCloud: to Music')
     share_bg 'SoundCloud' "$url" scdl -l "$url" --path "$HOME/storage/music" ;;
   'Add to the inbox') share_inbox_add "$url" ;;
   'Summarize the page with Claude')
-    # The prompt goes before --allowed-tools, because that option takes all
-    # the words after it as tool names.
-    summarize claude -p "Fetch $url and summarize the page. Write Markdown: one sentence that says what the page is, then the key points as a bulleted list. Write in English." \
+    summary=$(share_claude WebFetch "Fetch $url and summarize the page. Write Markdown: one sentence that says what the page is, then the key points as a bulleted list. Write in English." </dev/null) || exit 1
+    share_result markdown "$summary" "$url"
+    ;;
+  # A folder of its own, so that `claude --resume` there lists only these
+  # chats, and Claude does not see the files of the share session's folder.
+  'Ask Claude about the page')
+    mkdir -p -- "$_share_state/claude" && cd -- "$_share_state/claude" || exit 1
+    exec claude "Fetch $url and tell me in a few lines what the page says. Then answer my questions about it." \
       --allowed-tools WebFetch
     ;;
   'Copy the link') print -rn -- "$url" | pbcopy ;;
   'Open in the browser') termux-open-url "$url" ;;
+  'Show as a QR code') qrencode -t ansiutf8 -m 2 -- "$url" ;;
   'Download the file to Downloads')
     share_bg 'Download' "$url" wget -P "$HOME/storage/downloads" -- "$url" ;;
 esac

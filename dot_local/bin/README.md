@@ -18,6 +18,7 @@ command. `zshfn` reads the symlink name, sources the library for that name from
 | `s3_fetch_blob` | `aws.zsh` |
 | `claude_cmds` | `claude.zsh` |
 | `jqc`, `jqf` | `jq.zsh` |
+| `share` (Termux only) | `termux_share.zsh` |
 | `tk`, `tockpick` | `tock.zsh` |
 
 To make a zsh function a command:

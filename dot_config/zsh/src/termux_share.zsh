@@ -3,10 +3,35 @@
 #
 # Helpers for ~/bin/termux-url-opener and ~/bin/termux-file-editor, the scripts
 # that Termux runs when you share a link or a file to it. Only those scripts
-# source this file; init.zsh does not.
+# and ~/.local/bin/share source this file; init.zsh does not.
 
 : "${SHARE_INBOX:=$HOME/storage/shared/Documents/inbox.md}"
 typeset -g _share_state=$HOME/.cache/termux-share
+
+# share [<file>]
+#
+# Opens Android's share sheet for <file>, or for the text on stdin, so that you
+# can send it to another app: `share report.pdf`, `git diff | share`. The other
+# app reads the file through Termux:API, so a file in Termux's private storage
+# works too. ~/.local/bin/share runs this function for the callers that are not
+# an interactive shell.
+share() {
+  if (($# > 1)) || { (($# == 0)) && [[ -t 0 ]]; }; then
+    print -ru2 -- 'usage: share <file>, or: <command> | share'
+    return 64
+  fi
+  termux-share -a send "$@"
+}
+
+# share_free_path <path>
+#
+# Prints <path>, or, if a file is there already, <path> with the date and time
+# added before the extension.
+share_free_path() {
+  local p=$1
+  [[ -e $p ]] && p=${p:r}-$(date +%Y%m%d-%H%M%S)${${p:e}:+.${p:e}}
+  print -r -- "$p"
+}
 
 # share_inbox_add <text>
 #
@@ -36,6 +61,10 @@ share_inbox_add() {
 # at once. An ongoing notification shows while the command runs. A second
 # notification with the same id replaces it with the result. On failure, a tap
 # on the notification opens the log.
+#
+# <command> can write the path of each file that it makes to $SHARE_OUTPUT, one
+# on each line, as share_yt_dlp does. If it makes one file, the result
+# notification gets a Share button for that file.
 share_bg() {
   local title=$1 subject=$2
   shift 2
@@ -58,6 +87,7 @@ _share_job() {
   local id=$1 log=$2 title=$3 subject=$4
   shift 4
   local nid="termux-share-$id"
+  local -x SHARE_OUTPUT="$_share_state/logs/$id.files"
   # termux-wake-lock is one lock for all of Termux, not a counter. One file
   # for each running job lets the last job to finish release the lock, so a
   # job that ends early does not release the lock under a job that still runs.
@@ -66,7 +96,14 @@ _share_job() {
   termux-notification --id "$nid" --ongoing -t "$title" -c "$subject"
 
   if "$@" >"$log" 2>&1; then
-    termux-notification --id "$nid" -t "$title: done" -c "$subject"
+    local -a made button
+    [[ -s $SHARE_OUTPUT ]] && made=("${(@f)"$(<$SHARE_OUTPUT)"}")
+    # termux-open, as in the failure action below. Both actions ask the Termux
+    # app to open a screen from the background, which Android allows only for
+    # some apps, so if one of them works, the other does too.
+    (($#made == 1)) && button=(--button1 Share --button1-action
+      "PATH=$PREFIX/bin:\$PATH termux-open --send --chooser ${(qq)made[1]}")
+    termux-notification --id "$nid" -t "$title: done" -c "$subject" "${button[@]}"
   else
     # termux-api runs the action with /system/bin/sh, without Termux's
     # environment, so the action sets PATH itself. (qq) quotes the path for
@@ -79,6 +116,17 @@ _share_job() {
   rm -f -- "$_share_state/jobs/$id"
   local -a running=("$_share_state"/jobs/*(N))
   (($#running)) || termux-wake-unlock
+}
+
+# share_yt_dlp <yt-dlp argument>...
+#
+# Runs yt-dlp as a share_bg command. Music and gallery apps list only the files
+# in Android's media index, and Android does not add the files that Termux
+# writes, so termux-media-scan adds each finished file. The path of each file
+# also goes to $SHARE_OUTPUT, for the Share button. yt-dlp gives both of them
+# the final path, after the conversions and the renames.
+share_yt_dlp() {
+  yt-dlp --exec termux-media-scan --print-to-file after_move:filepath "$SHARE_OUTPUT" "$@"
 }
 
 # share_youtube_subs <url> <output template>
@@ -134,6 +182,97 @@ share_youtube_transcript() {
   } always {
     rm -rf -- "$tmp"
   }
+}
+
+# share_claude <tools> <prompt>
+#
+# Prints Claude's answer to <prompt>, with the text on stdin. A caller that has
+# no text redirects stdin from /dev/null, or claude -p waits for stdin before
+# it starts.
+#
+# Claude gets only <tools>: '' for none, Read, or WebFetch. The shared text,
+# PDFs, images and pages come from other people, and text in them must not be
+# able to make Claude run commands or read other files.
+share_claude() {
+  local -a opts=(--tools "$1")
+  # In -p mode Claude cannot ask for permission, so a tool that needs it
+  # fails. WebFetch needs it. Read needs it only outside the working
+  # directory, and an allow rule would remove that limit, so Read gets none.
+  [[ $1 == WebFetch ]] && opts+=(--allowed-tools WebFetch)
+  print -ru2 -- 'Claude is writing...'
+  # The prompt goes before the options, because --tools and --allowed-tools
+  # take all the words after them as tool names.
+  claude -p "$2" "${opts[@]}"
+}
+
+# share_image_text <image>
+#
+# Prints the text in <image>, as Claude reads it, or a short description of an
+# image that has no text. Claude runs in a temporary folder that holds only a
+# copy of the image, so Read cannot reach other files (see share_claude). The
+# copy is a JPEG, which Claude reads, from any format that magick reads, such
+# as HEIC, and -auto-orient turns a photo upright.
+share_image_text() {
+  local tmp
+  tmp=$(mktemp -d) || return
+  {
+    magick "$1"'[0]' -auto-orient -resize '2000x2000>' -quality 92 "$tmp/image.jpg" || return
+    (cd -- "$tmp" && share_claude Read 'Read the image image.jpg. Write out all the text in it, in reading order, and keep its line breaks. If the image has no text, describe it in one or two sentences. Write only that.' </dev/null)
+  } always {
+    rm -rf -- "$tmp"
+  }
+}
+
+# share_pdf_summary <pdf>
+#
+# Prints Claude's summary of <pdf>, in Markdown. Claude gets the text layer of
+# the PDF, up to 300 KB of it, which fits in Claude's context. A scan has no
+# text layer, so then Claude reads the pages as images, from a copy in a
+# temporary folder as in share_image_text. That costs more and takes longer.
+share_pdf_summary() {
+  local prompt='Summarize the document. Write Markdown: one sentence that says what the document is, then the key points as a bulleted list. Write in English. Write only the summary.'
+  local tmp
+  tmp=$(mktemp -d) || return
+  {
+    pdftotext -- "$1" "$tmp/text.txt" || return
+    if grep -q '[^[:space:]]' "$tmp/text.txt"; then
+      (($(wc -c <"$tmp/text.txt") > 300000)) \
+        && print -ru2 -- 'The PDF is long, so Claude gets only the first 300 KB of its text.'
+      head -c 300000 -- "$tmp/text.txt" | share_claude '' "$prompt The text of the document is below."
+    else
+      print -ru2 -- 'The PDF has no text, so Claude reads its pages as images.'
+      cp -- "$1" "$tmp/document.pdf" || return
+      (cd -- "$tmp" && share_claude Read "Read the PDF document.pdf. $prompt" </dev/null)
+    fi
+  } always {
+    rm -rf -- "$tmp"
+  }
+}
+
+# share_result <format> <text> [<heading>]
+#
+# Shows <text>, then asks what to do with it until you pick Done or press Esc:
+# share it to an app, copy it, or add it to the inbox. <format> is markdown,
+# which glow renders, or text, which shows as it is: glow would join the lines
+# of a translation or of the text in an image. In the inbox, <heading>, such
+# as the link of a summary, goes above <text>.
+share_result() {
+  local format=$1 text=$2 entry=$2 choice
+  local -a choices=('Share to an app' 'Copy' 'Add to the inbox' 'Done')
+  [[ -n $3 ]] && entry=$3$'\n\n'$2
+  if [[ $format == markdown ]]; then
+    share_show_markdown "$text"
+  else
+    print -r -- "$text"
+  fi
+  while choice=$(gum choose --header='What next?' "${choices[@]}"); do
+    case $choice in
+      'Share to an app') print -r -- "$text" | share ;;
+      Copy) print -rn -- "$text" | pbcopy && print -r -- 'Copied.' ;;
+      'Add to the inbox') share_inbox_add "$entry" ;;
+      Done) break ;;
+    esac && choices=("${(@)choices:#${(b)choice}}")
+  done
 }
 
 share_show_markdown() {
