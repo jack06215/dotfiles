@@ -40,10 +40,10 @@ Advanced > Import for this: it replaces the whole file.
 | `SyncFolderPreferencesAcrossDirectories` | `true` | Every folder gets the same layout and sort, like a terminal listing. With this off, Files keeps a layout for each folder, and the adaptive layout can change the view. |
 | `DefaultSortOption`, `DefaultSortDirectoriesAlongsideFiles`, `DefaultSortFilesFirst` | `0` (Name), `false`, `false` | Sort by name, folders first. `ls` does this (`eza --group-directories-first`), yazi does too, and Finder also sorts by Name. |
 | `ShowDotFiles` | `false` | Finder, yazi and eza all hide dotfiles until you ask for them. Alt+Shift+. shows them, as Cmd+Shift+. does in Finder. Ctrl+H still toggles items with the Windows hidden attribute. |
-| `ShowGitStatusColumn` | `true` | yazi shows the Git status of each file (git.yazi in `dot_config/yazi/yazi.toml.tmpl`). Files shows the same thing as a Details column in a repository. If repositories under `\\wsl.localhost` are slow to open, turn this off first. |
+| `ShowGitStatusColumn` | `true` | yazi shows the Git status of each file (git.yazi in `dot_config/yazi/yazi.toml.tmpl`). Files shows the same thing as a Details column in a repository. If repositories under `\\wsl$` are slow to open, turn this off first. |
 | `DateTimeFormat` | `2`, Universal | 24-hour time with the year first. macOS is set to 24-hour time (`AppleICUForce24HourTime`), and the Australian and Japanese date orders are different. |
 | `DeleteConfirmationPolicy` | `1`, only for permanent deletes | In Finder, Cmd+Delete moves an item to the Bin and does not ask first. Delete and Alt+Backspace now work the same way. Shift+Delete still asks. |
-| `FolderAliases` | see the template | Type `@name` in the address bar to go to the folder. The list has the six Windows defaults and `jack06215` from the earlier live settings. It also has `wsl`, `workspace`, `dotfiles` and `monorepo`, which point to the WSL2 home and repos through `\\wsl.localhost`. Files replaces the whole list, so add a new alias here, not in the UI. |
+| `FolderAliases` | see the template | Type `@name` in the address bar to go to the folder. The list has the six Windows defaults and five aliases into WSL2: `wsl` (the home), `workspace`, `jack06215` (`workspace\jack06215`), `dotfiles` and `monorepo`. These use the `\\wsl$\<distro>\…` form of the path. Files replaces the whole list, so add a new alias here, not in the UI. |
 | `ActionsV2` | see below | Custom keyboard shortcuts. |
 
 ## Shortcuts

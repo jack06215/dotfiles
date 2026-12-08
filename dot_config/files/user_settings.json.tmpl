@@ -9,7 +9,7 @@
 */ -}}
 {{- $winHome := regexReplaceAll "^/mnt/([a-z])/" .wsl.windowsHome "${1}:/" -}}
 {{- $winHome = printf "%s%s" (substr 0 1 $winHome | upper) (substr 1 -1 $winHome) | replace "/" `\` -}}
-{{- $wsl := printf `\\wsl.localhost\%s` .wsl.distro -}}
+{{- $wsl := printf `\\wsl$\%s` .wsl.distro -}}
 {
   "DefaultLayoutMode": 0,
   "SyncFolderPreferencesAcrossDirectories": true,
@@ -27,7 +27,7 @@
     { "Name": "pictures", "Path": {{ printf `%s\Pictures` $winHome | toJson }} },
     { "Name": "music", "Path": {{ printf `%s\Music` $winHome | toJson }} },
     { "Name": "videos", "Path": {{ printf `%s\Videos` $winHome | toJson }} },
-    { "Name": "jack06215", "Path": {{ printf "%s%s" $wsl (joinPath .chezmoi.homeDir "workspace/jack06215/gas-jack06215" | replace "/" `\`) | toJson }} },
+    { "Name": "jack06215", "Path": {{ printf "%s%s" $wsl (joinPath .chezmoi.homeDir "workspace/jack06215" | replace "/" `\`) | toJson }} },
     { "Name": "wsl", "Path": {{ printf "%s%s" $wsl (.chezmoi.homeDir | replace "/" `\`) | toJson }} },
     { "Name": "workspace", "Path": {{ printf "%s%s" $wsl (joinPath .chezmoi.homeDir "workspace" | replace "/" `\`) | toJson }} },
     { "Name": "dotfiles", "Path": {{ printf "%s%s" $wsl (.chezmoi.sourceDir | replace "/" `\`) | toJson }} },
