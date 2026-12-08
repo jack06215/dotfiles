@@ -13,13 +13,13 @@
 return {
   {
     "yetone/avante.nvim", -- now avante-corp/avante.nvim; GitHub redirects
-    -- A string, not a function: lazy.nvim calls a build function and ignores
-    -- what it returns, so returning "make" never builds anything.
+    -- A build function must run the build itself: lazy.nvim calls it and
+    -- ignores what it returns, so returning "make" never builds anything.
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
       -- The release libs link glibc's libgcc_s and libstdc++, which Android
-      -- does not have, so dlopen fails on Termux. Compile them with cargo. A
-      -- shell command, because lazy.nvim runs it in the background, and
-      -- `:AvanteBuild source=true` blocks nvim until cargo is done.
+      -- does not have, so dlopen fails on Termux. Compile them with cargo in a
+      -- lazy.nvim task, which runs in the background. `:AvanteBuild
+      -- source=true` blocks nvim until cargo is done.
       --
       -- This is `make luajit` without avante-html2md. Its html2md 0.2.17
       -- dependency has an Android-only JNI module that does not compile with
@@ -27,11 +27,37 @@ return {
       -- library, and that tool returns an error when it is missing. Each copy
       -- removes the old file first, as the Makefile does, because a write into
       -- a library that a running nvim has loaded can crash that nvim.
-      or vim.fn.has("android") == 1 and table.concat({
-        "cargo build --release --no-default-features --features=luajit --workspace --exclude avante-html2md",
-        "rm -f lua/avante_html2md.so",
-        [[for f in target/release/libavante_*.so; do n=${f##*/lib}; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
-      }, " && ")
+      --
+      -- A function, not a shell string, because lazy.nvim kills every process
+      -- that it starts after git.timeout (120 s by default), and cargo on a
+      -- phone needs much longer. A killed build keeps the libraries of the
+      -- previous avante version, and the Lua code of the new version rejects
+      -- them ("Incompatible avante_acp native module"). Task:spawn is what
+      -- lazy.nvim uses for a string build, and it accepts its own timeout. It
+      -- is internal to lazy.nvim, so the assert stops the build with a clear
+      -- error if a lazy.nvim update removes it.
+      or vim.fn.has("android") == 1 and function(plugin)
+        local task = require("lazy.async").running()
+        assert(task and task.spawn, "avante build: lazy.nvim no longer runs build functions in a task")
+        local ok = task:spawn("sh", {
+          args = {
+            "-c",
+            table.concat({
+              "cargo build --release --no-default-features --features=luajit --workspace --exclude avante-html2md",
+              "rm -f lua/avante_html2md.so",
+              [[for f in target/release/libavante_*.so; do n=${f##*/lib}; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
+            }, " && "),
+          },
+          cwd = plugin.dir,
+          -- One hour (in ms), sized past a full build from an empty target/.
+          timeout = 60 * 60 * 1000,
+        })
+        -- Task:spawn reports a failed command only in the UI, not in a
+        -- headless `Lazy! restore`, so raise the error for both.
+        if not ok then
+          error("avante build: cargo build or the copy into lua/ failed")
+        end
+      end
       or {
         -- Downloads the release libs. Not `make`, whatever upstream's README
         -- says: the Makefile only compiles from source, which needs cargo.
