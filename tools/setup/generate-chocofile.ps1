@@ -129,6 +129,10 @@ function Write-Manifest {
     atuin, carapace, gum, grpcurl, zellij, btop, sd, and mise itself.
   - `sd` is deliberately absent: Chocolatey's `sd` is an HF contest logger for
     ham radio, not the sed alternative. The real one is chmln.sd on winget.
+  - `files` (the Files file manager) is deliberately absent: its install script
+    passes the bundled .msixbundle to `Add-AppxPackage -AppInstallerFile`,
+    which takes only .appinstaller files, so it fails on every install. winget
+    has the same build as FilesCommunity.Files and installs the msix itself.
   - win32yank stays on Chocolatey even though winget has a newer 0.1.1:
     .chezmoi.toml.tmpl locates it under C:\ProgramData\chocolatey\lib, and
     WSL2's pbcopy/pbpaste break if it moves.

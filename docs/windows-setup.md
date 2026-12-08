@@ -341,6 +341,7 @@ package for. JSON allows no comments, so the reasons live here:
 | `Zellij.Zellij` | not on Chocolatey; this is the official package, not the `arndawg` community fork |
 | `aristocratos.btop4win` | btop itself is Unix-only; this is the same author's Windows port |
 | `chmln.sd` | **Chocolatey's `sd` is an HF contest logger for ham radio**, not the sed alternative |
+| `FilesCommunity.Files` | Chocolatey's `files` fails on every install: its script passes the bundled `.msixbundle` to `Add-AppxPackage -AppInstallerFile`, which accepts only `.appinstaller` files |
 
 `setup.ps1` does **not** use `winget import`. Passing `--no-upgrade` to it still
 reinstalls an already-installed package in place, so the script checks each id
