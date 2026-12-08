@@ -1,7 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/zsh
 # Termux runs ~/bin/termux-url-opener when you share a web link to Termux from
-# another app. The link is $1. The script runs in a new Termux session, which
-# stays open after the script ends, so you can still read the output.
+# another app. The link is $1. The script runs in a new Termux session. When the
+# script exits with status 0, or 130 after Ctrl-C, Termux closes the session at
+# once. After any other status, the session stays open and shows the output.
+# So an action whose output you must read waits for a key before it ends.
 #
 # zsh, not bash, so that ~/.zshenv puts ~/.local/bin on PATH: pbcopy is there.
 #
@@ -104,7 +106,11 @@ case $choice in
     ;;
   'Copy the link') print -rn -- "$url" | pbcopy ;;
   'Open in the browser') termux-open-url "$url" ;;
-  'Show as a QR code') qrencode -t ansiutf8 -m 2 -- "$url" ;;
+  'Show as a QR code')
+    qrencode -t ansiutf8 -m 2 -- "$url"
+    print -rn -- 'Press any key to close.'
+    read -sk1
+    ;;
   # Not a temporary file that the script deletes: share returns as soon as the
   # share sheet opens, and the app that gets the image reads it after that.
   # Each QR image replaces the one before it. -s 10 makes each module 10
