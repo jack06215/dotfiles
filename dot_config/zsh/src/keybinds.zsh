@@ -8,3 +8,8 @@ bindkey '\e[3~' delete-char
 bindkey '^p' history-search-backward
 bindkey '^n' history-search-forward
 bindkey ' '  magic-space
+# Ctrl+Left/Right as WezTerm sends them. On Windows, Keyboard Manager also turns
+# Win+Left/Right into these, because Win sits where a Mac's Option key sits
+# (dot_config/powertoys/README.md), so this gives Option+arrow word movement.
+bindkey '^[[1;5D' backward-word
+bindkey '^[[1;5C' forward-word

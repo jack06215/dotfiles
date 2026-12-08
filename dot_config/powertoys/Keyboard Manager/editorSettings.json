@@ -9,11 +9,11 @@
         "OperationType": 1,
         "ExactMatch": false,
         "TargetText": "",
-        "ProgramPath": "C:\\Program Files\\WindowsApps\\Files_4.4.0.0_x64__1y0xx7n9077q4\\Files.exe",
+        "ProgramPath": "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\files-stable.exe",
         "ProgramArgs": "",
         "StartInDirectory": "",
         "Elevation": 0,
-        "IfRunningAction": 0,
+        "IfRunningAction": 1,
         "Visibility": 0,
         "UriToOpen": "",
         "Condition": 0

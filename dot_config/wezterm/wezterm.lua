@@ -191,13 +191,12 @@ end
 
 local universal_bindings = {
   { key = "L", mods = "CTRL", action = act.ShowDebugOverlay },
+  -- On Windows, Alt sits where Cmd sits on a Mac keyboard, so these match
+  -- CMD+arrows above. GlazeWM leaves plain Alt+arrows to the applications
+  -- (dot_glzr/glazewm/config.yaml.tmpl).
+  { key = "RightArrow", mods = "ALT", action = act.ActivateTabRelative(1) },
+  { key = "LeftArrow", mods = "ALT", action = act.ActivateTabRelative(-1) },
 }
-if not is_windows then
-  -- On Windows GlazeWM owns Alt+arrows globally (dot_glzr/glazewm), so these
-  -- would never arrive.
-  table.insert(universal_bindings, { key = "RightArrow", mods = "ALT", action = act.ActivateTabRelative(1) })
-  table.insert(universal_bindings, { key = "LeftArrow", mods = "ALT", action = act.ActivateTabRelative(-1) })
-end
 
 local keys = {}
 for _, binding in ipairs(mod_bindings) do

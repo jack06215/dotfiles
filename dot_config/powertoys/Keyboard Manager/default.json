@@ -12,15 +12,366 @@
         "exactMatch": false,
         "runProgramElevationLevel": 0,
         "operationType": 1,
-        "runProgramAlreadyRunningAction": 0,
+        "runProgramAlreadyRunningAction": 1,
         "runProgramStartWindowType": 0,
-        "runProgramFilePath": "C:\\Program Files\\WindowsApps\\Files_4.4.0.0_x64__1y0xx7n9077q4\\Files.exe",
+        "runProgramFilePath": "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\files-stable.exe",
         "runProgramArgs": "",
         "runProgramStartInDir": "",
         "unicodeText": "*Unsupported*"
+      },
+      {
+        "originalKeys": "260;37",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;37"
+      },
+      {
+        "originalKeys": "260;39",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;39"
+      },
+      {
+        "originalKeys": "260;16;37",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;16;37"
+      },
+      {
+        "originalKeys": "260;16;39",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;16;39"
+      },
+      {
+        "originalKeys": "260;8",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;8"
       }
     ],
-    "appSpecific": []
+    "appSpecific": [
+      {
+        "originalKeys": "18;67",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;67",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;86",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;86",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;88",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;88",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;65",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;65",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;90",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;16;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;89",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;70",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;70",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;83",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;83",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;84",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;84",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;87",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;87",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;16;84",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;16;84",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;76",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;76",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;82",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;82",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;219",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;37",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;221",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;39",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;38",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;36",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;40",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;35",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;67",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;67",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;86",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;86",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;88",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;88",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;65",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;65",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;90",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;16;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;89",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;70",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;70",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;83",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;83",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;188",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;188",
+        "targetApp": "code.exe"
+      },
+      {
+        "originalKeys": "18;67",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;67",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;86",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;86",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;88",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;88",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;65",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;65",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;90",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;16;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;89",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;70",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;70",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;219",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;37",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;221",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;39",
+        "targetApp": "files.exe"
+      },
+      {
+        "originalKeys": "18;67",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;67",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;86",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;86",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;88",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;88",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;65",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;65",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;90",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;16;90",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;89",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;70",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "17;70",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;219",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;37",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;221",
+        "exactMatch": false,
+        "operationType": 0,
+        "newRemapKeys": "18;39",
+        "targetApp": "explorer.exe"
+      },
+      {
+        "originalKeys": "18;37",
+        "exactMatch": true,
+        "newRemapKeys": "36",
+        "targetApp": "firefox.exe"
+      },
+      {
+        "originalKeys": "18;39",
+        "exactMatch": true,
+        "newRemapKeys": "35",
+        "targetApp": "firefox.exe"
+      }
+    ]
   },
   "remapShortcutsToText": {
     "global": [],

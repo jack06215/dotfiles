@@ -24,6 +24,69 @@ same path on either side: the `windowsLocalAppData` template derives
 Both copies overwrite. A setting changed in the UI and not yet exported is lost
 at the next apply that reruns either script, so export first (below).
 
+## Mac shortcuts on a Windows keyboard
+
+`Keyboard Manager/default.json` holds the remaps. JSON allows no comments, so
+the reasons live here.
+
+Left of Space, a Windows keyboard has Ctrl, Win, Alt, and a Mac keyboard has
+Control, Option, Command. The remaps give each Windows key the job of the Mac
+key in the same place: Alt does what Cmd does, and Win does what Option does
+for the caret.
+
+| Shortcut | Becomes | Where |
+| --- | --- | --- |
+| Alt+C / V / X / A / Z / F | Ctrl+ the same letter | Firefox, VS Code, Files, Explorer |
+| Alt+Shift+Z | Ctrl+Y (redo) | Firefox, VS Code, Files, Explorer |
+| Alt+S | Ctrl+S | Firefox, VS Code |
+| Alt+T / W / L / R, Alt+Shift+T | Ctrl+ the same keys | Firefox |
+| Alt+[ / Alt+] | Alt+Left / Alt+Right (back, forward) | Firefox, Files, Explorer |
+| Alt+Left / Alt+Right | Home / End | Firefox |
+| Alt+Up / Alt+Down | Ctrl+Home / Ctrl+End | Firefox |
+| Alt+, | Ctrl+, (settings) | VS Code |
+| Win+Left / Win+Right, with or without Shift | Ctrl+Left / Ctrl+Right, the same | everywhere |
+| Win+Backspace | Ctrl+Backspace | everywhere |
+| Win+E | opens Files | everywhere |
+
+- **The Alt remaps are per app, never global.** tmux binds M-c, M-v, M-x, M-z,
+  M-w, M-t, M-s, M-p, M-r, M-d and M-1 to M-9 without a prefix
+  (`dot_config/tmux/tmux.conf`). A global Alt+C → Ctrl+C would take those keys
+  before WezTerm sees them. WezTerm has Ctrl+Shift+C/V for copy and paste, and
+  Alt+Left/Right for its tabs.
+- **VS Code's editor** gets Alt+arrows from `dot_config/vscode/keybindings.json`
+  instead. Explorer and Files already go up a folder with Alt+Up, as Finder does
+  with Cmd+Up.
+- **GlazeWM** leaves plain Alt+arrows alone for this reason; see the header of
+  `dot_glzr/glazewm/config.yaml.tmpl`. It still owns Alt+Shift+arrows on
+  Windows, so there is no Cmd+Shift+arrow selection.
+- **Key codes** are Windows virtual-key codes. 18, 17 and 16 are Alt, Ctrl and
+  Shift on either side, 260 is either Win key (PowerToys' `VK_WIN_BOTH`), and
+  91 is the left Win key only. Modifiers are written in the order PowerToys
+  writes them (Win, Ctrl, Alt, Shift), so a save from the editor does not
+  reorder them.
+- **Shift variants are separate entries.** A remap from one shortcut to another
+  does not fire while any other key is held. A remap to a single key does, with
+  the extra key still held, unless `exactMatch` is set. The two Alt+Left/Right →
+  Home/End entries set it, because GlazeWM owns Alt+Shift+Left/Right.
+- **Win+E** runs Files through its app execution alias,
+  `%LOCALAPPDATA%\Microsoft\WindowsApps\files-stable.exe`. Keyboard Manager
+  expands the variable when it runs the program, so no username is in the file,
+  and the alias path does not change when Files updates, unlike the WindowsApps
+  install folder. Keyboard Manager finds a running program by its file name, and
+  `files-stable.exe` is not `Files.exe`, so "show the window if it is running"
+  could never match. The entry therefore says "start another": each press opens
+  a Files window, as Win+E does with Explorer.
+- **`editorSettings.json` lists only Win+E.** It is the editor's own list.
+  The editor adds a remap that is in `default.json` but not in that list as an
+  active entry when it reconciles the two, and the exporter brings the list
+  back here.
+
+Two other modules cover Mac habits too. AltWindowCycle cycles through one
+app's windows with Alt+\`, which is Cmd+\` on a Mac. Peek opens with
+Ctrl+Space, near Quick Look's Space. Peek takes Ctrl+Space only when File
+Explorer, the desktop or Peek itself is in front. Everywhere else the key
+passes through, so LazyVim keeps it for completion.
+
 ## Refreshing this copy from the live tree
 
 Settings changed in the PowerToys UI land in `%LOCALAPPDATA%`, not here. To

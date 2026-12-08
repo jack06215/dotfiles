@@ -2,7 +2,7 @@
   "startup": true,
   "enabled": {
     "AdvancedPaste": true,
-    "AltWindowCycle": false,
+    "AltWindowCycle": true,
     "AlwaysOnTop": false,
     "AutoHideCursor": false,
     "Awake": true,

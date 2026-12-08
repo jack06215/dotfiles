@@ -10,10 +10,10 @@
     },
     "ActivationShortcut": {
       "win": false,
-      "ctrl": false,
-      "alt": true,
-      "shift": true,
-      "code": 80,
+      "ctrl": true,
+      "alt": false,
+      "shift": false,
+      "code": 32,
       "key": ""
     },
     "AlwaysRunNotElevated": {

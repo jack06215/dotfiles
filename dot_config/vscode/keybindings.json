@@ -342,5 +342,33 @@
     "key": "ctrl+shift+q",
     "command": "workbench.action.terminal.kill",
     "when": "terminalFocus"
+  },
+
+  // ----------------------------------------------------------- Cmd+arrows ----
+  // On Windows, Alt sits where Cmd sits on a Mac keyboard, so Alt+arrows do
+  // what Cmd+arrows do in the Mac editor (dot_config/powertoys/README.md has
+  // the rest of that scheme). While the editor has text focus they take
+  // precedence over VS Code's Windows bindings on these keys, Move Line
+  // Up/Down on Alt+Up/Down among them. isWindows leaves macOS, where
+  // Option+arrows move by word, as it is.
+  {
+    "key": "alt+left",
+    "command": "cursorHome",
+    "when": "isWindows && editorTextFocus"
+  },
+  {
+    "key": "alt+right",
+    "command": "cursorEnd",
+    "when": "isWindows && editorTextFocus"
+  },
+  {
+    "key": "alt+up",
+    "command": "cursorTop",
+    "when": "isWindows && editorTextFocus"
+  },
+  {
+    "key": "alt+down",
+    "command": "cursorBottom",
+    "when": "isWindows && editorTextFocus"
   }
 ]
