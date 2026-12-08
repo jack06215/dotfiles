@@ -135,6 +135,10 @@ the link or file and whose tools are installed. Transmission is not in
 Both scripts use the helpers in
 [`termux_share.zsh`](../dot_config/zsh/src/termux_share.zsh).
 
+- **Termux closes the session when an action ends**, unless the action
+  failed. An action that shows something to read waits for a key first: a
+  view, PR checks, a QR code, or a confirmation such as "Added to" or "Moved
+  to".
 - **Downloads run in the background.** You can close the session at once.
   A notification shows while the download runs, then shows the result. When a
   download fails, tap the notification to open its log. The logs are in
