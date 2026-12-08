@@ -17,7 +17,10 @@ typeset -g _share_state=$HOME/.cache/termux-share
 share_inbox_add() {
   local -a lines=("${(@f)1}")
   local line
-  mkdir -p -- "${SHARE_INBOX:h}" || return
+  # Without Android's storage permission, Termux can still create and append
+  # to files in shared storage, but mkdir -p fails even on a folder that
+  # exists, so call it only for a folder that is missing.
+  [[ -d ${SHARE_INBOX:h} ]] || mkdir -p -- "${SHARE_INBOX:h}" || return
   {
     print -r -- "- $(date '+%Y-%m-%d %H:%M') ${lines[1]}"
     for line in "${(@)lines[2,-1]}"; do
