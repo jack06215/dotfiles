@@ -12,6 +12,10 @@
 # delete it after they succeed: copy, add to the inbox, add the torrent, move,
 # shrink, and the Claude actions, which then offer to share their result. Edit
 # and view keep it.
+#
+# Termux closes the session as soon as the script exits with status 0, as
+# termux-url-opener explains. So an action whose message you must read ends
+# with share_pause.
 
 source "${ZDOTDIR:-$HOME/.config/zsh}/src/termux_share.zsh"
 
@@ -44,7 +48,7 @@ choice=$(gum choose --header="$file" "${choices[@]}") || exit 0
 case $choice in
   Edit*) exec ${=EDITOR:-nvim} -- "$file" ;;
   'Copy the text') pbcopy <"$file" && rm -- "$file" ;;
-  'Add the text to the inbox') share_inbox_add "$(<"$file")" && rm -- "$file" ;;
+  'Add the text to the inbox') share_inbox_add "$(<"$file")" && rm -- "$file"; share_pause ;;
   'Translate with Claude')
     result=$(share_claude '' 'Translate the text below. If it is in Japanese, translate it into English. Otherwise, translate it into Japanese. Keep the paragraphs, the lists and the other formatting. Write only the translation.' <"$file") || exit 1
     rm -- "$file"
@@ -87,10 +91,12 @@ case $choice in
     else
       transmission-remote -a "$(head -n 1 -- "$file")"
     fi && rm -- "$file"
+    share_pause
     ;;
   'Move to shared Downloads')
     dest=$(share_free_path "$HOME/storage/downloads/${file:t}")
     mv -- "$file" "$dest" && print -r -- "Moved to $dest"
+    share_pause
     ;;
   'Delete the copy') rm -- "$file" ;;
 esac
