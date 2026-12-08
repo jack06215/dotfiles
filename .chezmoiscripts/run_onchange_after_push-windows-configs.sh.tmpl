@@ -28,11 +28,22 @@ state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi/windows-push"
 mkdir -p "$state_dir"
 stamp=$(date +%Y%m%d-%H%M%S)
 
+# read_body <file> < content
+# A heredoc always ends its body with a newline. Each body below embeds the
+# rendered file exactly, so it carries one newline more than the file has, and
+# this removes that one. A file whose source ends without a newline, such as
+# PowerToys Run's *_version.txt stamps, then arrives byte-identical, as a
+# native-Windows apply would write it.
+function read_body() {
+  cat > "$1"
+  truncate -s -1 "$1"
+}
+
 # push <dest> < content
 function push() {
   local dest="$1" tmp state_file new current last
   tmp=$(mktemp)
-  cat > "$tmp"
+  read_body "$tmp"
   new=$(sha256sum < "$tmp" | cut -d' ' -f1)
   state_file="$state_dir/$(printf '%s' "$dest" | sha256sum | cut -c1-32)"
 
@@ -70,35 +81,35 @@ function push_into() {
 
 # ---- WezTerm (%USERPROFILE%\.config\wezterm) ----
 push {{ joinPath $win ".config/wezterm/wezterm.lua" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ include "dot_config/wezterm/wezterm.lua" | trimSuffix "\n" }}
+{{ include "dot_config/wezterm/wezterm.lua" }}
 CHEZMOI_WINDOWS_PUSH
 push {{ joinPath $win ".config/wezterm/machine.lua" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_config/wezterm/machine.lua.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/wezterm/machine.lua.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- starship (%USERPROFILE%\.config\starship) ----
 # The PowerShell profile points $env:STARSHIP_CONFIG here, the same path as on
 # the Linux side.
 push {{ joinPath $win ".config/starship/starship.toml" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_config/starship/starship.toml.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/starship/starship.toml.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- GlazeWM + Zebar (%USERPROFILE%\.glzr) ----
 push {{ joinPath $win ".glzr/glazewm/config.yaml" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_glzr/glazewm/config.yaml.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_glzr/glazewm/config.yaml.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 {{- range list "config.yaml" "settings.json" "styles.css" "vanilla-clear.html" "vanilla-clear.zebar.json" "dot_marketplace/emptope.attaquer-modified.json" }}
 push {{ joinPath $win ".glzr/zebar" (. | replace "dot_marketplace" ".marketplace") | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ include (joinPath "dot_glzr/zebar" .) | trimSuffix "\n" }}
+{{ include (joinPath "dot_glzr/zebar" .) }}
 CHEZMOI_WINDOWS_PUSH
 {{- end }}
 
 # ---- VS Code (%APPDATA%\Code\User; Remote-WSL uses these too) ----
 push_into {{ .vscode.userDir | quote }} "settings.json" << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_config/vscode/settings.json.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/vscode/settings.json.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 push_into {{ .vscode.userDir | quote }} "keybindings.json" << 'CHEZMOI_WINDOWS_PUSH'
-{{ include "dot_config/vscode/keybindings.json" | trimSuffix "\n" }}
+{{ include "dot_config/vscode/keybindings.json" }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- Firefox (the default profile in %APPDATA%\Mozilla\Firefox\profiles.ini) ----
@@ -107,10 +118,10 @@ CHEZMOI_WINDOWS_PUSH
 {{- $firefoxProfile := includeTemplate "firefoxProfileDir" (joinPath $win "AppData/Roaming/Mozilla/Firefox") }}
 {{- if $firefoxProfile }}
 push_into {{ $firefoxProfile | quote }} "user.js" << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_config/firefox/profile/user.js.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/firefox/profile/user.js.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 push_into {{ $firefoxProfile | quote }} "chrome/userChrome.css" << 'CHEZMOI_WINDOWS_PUSH'
-{{ include "dot_config/firefox/profile/chrome/userChrome.css" | trimSuffix "\n" }}
+{{ include "dot_config/firefox/profile/chrome/userChrome.css" }}
 CHEZMOI_WINDOWS_PUSH
 {{- else }}
 echo "windows-push: no default Firefox profile in profiles.ini (Firefox not run yet?), skipping user.js and chrome/userChrome.css" >&2
@@ -118,7 +129,7 @@ echo "windows-push: no default Firefox profile in profiles.ini (Firefox not run 
 
 # ---- Windows Terminal (Store install's LocalState) ----
 push_into {{ joinPath $win "AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState" | quote }} "settings.json" << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_config/windows-terminal/settings.json.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_config/windows-terminal/settings.json.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- PowerToys (%LOCALAPPDATA%\Microsoft\PowerToys) ----
@@ -142,7 +153,7 @@ pt_copied=0
 function push_powertoys() {
   local dest="$pt_dir/$1" tmp
   tmp=$(mktemp)
-  cat > "$tmp"
+  read_body "$tmp"
   if [[ -f "$dest" ]] && cmp -s "$tmp" "$dest"; then
     rm -f "$tmp"
     return 0
@@ -168,9 +179,9 @@ if [[ -d "$pt_dir" ]]; then
 {{-   if not (or (stat .).isDir (hasSuffix ".md" $rel) (hasSuffix ".ptb" $rel) (regexMatch "(^|/)\\." $rel)) }}
   push_powertoys {{ trimSuffix ".tmpl" $rel | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{- if hasSuffix ".tmpl" $rel }}
-{{ includeTemplate (printf "dot_config/powertoys/%s" $rel) $ | trimSuffix "\n" }}
+{{ includeTemplate (printf "dot_config/powertoys/%s" $rel) $ }}
 {{- else }}
-{{ include . | trimSuffix "\n" }}
+{{ include . }}
 {{- end }}
 CHEZMOI_WINDOWS_PUSH
 {{-   end }}
@@ -192,10 +203,10 @@ fi
 # copy's stale ~\.tool-versions. setup.ps1 must stay a plain file: a template
 # rendered here would get Linux paths from chezmoi's WSL-side data.
 push {{ joinPath $win "setup.ps1" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ include "executable_setup.ps1" | trimSuffix "\n" }}
+{{ include "executable_setup.ps1" }}
 CHEZMOI_WINDOWS_PUSH
 push {{ joinPath $win ".tool-versions" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_tool-versions.tmpl" . | trimSuffix "\n" }}
+{{ includeTemplate "dot_tool-versions.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- PowerShell 7 (%USERPROFILE%\Documents\PowerShell) ----
@@ -228,9 +239,9 @@ CHEZMOI_WINDOWS_PUSH
 {{-     end }}
 push {{ joinPath $win $destRoot (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{- if hasSuffix ".tmpl" $rel }}
-{{ includeTemplate (printf "dot_config/powershell/%s" $rel) $ | trimSuffix "\n" }}
+{{ includeTemplate (printf "dot_config/powershell/%s" $rel) $ }}
 {{- else }}
-{{ include . | trimSuffix "\n" }}
+{{ include . }}
 {{- end }}
 CHEZMOI_WINDOWS_PUSH
 {{-   end }}
