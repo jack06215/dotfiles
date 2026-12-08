@@ -393,8 +393,13 @@
 {{- end }}
     "defaultMode": "default"
   },
+  {{- /* Off on Termux: the sandbox needs bubblewrap, and bubblewrap needs
+         user namespaces, which Android's kernel does not give to apps
+         (unshare -U fails with EINVAL). With it on, Claude Code prints a
+         warning on every start, also into each claude -p output, and still
+         runs commands without a sandbox. */}}
   "sandbox": {
-    "enabled": true,
+    "enabled": {{ ne .chezmoi.os "android" }},
     "autoAllowBashIfSandboxed": true,
     {{- /* patterns, as in the docs' "docker *": with a bare "git", every git
            command still ran inside the sandbox */}}
