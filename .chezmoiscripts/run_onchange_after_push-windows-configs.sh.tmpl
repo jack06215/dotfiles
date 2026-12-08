@@ -4,7 +4,8 @@
   (for PowerShell's prompt), GlazeWM, Zebar, VS Code, Firefox and Windows
   Terminal all run on Windows, read their config from C:\Users\<user>, and
   cannot follow a symlink into the WSL filesystem - so a normal `chezmoi apply`
-  inside WSL never reached them.
+  inside WSL never reached them. setup.ps1 and the files it reads are copied
+  the same way.
   .chezmoiignore keeps these sources out of the Linux home on WSL2.
 
   Each file's rendered content is embedded below, so chezmoi reruns this
@@ -119,14 +120,27 @@ push_into {{ joinPath $win "AppData/Local/Packages/Microsoft.WindowsTerminal_8we
 {{ includeTemplate "dot_config/windows-terminal/settings.json.tmpl" . | trimSuffix "\n" }}
 CHEZMOI_WINDOWS_PUSH
 
+# ---- setup.ps1 and its mise pins (%USERPROFILE%) ----
+# A native-Windows apply is what would put these in the Windows home. On a host
+# that defers to WSL2 that apply is blocked, so without this push setup.ps1
+# runs from the copy the last native apply left behind, and installs from that
+# copy's stale ~\.tool-versions. setup.ps1 must stay a plain file: a template
+# rendered here would get Linux paths from chezmoi's WSL-side data.
+push {{ joinPath $win "setup.ps1" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ include "executable_setup.ps1" | trimSuffix "\n" }}
+CHEZMOI_WINDOWS_PUSH
+push {{ joinPath $win ".tool-versions" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ includeTemplate "dot_tool-versions.tmpl" . | trimSuffix "\n" }}
+CHEZMOI_WINDOWS_PUSH
+
 # ---- PowerShell 7 (%USERPROFILE%\Documents\PowerShell) ----
 # pwsh reads $PROFILE and its per-user PSModulePath entry only from
 # Documents\PowerShell, so the profile, MyModule and the Scripts go there rather
 # than into .config. The file list is globbed rather than spelled out, so a new
 # file under dot_config/powershell is picked up without editing this script.
 #
-# chocolatey/ and winget/ are skipped: setup.ps1 reads those manifests out of
-# ~/.config on the Windows side, and they have no business in the profile
+# chocolatey/ and winget/ go to ~\.config\powershell instead, because
+# setup.ps1 reads the manifests from there and they do not belong in the profile
 # directory.
 #
 # A .tmpl is rendered and pushed without the suffix, as chezmoi itself would
@@ -143,15 +157,17 @@ CHEZMOI_WINDOWS_PUSH
 {{- range (glob (printf "%s/**" $psSource)) }}
 {{-   if not (stat .).isDir }}
 {{-     $rel := trimPrefix (printf "%s/" $psSource) (. | replace "\\" "/") }}
-{{-     if not (or (hasPrefix "chocolatey/" $rel) (hasPrefix "winget/" $rel)) }}
-push {{ joinPath $win "Documents/PowerShell" (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{-     $destRoot := "Documents/PowerShell" }}
+{{-     if or (hasPrefix "chocolatey/" $rel) (hasPrefix "winget/" $rel) }}
+{{-       $destRoot = ".config/powershell" }}
+{{-     end }}
+push {{ joinPath $win $destRoot (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{- if hasSuffix ".tmpl" $rel }}
 {{ includeTemplate (printf "dot_config/powershell/%s" $rel) $ | trimSuffix "\n" }}
 {{- else }}
 {{ include . | trimSuffix "\n" }}
 {{- end }}
 CHEZMOI_WINDOWS_PUSH
-{{-     end }}
 {{-   end }}
 {{- end }}
 {{ end -}}

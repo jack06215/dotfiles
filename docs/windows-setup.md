@@ -139,13 +139,9 @@ pwsh -File $HOME\.config\powershell\chocolatey\install.ps1
 
 It installs Chocolatey if it is missing, stops the Git for Windows daemons that
 would block a `git` upgrade, then runs `choco install` on the manifest and
-`choco upgrade all`. It reads `packages.config` from its own directory, so on a
-host that applies from WSL2 (below), where Windows has no
-`~\.config\powershell`, run it from the source tree:
-
-```powershell
-pwsh -File (Join-Path (chezmoi source-path) dot_config/powershell/chocolatey/install.ps1)
-```
+`choco upgrade all`. It reads `packages.config` from its own directory. On a
+host that applies from WSL2 (below), the same command works once `chezmoi apply`
+has run in WSL, because the WSL side writes that directory too.
 
 ## Hosts that apply from WSL2
 
@@ -156,6 +152,16 @@ second, native-Windows apply overwrites those copies with its own rendering —
 which, being outside WSL, cannot know the distro. `machine.lua` then comes out
 with empty `wsl_*` fields, and every alternating apply leaves another
 `.chezmoi-backup-<timestamp>` file behind.
+
+The same script also writes what `setup.ps1` needs: `~\setup.ps1` itself,
+`~\.tool-versions`, and the Chocolatey and winget manifests under
+`~\.config\powershell`. Without that, `setup.ps1` on such a host would install
+from whatever copies the last native-Windows apply left there. `setup.ps1` is a
+plain file rather than a template for this reason: rendered in WSL, a template
+would get Linux paths. It finds its inputs from `$HOME` when it runs.
+
+`setup.ps1` ends with `chezmoi apply`, which the switch below stops, so on such
+a host that last step reports a failure. Everything before it still runs.
 
 The switch is one hostname row in `.chezmoidata/lookups.toml`:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Windows counterpart of setup.sh. chezmoi renders this to ~/setup.ps1;
+# Windows counterpart of setup.sh. chezmoi writes this to ~/setup.ps1;
 # .chezmoiignore keeps it off macOS and Linux, and setup.sh off Windows.
 #
 # The mapping from setup.sh is one-for-one:
@@ -62,18 +62,25 @@ $MISE_SKIP_TOOLS = @('java', 'mysql', 'poetry')
 # directly. The profile sets the same values for its own session; this is the
 # fallback for everything that never reads $PROFILE.
 #
+# These paths are resolved when the script runs, not by a chezmoi template. On a
+# host that defers to WSL2, the WSL side pushes this file into the Windows home
+# (run_onchange_after_push-windows-configs.sh), and chezmoi's data there holds
+# Linux paths. Both chezmoi and that push write dot_config to ~\.config whatever
+# XDG_CONFIG_HOME says, so this does not read XDG_CONFIG_HOME either.
+$CONFIG_HOME = Join-Path $HOME '.config'
+
 # On Unix these are either XDG defaults or set by dot_zshenv, so this table is
 # the Windows-only half.
 $USER_ENVIRONMENT = @{
     # yazi looks in %APPDATA%\yazi\config on Windows, not ~/.config/yazi.
-    YAZI_CONFIG_HOME = {{ joinPath .xdg.configHome "yazi" | squote }}
+    YAZI_CONFIG_HOME = Join-Path $CONFIG_HOME 'yazi'
 }
 
 # winget packages, for tools Chocolatey has no package for. Kept in the same
 # order as dot_config/powershell/winget/packages.json.
-$WINGET_MANIFEST = {{ joinPath .xdg.configHome "powershell/winget/packages.json" | squote }}
-$CHOCO_INSTALL = {{ joinPath .xdg.configHome "powershell/chocolatey/install.ps1" | squote }}
-$TOOL_VERSIONS = {{ joinPath .chezmoi.homeDir ".tool-versions" | squote }}
+$WINGET_MANIFEST = Join-Path $CONFIG_HOME 'powershell\winget\packages.json'
+$CHOCO_INSTALL = Join-Path $CONFIG_HOME 'powershell\chocolatey\install.ps1'
+$TOOL_VERSIONS = Join-Path $HOME '.tool-versions'
 
 # Steps that failed but did not stop the run; reported at the end.
 $script:Failures = [System.Collections.Generic.List[string]]::new()
