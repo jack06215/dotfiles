@@ -47,7 +47,7 @@ choice=$(gum choose --header="$file" "${choices[@]}") || exit 0
 
 case $choice in
   Edit*) exec ${=EDITOR:-nvim} -- "$file" ;;
-  'Copy the text') pbcopy <"$file" && rm -- "$file" ;;
+  'Copy the text') pbcopy <"$file" && rm -- "$file" && print -r -- 'Copied.'; share_pause ;;
   'Add the text to the inbox') share_inbox_add "$(<"$file")" && rm -- "$file"; share_pause ;;
   'Translate with Claude')
     result=$(share_claude '' 'Translate the text below. If it is in Japanese, translate it into English. Otherwise, translate it into Japanese. Keep the paragraphs, the lists and the other formatting. Write only the translation.' <"$file") || exit 1
