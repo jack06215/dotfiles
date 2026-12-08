@@ -78,6 +78,45 @@ _share_job() {
   (($#running)) || termux-wake-unlock
 }
 
+# share_youtube_subs <url> <output template>
+#
+# Writes one subtitle track of a YouTube video as SRT, to the path that
+# <output template> (yt-dlp's -o) gives. It takes the first track that exists:
+# English or Japanese subtitles that people wrote, then the captions that
+# YouTube generated in the language of the video (<lang>-orig), then any other
+# subtitles that people wrote.
+#
+# Do not ask yt-dlp for more tracks, or for a pattern such as 'en.*'. YouTube
+# lists a machine translation into each language as a track of its own (en-ar,
+# ja-en, ...), and it answers HTTP 429 after very few requests for them. yt-dlp
+# then stops at the first failed track and converts none of the tracks it got.
+# So the first yt-dlp call reads the track list, and the second one downloads
+# only the chosen track from the same info, without a second extraction.
+share_youtube_subs() {
+  local tmp flag lang
+  tmp=$(mktemp -d) || return
+  {
+    yt-dlp --quiet --no-warnings --no-playlist -J -- "$1" >"$tmp/info.json" || return
+    jq -r '
+      (.subtitles // {} | keys - ["live_chat"]) as $subs
+      | first(
+          ($subs[] | select(test("^en(-|$)")) | "--write-subs \(.)"),
+          ($subs[] | select(test("^ja(-|$)")) | "--write-subs \(.)"),
+          (.automatic_captions // {} | keys[] | select(endswith("-orig"))
+            | "--write-auto-subs \(.)"),
+          ($subs[] | "--write-subs \(.)")
+        )' "$tmp/info.json" | read -r flag lang
+    if [[ -z $lang ]]; then
+      print -u2 -- "The video has no subtitles."
+      return 1
+    fi
+    yt-dlp --quiet --no-warnings --load-info-json "$tmp/info.json" --skip-download \
+      "$flag" --sub-langs "$lang" --convert-subs srt -o "$2"
+  } always {
+    rm -rf -- "$tmp"
+  }
+}
+
 # share_youtube_transcript <url>
 #
 # Prints the subtitles of a YouTube video as plain text, without the cue
@@ -86,16 +125,12 @@ _share_job() {
 share_youtube_transcript() {
   local tmp
   tmp=$(mktemp -d) || return
-  yt-dlp --quiet --no-warnings --skip-download --write-subs --write-auto-subs \
-    --sub-langs 'en.*,ja.*' --convert-subs srt -o "$tmp/%(id)s.%(ext)s" -- "$1" >&2
-  local -a subs=("$tmp"/*.srt(N))
-  if ((!$#subs)); then
-    print -u2 -- "The video has no English or Japanese subtitles."
+  {
+    share_youtube_subs "$1" "$tmp/%(id)s.%(ext)s" >&2 || return
+    grep -vhE -- '^[0-9]+$|-->|^[[:space:]]*$' "$tmp"/*.srt | sed -E 's/<[^>]+>//g' | uniq
+  } always {
     rm -rf -- "$tmp"
-    return 1
-  fi
-  grep -vE -- '^[0-9]+$|-->|^[[:space:]]*$' "$subs[1]" | sed -E 's/<[^>]+>//g' | uniq
-  rm -rf -- "$tmp"
+  }
 }
 
 share_show_markdown() {
