@@ -12,6 +12,18 @@ per-user absolute path is baked into the repo.
 `.chezmoiignore` keeps the tree out of the macOS and WSL2 homes, where it would
 mean nothing. PowerToys is installed by `dot_config/powershell/chocolatey/packages.config`.
 
+On a host that applies from WSL2 (`lookups.deferToWSL`), the Windows-side apply
+never runs, so the link script never runs either. There,
+`.chezmoiscripts/run_onchange_after_push-windows-configs.sh.tmpl` does the same
+copy from inside WSL, into `AppData\Local\Microsoft\PowerToys` under the Windows
+home. It copies the same files and makes the same one-time backup. It warns
+when it has changed a file while PowerToys is running. `NewPlus/settings.json.tmpl` renders the
+same path on either side: the `windowsLocalAppData` template derives
+`%LOCALAPPDATA%` from the Windows home when WSL does not have the variable.
+
+Both copies overwrite. A setting changed in the UI and not yet exported is lost
+at the next apply that reruns either script, so export first (below).
+
 ## Refreshing this copy from the live tree
 
 Settings changed in the PowerToys UI land in `%LOCALAPPDATA%`, not here. To
@@ -20,6 +32,13 @@ bring them back, run this on Windows, with `--dry-run` first to look:
 ```console
 $ bazel run //packages/config_export_tool:export_powertoys_settings -- --dry-run
 $ bazel run //packages/config_export_tool:export_powertoys_settings
+```
+
+From WSL2, point `LOCALAPPDATA` at the Windows side first. The script then finds
+the WSL source checkout through `chezmoi source-path`, as it does on Windows:
+
+```console
+$ LOCALAPPDATA=/mnt/c/Users/<user>/AppData/Local python3 -I packages/config_export_tool/export_powertoys_settings.py --dry-run
 ```
 
 Run these from the monorepo, which holds the script in

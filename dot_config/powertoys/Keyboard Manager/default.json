@@ -6,7 +6,20 @@
     "inProcess": []
   },
   "remapShortcuts": {
-    "global": [],
+    "global": [
+      {
+        "originalKeys": "91;69",
+        "exactMatch": false,
+        "runProgramElevationLevel": 0,
+        "operationType": 1,
+        "runProgramAlreadyRunningAction": 0,
+        "runProgramStartWindowType": 0,
+        "runProgramFilePath": "C:\\Program Files\\WindowsApps\\Files_4.4.0.0_x64__1y0xx7n9077q4\\Files.exe",
+        "runProgramArgs": "",
+        "runProgramStartInDir": "",
+        "unicodeText": "*Unsupported*"
+      }
+    ],
     "appSpecific": []
   },
   "remapShortcutsToText": {

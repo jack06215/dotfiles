@@ -70,8 +70,9 @@ skills/**
 .glzr/**
 # PowerToys' settings tree. The app exists only on Windows and reads these from
 # %LOCALAPPDATA%\Microsoft\PowerToys, which
-# run_onchange_after_link-powertoys-settings.ps1 copies them into; a macOS or
-# WSL2 home has no use for a copy.
+# run_onchange_after_link-powertoys-settings.ps1 copies them into (on a host
+# that applies from WSL2, run_onchange_after_push-windows-configs.sh does); a
+# macOS or WSL2 home has no use for a copy.
 .config/powertoys
 .config/powertoys/**
 # The PowerShell 7 profile, its MyModule and the choco/winget manifests. On
