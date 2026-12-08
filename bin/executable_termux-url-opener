@@ -3,7 +3,7 @@
 # another app. The link is $1. The script runs in a new Termux session. When the
 # script exits with status 0, or 130 after Ctrl-C, Termux closes the session at
 # once. After any other status, the session stays open and shows the output.
-# So an action whose output you must read waits for a key before it ends.
+# So an action whose output you must read ends with share_pause.
 #
 # zsh, not bash, so that ~/.zshenv puts ~/.local/bin on PATH: pbcopy is there.
 #
@@ -57,7 +57,10 @@ choices+=('Copy the link' 'Open in the browser')
 choice=$(gum choose --header="$url" "${choices[@]}") || exit 0
 
 case $choice in
-  'PR: watch checks') gh pr checks "$url" --watch ;;
+  'PR: watch checks')
+    gh pr checks "$url" --watch
+    share_pause
+    ;;
   'PR: view') gh pr view "$url" ;;
   'PR: diff') gh pr diff "$url" ;;
   'Issue: view') gh issue view --comments "$url" ;;
@@ -108,8 +111,7 @@ case $choice in
   'Open in the browser') termux-open-url "$url" ;;
   'Show as a QR code')
     qrencode -t ansiutf8 -m 2 -- "$url"
-    print -rn -- 'Press any key to close.'
-    read -sk1
+    share_pause
     ;;
   # Not a temporary file that the script deletes: share returns as soon as the
   # share sheet opens, and the app that gets the image reads it after that.

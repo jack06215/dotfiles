@@ -275,6 +275,15 @@ share_result() {
   done
 }
 
+# share_pause
+#
+# Waits for a key. Termux closes the share session as soon as the script exits
+# with status 0, so an action whose output you must read calls this last.
+share_pause() {
+  print -rn -- 'Press any key to close.'
+  read -sk1
+}
+
 share_show_markdown() {
   if (($+commands[glow])); then
     print -r -- "$1" | glow -
