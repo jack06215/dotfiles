@@ -367,6 +367,24 @@ function clone_monorepo() {
 }
 
 {{ if $usesHomebrew -}}
+{{ if eq $versionManager "mise" -}}
+# install_mise_tools runs in the home folder, so it installs only what
+# ~/.tool-versions pins, and not the versions that the monorepo's own
+# .tool-versions pins.
+function install_monorepo_tools() {
+  if [[ ! -f "${MONOREPO_DIR}/.tool-versions" ]]; then
+    echo "${MONOREPO_DIR} has no .tool-versions; skipping."
+    return 0
+  fi
+  if ! command -v mise &> /dev/null; then
+    note_failure "mise install in ${MONOREPO_DIR} (mise not installed; it comes from the Brewfile)"
+    return 0
+  fi
+  mise --cd "${MONOREPO_DIR}" install --yes \
+    || note_failure "mise install in ${MONOREPO_DIR}"
+}
+
+{{ end -}}
 # Creates <monorepo>/.venv, which pycli, pipf and zsh_python_init.zsh take
 # their Python from. --locked installs what uv.lock pins. If uv.lock is behind
 # pyproject.toml, the sync fails instead of rewriting uv.lock in the checkout.
@@ -757,6 +775,11 @@ function setup_common() {
 
   section 'Cloning the monorepo'
   clone_monorepo
+{{- if eq $versionManager "mise" }}
+
+  section "Installing the monorepo's mise tools"
+  install_monorepo_tools
+{{- end }}
 
   section "Syncing the monorepo's Python venv"
   sync_monorepo_venv
