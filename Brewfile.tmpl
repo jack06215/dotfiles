@@ -3,3 +3,11 @@
 {{ else if eq .chezmoi.os "linux" -}}
 {{ include "brewfiles/wsl2" -}}
 {{ end -}}
+{{ if or (eq .chezmoi.os "darwin") (eq .chezmoi.os "linux") -}}
+{{- /* Not in brewfiles/: generate-brewfile.sh drops asdf and mise from the
+       dump, because the work Mac (asdf) and a personal Mac (mise) share
+       brewfiles/darwin, and a dump on either one would list its own tool
+       for both. */}}
+# asdf or mise, from lookups.toml's versionManager
+brew "{{ includeTemplate "versionManager" . }}"
+{{ end -}}

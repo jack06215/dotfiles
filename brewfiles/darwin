@@ -17,8 +17,6 @@ tap "yoheimuta/protolint", trusted: true
 brew "shellcheck"
 # Static checker for GitHub Actions workflow files
 brew "actionlint"
-# Extendable version manager with support for Ruby, Node.js, Erlang & more
-brew "asdf"
 # Improved shell history for zsh, bash, fish and nushell
 brew "atuin"
 # Build, manage and test your Auth0 integrations from the command-line
@@ -203,8 +201,6 @@ brew "marksman"
 brew "media-info"
 # Render Jinja2 templates directly from the command-line to stdout
 brew "minijinja-cli"
-# Polyglot runtime manager (asdf rust clone)
-brew "mise"
 # Deep clean and optimize your Mac
 brew "mole"
 # Collection of tools that nobody wrote when UNIX was young

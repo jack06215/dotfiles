@@ -16,8 +16,8 @@ On macOS, Linux or WSL2:
    chezmoi init --apply --source ~/workspace/jack06215/dotfiles
    ```
 
-3. Run the setup script. It installs Homebrew, the packages and the asdf
-   toolchains, then applies the dotfiles again:
+3. Run the setup script. It installs Homebrew, the packages and the
+   runtimes in `.tool-versions`, then applies the dotfiles again:
 
    ```sh
    ~/setup.sh
@@ -59,6 +59,13 @@ For the other platforms, do the steps in these guides:
   tools at them. These settings keep `$HOME` clean. The
   [Arch wiki](https://wiki.archlinux.org/title/XDG_Base_Directory) lists the
   variable that each tool needs.
+- **Version manager.** mise installs the runtimes that
+  [`dot_tool-versions.tmpl`](dot_tool-versions.tmpl) pins, and puts them on
+  `PATH`. The work Mac uses asdf, because the scripts of its monorepo call
+  asdf. The `versionManager` table in
+  [`.chezmoidata/lookups.toml`](.chezmoidata/lookups.toml) sets the tool for
+  each machine. Templates read this table on each apply, so a change to it
+  needs no `chezmoi init`.
 - **System Settings (macOS).**
   [`.chezmoiscripts/run_onchange_after_macos-defaults.sh.tmpl`](.chezmoiscripts/run_onchange_after_macos-defaults.sh.tmpl)
   writes the System Settings values with `defaults`. Then it restarts the Dock,
@@ -87,7 +94,7 @@ GitHub file list shows the other paths.
 ├── .chezmoitemplates/      lookup helpers
 ├── .chezmoiscripts/        run_ scripts
 ├── dot_zshenv.tmpl         ~/.zshenv (XDG, tool env, ZDOTDIR)
-├── dot_tool-versions.tmpl  asdf toolchain (mise on Windows)
+├── dot_tool-versions.tmpl  runtime pins (mise; asdf on the work Mac)
 ├── dot_config/
 │   ├── claude/             Claude Code config + skills/ → ../../skills
 │   ├── tock/               time tracker
@@ -126,7 +133,7 @@ loads the modules in `dot_config/zsh/src/` in this fixed order:
 flowchart TD
   subgraph s1 [" "]
     direction LR
-    a1[private credentials] --> a2[core] --> a3[OS pre-init] --> a4[zsh_python_init] --> a5["asdf, rbenv, gum"] --> a6["functions, patch_functions"]
+    a1[private credentials] --> a2[core] --> a3[OS pre-init] --> a4[zsh_python_init] --> a5["asdf or mise, rbenv, gum"] --> a6["functions, patch_functions"]
   end
   subgraph s2 [" "]
     direction LR
@@ -178,5 +185,5 @@ Set `ZSH_DEBUG_INIT=1` to print which OS branch `init.zsh` takes. Set
 | [`zsh_python_init.zsh.tmpl`](dot_config/zsh/src/zsh_python_init.zsh.tmpl) | Exports `ZSH_PYTHON_BIN`, `LLM_BIN`, `RUFF_BIN` and `ALEMBIC_BIN` from the monorepo venv. |
 | [`notify.zsh`](dot_config/zsh/src/notify.zsh) | `notify()` for all platforms. |
 | [`functions.zsh`](dot_config/zsh/src/functions.zsh), [`git.zsh`](dot_config/zsh/src/git.zsh), [`search.zsh`](dot_config/zsh/src/search.zsh), [`chezmoi.zsh`](dot_config/zsh/src/chezmoi.zsh), [`jira.zsh`](dot_config/zsh/src/jira.zsh), [`meetingbar.zsh.tmpl`](dot_config/zsh/src/meetingbar.zsh.tmpl) | General helpers. |
-| [`aws.zsh`](dot_config/zsh/src/aws.zsh), [`bazel.zsh`](dot_config/zsh/src/bazel.zsh), [`k8s.zsh`](dot_config/zsh/src/k8s.zsh), [`mysql.zsh`](dot_config/zsh/src/mysql.zsh), [`dart.zsh`](dot_config/zsh/src/dart.zsh) | Shortcuts for these tools. |
+| [`aws.zsh`](dot_config/zsh/src/aws.zsh), [`bazel.zsh`](dot_config/zsh/src/bazel.zsh), [`k8s.zsh`](dot_config/zsh/src/k8s.zsh), [`mysql.zsh`](dot_config/zsh/src/mysql.zsh.tmpl), [`dart.zsh`](dot_config/zsh/src/dart.zsh) | Shortcuts for these tools. |
 | [`executable_sleep.zsh.tmpl`](dot_config/zsh/src/executable_sleep.zsh.tmpl), [`executable_wakeup.zsh.tmpl`](dot_config/zsh/src/executable_wakeup.zsh.tmpl) | sleepwatcher hooks. They run a Teamspirit clock-in and clock-out script (macOS). |

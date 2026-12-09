@@ -107,7 +107,8 @@ setup.sh
 # owns the hashes from there.
 .config/yazi/package.toml
 {{ else }}
-# The Windows half, conversely: Chocolatey, winget and mise exist nowhere else.
+# The Windows half, conversely: setup.ps1 drives Chocolatey and winget, which
+# exist nowhere else.
 setup.ps1
 {{ end }}
 
