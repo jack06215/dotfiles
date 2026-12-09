@@ -1,3 +1,4 @@
+{{- $versionManager := includeTemplate "versionManager" . -}}
 export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache"
 export XDG_PREFIX_HOME="$HOME/.local"
@@ -23,6 +24,15 @@ if [[ -d /home/linuxbrew/.linuxbrew ]]; then
   path=("$HOMEBREW_PREFIX/bin" "$HOMEBREW_PREFIX/sbin" $path)
   fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
 fi
+{{- end }}
+{{- if eq $versionManager "mise" }}
+
+# mise's shims, for shells that never run `mise activate`: scripts, `zsh -c`,
+# and the editors and agents started from them. In an interactive shell,
+# mise.zsh puts each tool's own bin directory in front of the shims.
+# ~/.local/bin goes in front on the next line, so the pinned shfmt from
+# patch_functions.zsh still wins.
+path=("${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}/shims"(N-/) $path)
 {{- end }}
 path=("$XDG_BIN_HOME" $path)
 
@@ -52,6 +62,7 @@ export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 
 export EDITOR=vim
 export VISUAL=vim
+{{- if eq $versionManager "asdf" }}
 
 # asdf >= 0.16's default, spelled out: plugins, installs and shims stay where
 # the old bash asdf kept them. See dot_config/zsh/src/asdf.zsh.
@@ -60,6 +71,12 @@ export ASDF_DATA_DIR="$HOME/.asdf"
 # Without it that version has no pnpm or yarn, and the asdf shim fails with
 # "No version is set for command pnpm" as soon as .tool-versions names it.
 export ASDF_NODEJS_AUTO_ENABLE_COREPACK=1
+{{- else }}
+
+# `mise install node` then runs `corepack enable` for the new version. Without
+# it that version has no pnpm or yarn.
+export MISE_NODE_COREPACK=1
+{{- end }}
 export BUN_INSTALL="$XDG_DATA_HOME/bun"
 export CABAL_CONFIG="$XDG_CONFIG_HOME/cabal/config"
 export GLAZEWM_CONFIG_PATH="$XDG_CONFIG_HOME/glazewm/config.yaml"

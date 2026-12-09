@@ -39,6 +39,21 @@
 [lookups.fwMonorepoPythonVenv.table]
   "darwin/A0229/jack.cho" = "monorepo-XYqwb38J-py3.13"
 
+# ------------------------------------------------------- version manager ----
+
+# "asdf" or "mise": the tool that installs the runtimes in ~/.tool-versions and
+# puts them on PATH. The Brewfile, setup.sh and the zsh startup files install
+# and load only this one. The work Mac stays on asdf because its monorepo's
+# shell config and Bazel rules call asdf and install into ~/.asdf themselves.
+# Native Windows always uses mise (setup.ps1), whatever this table says.
+#
+# Templates read this table through .chezmoitemplates/versionManager when
+# chezmoi applies, so an edit here needs no `chezmoi init`.
+[lookups.versionManager]
+  default = "mise"
+[lookups.versionManager.table]
+  "darwin/A0229/jack.cho" = "asdf"
+
 # ------------------------------------------------------------------- git ----
 
 # "true"/"false": whether this machine signs commits (commit.gpgsign in

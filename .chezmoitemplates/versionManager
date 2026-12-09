@@ -1,0 +1,13 @@
+{{- /*
+    versionManager: "asdf" or "mise", from lookups.toml's versionManager.
+
+    Argument: a dict that holds `chezmoi` and `lookups`. A template that
+    chezmoi renders on apply passes `.`.
+
+    Usage:
+      {{ includeTemplate "versionManager" . }}
+*/ -}}
+{{- includeTemplate "lookup" (dict
+      "chezmoi" .chezmoi
+      "table"   .lookups.versionManager.table
+      "default" .lookups.versionManager.default) -}}

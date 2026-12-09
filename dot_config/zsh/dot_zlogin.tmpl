@@ -1,6 +1,8 @@
+{{- $versionManager := includeTemplate "versionManager" . -}}
 # vim: set ft=zsh
 #
 # zsh runs this after .zprofile in every login shell, interactive or not.
+{{- if eq $versionManager "asdf" }}
 # .zprofile sources the flywheel monorepo's config.zsh, which sources the bash
 # asdf clone's ~/.asdf/asdf.sh and so puts ~/.asdf/bin ahead of Homebrew's
 # bin. The shims run `exec asdf exec ...`, so whichever asdf comes first on
@@ -24,11 +26,29 @@ if ((${path[(Ie)$_asdf_bin]})); then
   unset _brew_idx
 fi
 unset _asdf_bin
+{{- else }}
+# .zshenv puts ~/.local/bin and then mise's shims at the front of PATH, but a
+# login shell runs /etc/zprofile and .zprofile after .zshenv. On macOS,
+# /etc/zprofile runs path_helper, which moves /usr/bin to the front, and
+# `brew shellenv` in .zprofile moves Homebrew's bin to the front. Both hold
+# their own python3, so a login-only shell (`zsh -lc`, and the GUI apps and
+# agents that take their env from one) would run that python3 and not the
+# version that .tool-versions pins. This puts the .zshenv order back.
+# Interactive shells are skipped because mise.zsh from .zshrc already put each
+# tool's own bin directory in front. .zprofile itself isn't managed here
+# because installers keep appending to it.
+if [[ ! -o interactive ]]; then
+  _mise_shims="${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}/shims"
+  [[ -d $_mise_shims ]] && path=("$XDG_BIN_HOME" "$_mise_shims" $path)
+  unset _mise_shims
+fi
+{{- end }}
 
-# The same config.zsh exports DOCKER_HOST=unix://$HOME/.colima/docker.sock,
-# which is correct only for colima's default home. .zshenv moves COLIMA_HOME
-# under XDG_CONFIG_HOME, so nothing listens on that socket and every docker
-# call fails. src/darwin_post_init.zsh sets the right value, but only .zshrc
+# The flywheel monorepo's config.zsh (from .zprofile) exports
+# DOCKER_HOST=unix://$HOME/.colima/docker.sock, which is correct only for
+# colima's default home. .zshenv moves COLIMA_HOME under XDG_CONFIG_HOME, so
+# nothing listens on that socket and every docker call fails.
+# src/darwin_post_init.zsh sets the right value, but only .zshrc
 # sources it. The tmux server is a login-only shell (wezterm.lua starts it
 # through `zsh --login -c`), and tmux gives its environment to display-popup
 # commands, which include the agent-hatch Claude Code and Copilot popups.

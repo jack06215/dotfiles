@@ -1,6 +1,10 @@
 dasel 3.11.2
 helm 4.2.2
-java oracle-graalvm-21.0.8
+{{- /* As of December 2026, mise has no oracle-graalvm-21.0.8 build on any
+       platform, and asdf-java's newest 21 build is 21.0.8. This pin suits
+       mise only: .chezmoiignore keeps this file off the work Mac, which is the
+       only asdf machine in lookups.toml's versionManager. */}}
+java oracle-graalvm-21.0.9
 kind 0.32.0
 kubectl 1.36.2
 kustomize 5.8.1

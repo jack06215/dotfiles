@@ -30,8 +30,8 @@ function _poetry_venvs_dir() {
 # <name>-<hash>-py<X.Y> in the virtualenvs dir. <hash> is the first 8
 # characters of the urlsafe base64 SHA-256 of the root's real path; X.Y is the
 # envs.toml pin (`poetry env use`), or else the version of the first `python`
-# on PATH - run from here, so asdf's .tool-versions has its say, as it does
-# for Poetry. One deliberate difference: with no pin, Poetry hands back
+# on PATH - run from here, so .tool-versions has its say, as it does for
+# Poetry. One deliberate difference: with no pin, Poetry hands back
 # whatever venv is already active, which made the `poetry env info` version of
 # this re-activate the previous project's env. The active venv's bin is left
 # out of PATH for the lookup instead.
@@ -123,7 +123,7 @@ for d in sorted(scan):
   done
 
   # fd feeds python through a pipe rather than an argument list so that the
-  # two overlap: python starts up (~30ms through the asdf shim) while fd scans.
+  # two overlap: python starts up while fd scans.
   for d in ${POETRY_ENV_SCAN_DIRS:-$HOME/workspace}; do
     [[ -d $d ]] && scan_dirs+=($d)
   done

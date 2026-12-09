@@ -62,6 +62,23 @@ function warn_dropped() {
   printf 'Reinstall them and rerun, or restore the lines, if they are still wanted.\n' >&2
 }
 
+# asdf and mise stay out of the manifests, and Brewfile.tmpl adds the one that
+# lookups.toml's versionManager picks. brewfiles/darwin serves both the work
+# Mac (asdf) and a personal Mac (mise), so a dump that kept them would list the
+# dumping machine's tool for the other machine too. The description comment
+# that `brew bundle dump` writes above an entry is dropped with it.
+function drop_version_managers() {
+  local file="$1" filtered
+  filtered="$(mktemp "${TMPDIR:-/tmp}/Brewfile.filtered.XXXXXX")"
+  awk '
+    /^#/ { held = held $0 "\n"; next }
+    /^brew "(asdf|mise)"/ { held = ""; next }
+    { printf "%s", held; held = ""; print }
+    END { printf "%s", held }
+  ' "${file}" > "${filtered}"
+  mv "${filtered}" "${file}"
+}
+
 function dump_brewfile() {
   local tmpfile
   tmpfile="$(mktemp "${TMPDIR:-/tmp}/Brewfile.XXXXXX")"
@@ -77,6 +94,7 @@ function dump_brewfile() {
     "${dump_args[@]}" \
     --file="${tmpfile}" \
     --force
+  drop_version_managers "${tmpfile}"
 
   warn_dropped "${manifest}" "${tmpfile}"
 

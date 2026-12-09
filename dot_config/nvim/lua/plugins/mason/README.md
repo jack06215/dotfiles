@@ -14,6 +14,6 @@ start, and updates them.
 | Other | `buf`, `cmakelang`, `cpplint`, `jsonnet-language-server`, `markdownlint`, `yamllint`, `stylua` |
 
 `PATH = "append"` puts the mason tools at the end of `PATH`. Thus a tool from
-Homebrew, asdf or the monorepo venv wins over the mason copy.
+Homebrew, mise, asdf or the monorepo venv wins over the mason copy.
 
 To add a tool, add its mason name to `M.tools`.

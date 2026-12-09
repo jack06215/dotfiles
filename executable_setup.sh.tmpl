@@ -4,11 +4,15 @@ cd "$(dirname "$0")"
 
 {{/* chezmoi renders only the code for the OS it runs on: each platform's
      steps sit in an `if` on one of these, so ~/setup.sh on the phone carries
-     no Homebrew or asdf, and on macOS or Linux none of Termux. */ -}}
+     no Homebrew, asdf or mise, and on macOS or Linux none of Termux. The same
+     goes for the version manager: only lookups.toml's versionManager is
+     rendered. */ -}}
 {{ $isMacos := eq .chezmoi.os "darwin" -}}
 {{ $isLinux := eq .chezmoi.os "linux" -}}
 {{ $isTermux := eq .chezmoi.os "android" -}}
 {{ $usesHomebrew := or $isMacos $isLinux -}}
+{{ $versionManager := includeTemplate "versionManager" . -}}
+{{ $reshimNode := ternary "asdf reshim nodejs" "mise reshim" (eq $versionManager "asdf") -}}
 YARN_VERSION="4.12.0"
 {{ if $usesHomebrew -}}
 COREPACK_VERSION="0.33.0"
@@ -173,10 +177,15 @@ function foreach_tool_version() {
   local v
   for v in "${versions_arr[@]}"; do
     (
+{{- if eq $versionManager "asdf" }}
       asdf plugin add "${plugin_name}" 2> /dev/null || true
       asdf install "${plugin_name}" "${v}"
       export "ASDF_$(tr '[:lower:]' '[:upper:]' <<< "${plugin_name}")_VERSION=${v}"
       bash -euo pipefail -c "${command}"
+{{- else }}
+      mise install --yes "${plugin_name}@${v}"
+      mise exec "${plugin_name}@${v}" -- bash -euo pipefail -c "${command}"
+{{- end }}
     )
   done
 }
@@ -230,6 +239,7 @@ function upgrade_homebrew_packages() {
   brew cleanup || note_failure 'brew cleanup'
 }
 
+{{ if eq $versionManager "asdf" -}}
 # asdf comes from the Brewfile (asdf >= 0.16, one binary, nothing to source).
 # Its data - plugins, installs, shims - lives in ~/.asdf. Every tool in
 # ~/.tool-versions is installed, one plugin at a time so a single failing
@@ -260,6 +270,32 @@ function install_asdf_tools() {
   done
 }
 
+{{ else -}}
+# mise comes from the Brewfile. It reads ~/.tool-versions the same way asdf
+# does, and its own registry knows every tool there, so there is no plugin
+# step. Every tool is installed one at a time, so a single failing install is
+# reported without stopping the others. The shims dir goes on PATH so that the
+# steps below find node and python.
+function install_mise_tools() {
+  export PATH="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}/shims:${PATH}"
+
+  if ! command -v mise &> /dev/null; then
+    note_failure 'mise (not installed; it comes from the Brewfile)'
+    return 0
+  fi
+
+  # A plain word list, not a `while read` loop: installers can read stdin,
+  # and a fresh Mac runs this under bash 3.2, which has no process
+  # substitution in POSIX mode.
+  local tool
+  local -a tools=()
+  read -r -a tools <<< "$(read_tool_versions | awk '{ print $1 }' | tr '\n' ' ')"
+  for tool in "${tools[@]}"; do
+    mise install --yes "${tool}" || note_failure "mise install ${tool}"
+  done
+}
+
+{{ end -}}
 function install_yarn_v4() {
   local cmd="
     if yarn --version 2>/dev/null | grep -qF '${YARN_VERSION}'; then
@@ -267,11 +303,11 @@ function install_yarn_v4() {
     else
       if ! corepack --version 2>/dev/null | grep -qF '${COREPACK_VERSION}'; then
         npm install -g 'npm:corepack@${COREPACK_VERSION}'
-        asdf reshim nodejs
+        {{ $reshimNode }}
       fi
       corepack enable
       corepack prepare yarn@${YARN_VERSION} --activate
-      asdf reshim nodejs
+      {{ $reshimNode }}
     fi
   "
   foreach_tool_version 'nodejs' "${cmd}"
@@ -283,7 +319,7 @@ function install_npm_global_packages() {
   local cmd
   cmd="
     npm install -g $(printf '%q ' "${NPM_GLOBAL_PACKAGES[@]}")
-    asdf reshim nodejs
+    {{ $reshimNode }}
   "
   foreach_tool_version 'nodejs' "${cmd}"
 }
@@ -704,8 +740,8 @@ function setup_common() {
   section 'Upgrading Homebrew packages'
   upgrade_homebrew_packages
 
-  section 'Installing asdf tools'
-  install_asdf_tools
+  section 'Installing {{ $versionManager }} tools'
+  install_{{ $versionManager }}_tools
 
   section 'Installing Yarn v4'
   install_yarn_v4

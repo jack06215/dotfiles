@@ -121,9 +121,9 @@ function Write-Manifest {
   Curation rules:
   - Language runtimes pinned in .tool-versions are NOT here. mise installs
     those (nodejs, python, jq, kubectl, helm, kustomize, kind, dasel,
-    shellcheck, shfmt, poetry), reading the same file asdf reads on
-    macOS/WSL2. Listing them here too would give one tool two owners and let
-    the versions drift, which is how this machine ended up running node 24.2.0
+    shellcheck, shfmt, poetry), reading the same file as on macOS and
+    WSL2. Listing them here too would give one tool two owners and let the
+    versions drift, which is how this machine ended up running node 24.2.0
     against a `nodejs 23.9.0` pin.
   - Tools Chocolatey does not carry are in ../winget/packages.json instead:
     atuin, carapace, gum, grpcurl, zellij, btop, sd, and mise itself.

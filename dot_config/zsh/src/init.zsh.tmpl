@@ -60,11 +60,11 @@ fi
 # =============================================================================
 # Core utilities
 # =============================================================================
-[ -f "$ZDOTDIR/src/asdf.zsh" ] && source "$ZDOTDIR/src/asdf.zsh"
-# mise reads the same .tool-versions files as asdf. It must load after
-# asdf.zsh so that its shims sit in front of ~/.asdf/shims on PATH: a tool
-# that mise has installed then runs from mise, and asdf serves the rest.
-[ -f "$ZDOTDIR/src/mise.zsh" ] && source "$ZDOTDIR/src/mise.zsh"
+{{- /* Only one of the two: both put their own copy of every .tool-versions
+       tool on PATH, so loading both makes the order of these lines pick the
+       binary. lookups.toml's versionManager picks the tool. */}}
+{{- $versionManager := includeTemplate "versionManager" . }}
+[ -f "$ZDOTDIR/src/{{ $versionManager }}.zsh" ] && source "$ZDOTDIR/src/{{ $versionManager }}.zsh"
 
 # Ruby version manager: asdf and rbenv both install shims/hooks that mutate
 # PATH, so loading both makes `ruby`/`gem` resolution depend on sourcing

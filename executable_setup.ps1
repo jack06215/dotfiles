@@ -5,7 +5,7 @@
 # The mapping from setup.sh is one-for-one:
 #   brew bundle install  ->  choco install <packages.config>   (+ winget for the gaps)
 #   brew upgrade         ->  choco upgrade all
-#   asdf install         ->  mise install, reading the same ~/.tool-versions
+#   asdf/mise install    ->  mise install, reading the same ~/.tool-versions
 #   apt-get install      ->  nothing; no building from source happens here
 #
 # Rerunnable: every section either skips what is already present or performs an
@@ -307,8 +307,8 @@ function Install-MiseTools {
         return
     }
 
-    # One tool at a time, like setup.sh's asdf loop: a single unavailable build
-    # is reported without stopping the others.
+    # One tool at a time, like setup.sh's install loop: a single unavailable
+    # build is reported without stopping the others.
     foreach ($entry in $entries) {
         if ($MISE_SKIP_TOOLS -contains $entry.Tool) {
             Write-Host "mise: skipping $($entry.Tool) (not available on native Windows)."
