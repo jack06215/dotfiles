@@ -10,6 +10,7 @@ folder, so Claude Code reads it instead of `~/.claude`.
 | [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. It must run under the macOS `/bin/bash` 3.2, so it uses no bash 4 features. |
 | [`executable_termux-notify.sh`](executable_termux-notify.sh) | Termux only. The hook that posts an Android notification when Claude Code waits for you. |
 | [`agents/`](agents/) | Subagents: `bazel-verify`, `cpp-explore`, `deep-reflector`, `insight-documenter` and `instruction-reflector`. |
+| [`output-styles/`](output-styles/) | Output styles. `stop-being-nice` makes Claude a blunt advisor that challenges plans and assumptions. To select it, type `/output-style stop-being-nice`. |
 | [`symlink_skills.tmpl`](symlink_skills.tmpl) | Makes `~/.config/claude/skills` a relative symlink to [`skills/`](../../skills/) at the repository root. A skill edit takes effect without `chezmoi apply`. |
 
 ## What the settings template changes for each machine
