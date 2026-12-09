@@ -1185,6 +1185,26 @@ api.mapkey('z0', 'Reset zoom', () => {
 // Theme — Monokai
 // =============================================================================
 
+// Surfingkeys draws its UI in an iframe that covers the whole page while a
+// popup such as the keystroke list is open. Firefox paints that iframe opaque
+// white when the iframe element and the document inside it use different color
+// schemes. Surfingkeys 1.19.4 sets `color-scheme: auto` on the iframe's host, so
+// the iframe follows the page and is dark on dark pages, while frontend.html is
+// light. The host is pinned to light here and the frontend to light in the
+// theme's `:root` below, so change both together.
+function pinUiColorScheme(node) {
+  if (node.nodeName === 'DIV' && node.shadowRoot?.querySelector('iframe.sk_ui')) {
+    node.style.colorScheme = 'light';
+  }
+}
+
+// Only the top frame creates the host, and it creates it on first use
+if (window === top && document.documentElement) {
+  [...document.documentElement.children].forEach(pinUiColorScheme);
+  new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach(pinUiColorScheme)))
+    .observe(document.documentElement, { childList: true });
+}
+
 const hintsCss = `
   font-size: 13pt;
   font-family: 'JetBrains Mono NL', 'Cascadia Code', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -1199,6 +1219,9 @@ api.Hints.style(hintsCss, 'text');
 font_size = 20;
 settings.theme = `
 :root {
+  /* Must match the host's color-scheme set by pinUiColorScheme */
+  color-scheme: light;
+
   --font: 'JetBrains Mono NL', monospace;
   --font-size: ${font_size}px;
   --font-weight: normal;
