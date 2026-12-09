@@ -13,6 +13,10 @@ You import them into the keyboard by hand.
 The files are JSON. Only the `Keymap` object is different between them. The DIP
 switches, the pointing stick and the gesture pad settings are the same.
 
+On macOS, Karabiner-Elements gives the built-in MacBook keyboard some keys of
+the macOS keymap. See [`dot_config/private_karabiner/`](../../dot_config/private_karabiner/README.md).
+If you change those keys here, change the Karabiner-Elements rules too.
+
 ## The Samsung DeX keymap
 
 The DeX keymap is a copy of the Windows keymap with some changes, because DeX

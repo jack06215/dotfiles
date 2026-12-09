@@ -151,7 +151,7 @@ keyboards/**
 .config/untrap_for_youtube/**
 
 # macOS-only: apps and hooks that exist only there (MeetingBar, AltTab,
-# Vorssiant, sleepwatcher's sleep/wake hooks with their Teamspirit clock-in,
+# Karabiner-Elements, Vorssiant, sleepwatcher's sleep/wake hooks with their Teamspirit clock-in,
 # Claude Desktop's MCP config), scripts built on macOS commands (ifconfig -lX
 # and ipconfig getsummary; ~/Library/Sounds), the Homebrew cask snippets, the
 # launchd agent that sets OLLAMA_ORIGINS for the Homebrew ollama service, and
@@ -167,6 +167,8 @@ Library/**
 .config/zsh/src/meetingbar.zsh
 .config/alttab
 .config/alttab/**
+.config/karabiner
+.config/karabiner/**
 .config/vorssiant
 .config/vorssiant/**
 .config/zsh/src/sleep.zsh
