@@ -362,6 +362,8 @@ cask "font-plemol-jp-nf"
 cask "gcloud-cli"
 # JetBrains tools manager
 cask "jetbrains-toolbox"
+# Keyboard customiser
+cask "karabiner-elements"
 # Free cross-platform office suite, fresh version
 cask "libreoffice"
 # Shows the next meeting in the menu bar
