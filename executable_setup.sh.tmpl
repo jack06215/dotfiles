@@ -4,9 +4,9 @@ cd "$(dirname "$0")"
 
 {{/* chezmoi renders only the code for the OS it runs on: each platform's
      steps sit in an `if` on one of these, so ~/setup.sh on the phone carries
-     no Homebrew, asdf or mise, and on macOS or Linux none of Termux. The same
-     goes for the version manager: only lookups.toml's versionManager is
-     rendered. */ -}}
+     no Homebrew or asdf, and on macOS or Linux none of Termux. The same goes
+     for the version manager: only lookups.toml's versionManager is rendered.
+     */ -}}
 {{ $isMacos := eq .chezmoi.os "darwin" -}}
 {{ $isLinux := eq .chezmoi.os "linux" -}}
 {{ $isTermux := eq .chezmoi.os "android" -}}
@@ -71,11 +71,12 @@ APT_PACKAGES=(
 
 {{ end -}}
 {{ if $isTermux -}}
-# Termux (Android) has neither Homebrew nor asdf: Homebrew does not support
-# Android, and asdf's tools are prebuilt for glibc, which Android's bionic
-# cannot run. pkgfiles/termux, the manifest generate-termux-packages.sh
-# writes, stands in for both. Read from the checkout at run time, so an edit
-# to it needs no `chezmoi apply` first.
+# Termux (Android) has no Homebrew, because Homebrew does not support Android.
+# pkgfiles/termux, the manifest generate-termux-packages.sh writes, stands in
+# for the Brewfile. Read from the checkout at run time, so an edit to it needs
+# no `chezmoi apply` first. mise installs only the .tool-versions pins whose
+# builds run on Android. ~/.config/mise/config.toml disables the others, which
+# come from Termux's packages.
 TERMUX_MANIFEST={{ joinPath .chezmoi.sourceDir "pkgfiles/termux" | quote }}
 TERMUX_CLAUDE_INSTALLER={{ joinPath .chezmoi.sourceDir "tools/setup/termux_install_claude_code.sh" | quote }}
 
@@ -487,6 +488,18 @@ function install_termux_packages() {
   fi
 }
 
+# A bare `mise install` installs every ~/.tool-versions pin except the tools
+# that ~/.config/mise/config.toml disables, and it goes on past a failed
+# install. install_mise_tools on the other machines names each tool, and mise
+# installs a named tool even when it is disabled.
+function install_termux_mise_tools() {
+  if ! command -v mise &> /dev/null; then
+    note_failure 'mise tools (mise not installed; it comes from pkgfiles/termux)'
+    return 0
+  fi
+  mise --cd "${HOME}" install --yes || note_failure 'mise install'
+}
+
 function install_go_tools() {
   if ! command -v go &> /dev/null; then
     note_failure 'Go tools (go not found; golang comes from pkgfiles/termux)'
@@ -814,14 +827,18 @@ function setup_linux() {
 
 {{ end -}}
 {{ if $isTermux -}}
-# Not setup_common: its Homebrew and asdf steps have no Termux counterpart, so
-# the steps that carry over are called one by one.
+# Not setup_common: its Homebrew steps have no Termux counterpart, and its
+# mise and Node steps install every pin and use mise's node, so the steps that
+# carry over are called one by one.
 function setup_termux() {
   section 'Upgrading Termux packages'
   upgrade_termux_packages
 
   section 'Installing Termux packages'
   install_termux_packages
+
+  section 'Installing mise tools'
+  install_termux_mise_tools
 
   section 'Installing Go tools'
   install_go_tools

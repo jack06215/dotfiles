@@ -1,0 +1,31 @@
+# mise settings for Termux. .chezmoiignore keeps this file off every other
+# machine.
+#
+# ~/.tool-versions pins the same tools on every machine, but mise's builds of
+# the tools below do not run on Android. disable_tools makes mise skip them:
+# `mise install` does not download them, and mise puts no version of them on
+# PATH. The Termux package of each tool, when it is installed, is the one that
+# runs, at the version Termux ships. mise installs every other pin.
+[settings]
+disable_tools = [
+  # mise downloads builds that link glibc, and Android's libc is Bionic.
+  # Termux's nodejs-lts and python packages are Android builds. The
+  # monorepo's tools/termux/setup.sh gives uv and Bazel a patched glibc Python.
+  "node",
+  "python",
+  # mise-java has no list of Android builds, so every version lookup fails
+  # with HTTP 404.
+  "java",
+  # vfox-mysql downloads a glibc build, and vfox-poetry fails in its
+  # PostInstall hook on Termux.
+  "mysql",
+  "poetry",
+  # A Go binary built for Linux reads its DNS servers from /etc/resolv.conf,
+  # which Android does not have, so it cannot resolve a host name. Termux
+  # builds kubectl and helm for Android, and those read
+  # $PREFIX/etc/resolv.conf.
+  "kubectl",
+  "helm",
+  # Android's seccomp filter kills the static Linux build with SIGSYS.
+  "shellcheck",
+]

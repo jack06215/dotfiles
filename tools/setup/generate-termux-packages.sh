@@ -37,6 +37,9 @@ EXCLUDED=(
   dlib ffmpeg transmission
   # quits at startup without root: Android hides /proc/stat from apps
   btop
+  # mise installs the .tool-versions pin. dot_config/mise/config.toml lists
+  # the pins that stay with Termux's packages.
+  dasel
 )
 
 function require_termux() {

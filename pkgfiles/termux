@@ -13,7 +13,6 @@ carapace
 chezmoi
 clang
 cmake
-dasel
 deno
 dnsutils
 elfutils
@@ -43,6 +42,7 @@ lsd
 ltrace
 make
 mandoc
+mise
 moreutils
 msedit
 navi

@@ -1,4 +1,9 @@
 {{- $versionManager := includeTemplate "versionManager" . -}}
+{{- /* Empty on Termux, which makes chezmoi remove the file, and init.zsh skips
+       a missing file. ~/.config/mise/config.toml disables mysql there, so this
+       never finds a prefix, but `mise where mysql` still loads the vfox plugin
+       and looks up versions online on every shell start. */ -}}
+{{- if ne .chezmoi.os "android" -}}
 # ==== MySQL client flags ({{ $versionManager }} or Homebrew) ==================================
 if command -v {{ $versionManager }} >/dev/null 2>&1; then
   mysql_prefix="$({{ $versionManager }} where mysql 2>/dev/null | tr -d '\n')"
@@ -9,3 +14,4 @@ if command -v {{ $versionManager }} >/dev/null 2>&1; then
     fi
   fi
 fi
+{{ end -}}
