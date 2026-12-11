@@ -1,2 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
 termux-wake-lock
+# Termux starts the enabled termux-services services, such as sshd, only when
+# a shell opens. This starts them at boot. service-daemon keeps a pid file, so
+# the shell that opens later doesn't start a second runsvdir.
+. "$PREFIX/etc/profile.d/start-services.sh"
