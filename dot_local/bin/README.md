@@ -49,6 +49,7 @@ platforms that need it.
 | [`executable_pbcopy.tmpl`](executable_pbcopy.tmpl), [`executable_pbpaste.tmpl`](executable_pbpaste.tmpl) | WSL2, Termux | The macOS clipboard commands, for tmux, lazygit and scripts. On WSL2 they use `win32yank.exe`. On Termux they use `termux-clipboard-set` and `termux-clipboard-get`, which need the Termux:API app. macOS has the real commands in `/usr/bin`. |
 | [`symlink_powershell.exe`](symlink_powershell.exe) | WSL2 | Puts the Windows `powershell.exe` on `PATH`. `appendWindowsPath=false` keeps Windows programs off `PATH`, but some tools look for this one by name, for example the image paste in Neovim. |
 | [`executable_pinentry-wslg`](executable_pinentry-wslg) | WSL2 | The pinentry for gpg-agent. It runs `pinentry-qt` on the Wayland platform of Qt, because the X11 window draws black under WSLg. |
+| [`executable_duckdb-ui`](executable_duckdb-ui) | Termux | `duckdb -ui`, the DuckDB UI. Termux's `duckdb` cannot load the `ui` extension, because DuckDB publishes no extensions for Android. The script runs the official glibc build of the CLI, at the version of Termux's `duckdb` package, through the glibc loader from `glibc-runner`. The first run of a version downloads that build to `~/.duckdb/cli/<version>/duckdb`. Open http://localhost:4213 in the Android browser. |
 
 On Termux, Android drops a copy of about 1 MB or more without an error. For a
 copy over 512 KB, `pbcopy` reads the clipboard back and exits with an error if
