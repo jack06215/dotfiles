@@ -1,0 +1,76 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# duckdb-ui [DUCKDB ARGUMENTS...]: the DuckDB UI (`duckdb -ui`) on Termux.
+# Deployed only on Termux (see .chezmoiignore). The arguments go to the CLI,
+# for example a database file to open.
+#
+# Termux's duckdb package cannot load the ui extension. Its libduckdb installs
+# extensions from the folder on the build machine where the package was built,
+# and DuckDB publishes no extensions for the linux_arm64_android platform. The
+# official glibc build of the CLI uses the linux_arm64 platform, which has
+# them, and the glibc loader from glibc-runner can run it.
+#
+# The CLI version is the version of Termux's duckdb package, so that the two
+# CLIs read and write the same database files. Set DUCKDB_UI_VERSION to use a
+# different version. The first run of a version downloads that CLI to
+# ~/.duckdb/cli/<version>/duckdb, the folder that DuckDB's install script uses.
+set -eu
+
+# The UI keeps the results of each notebook cell in an in-memory database that
+# it attaches as localmemdb. In read-only mode DuckDB refuses to attach an
+# in-memory database, so each cell then fails with the error 'Catalog
+# "localmemdb" does not exist!', which does not name the cause.
+for arg in "$@"; do
+  case "$arg" in
+  -readonly | --readonly)
+    echo "duckdb-ui: the UI does not work with -readonly. To open a file" \
+      "read-only, run duckdb-ui without it, and in a notebook cell run:" \
+      "ATTACH 'FILE' AS name (READ_ONLY);" >&2
+    exit 1
+    ;;
+  esac
+done
+
+prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+glibc_ld="${prefix}/glibc/bin/ld.so"
+if [ ! -x "$glibc_ld" ]; then
+  echo "duckdb-ui: ${glibc_ld} not found; install it with:" \
+    "pkg install glibc-repo && pkg install glibc-runner" >&2
+  exit 1
+fi
+
+version="${DUCKDB_UI_VERSION:-}"
+if [ -z "$version" ]; then
+  # dpkg gives 2.0.1-1, where -1 is the Termux package revision.
+  version="$(dpkg-query -W -f='${Version}' duckdb 2>/dev/null | sed 's/-[^-]*$//')"
+fi
+if [ -z "$version" ]; then
+  echo "duckdb-ui: Termux's duckdb package is not installed;" \
+    "install it, or set DUCKDB_UI_VERSION" >&2
+  exit 1
+fi
+
+cli="${HOME}/.duckdb/cli/${version}/duckdb"
+if [ ! -x "$cli" ]; then
+  # Releases before 2.0 give the CLI another file name, in a zip file.
+  url="https://github.com/duckdb/duckdb/releases/download/v${version}/duckdb-cli-linux-arm64.tar.gz"
+  echo "duckdb-ui: downloading the glibc DuckDB ${version} from ${url}" >&2
+  mkdir -p "${cli%/*}"
+  partial="${cli}.partial"
+  if ! curl -fL --progress-bar "$url" | tar -xzO duckdb >"$partial"; then
+    rm -f "$partial"
+    exit 1
+  fi
+  chmod 755 "$partial"
+  mv "$partial" "$cli"
+fi
+
+# The ui extension gets its web pages from https://ui.duckdb.org through
+# OpenSSL, which looks for CA certificates in Linux folders such as
+# /etc/ssl/certs. Android has none of them, so the page shows "SSL server
+# verification failed" unless SSL_CERT_FILE names Termux's CA file.
+export SSL_CERT_FILE="${SSL_CERT_FILE:-${prefix}/etc/tls/cert.pem}"
+# Termux preloads its bionic libtermux-exec, which the glibc loader cannot
+# load. grun also removes it, but grun passes its arguments unquoted, which
+# splits an argument with spaces, such as a path, into several arguments.
+unset LD_PRELOAD
+exec "$glibc_ld" "$cli" -ui "$@"

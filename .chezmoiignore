@@ -188,7 +188,9 @@ Library/**
 # a file to it, and termux_share.zsh holds the helpers of those two scripts and
 # the `share` command, ~/.local/bin/share, which opens Android's share sheet.
 # termux-notify.sh is the Claude Code hook that only the Termux settings call.
-# sgu.yml lists the phone folders that sgu backs up to a USB drive.
+# duckdb-ui runs the glibc build of DuckDB, because Termux's build cannot load
+# the ui extension. sgu.yml lists the phone folders that sgu backs up to a USB
+# drive.
 # .config/mise disables the .tool-versions tools whose mise builds cannot run
 # on Android.
 {{ if ne .chezmoi.os "android" }}
@@ -204,6 +206,7 @@ bin
 bin/**
 .config/zsh/src/termux_share.zsh
 .local/bin/share
+.local/bin/duckdb-ui
 .config/claude/termux-notify.sh
 {{ end }}
 
