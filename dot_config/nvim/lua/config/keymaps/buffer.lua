@@ -5,11 +5,13 @@ M.create_keymaps = function()
     vim.cmd("%bd|e#")
   end, { desc = "Delete Other Buffers" })
 
+  -- Close all buffers
   vim.keymap.set("n", "<leader>bx", function()
-    local choice = vim.fn.confirm("[WARM] Delete ALL buffers?", "&Yes\n&No", 2)
-    if choice == 1 then
-      vim.cmd(":%bd")
-    end
+    vim.ui.select({ "No", "Yes" }, { prompt = "[WARN] Delete ALL buffers?" }, function(choice)
+      if choice == "Yes" then
+        vim.cmd("%bd")
+      end
+    end)
   end, { desc = "Delete All Buffers (Confirm)" })
 
   vim.keymap.set("n", "<leader>bb", function()
