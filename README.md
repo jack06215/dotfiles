@@ -65,7 +65,9 @@ For the other platforms, do the steps in these guides:
   asdf. The `versionManager` table in
   [`.chezmoidata/lookups.toml`](.chezmoidata/lookups.toml) sets the tool for
   each machine. Templates read this table on each apply, so a change to it
-  needs no `chezmoi init`.
+  needs no `chezmoi init`. On Termux, mise installs only the pins whose builds
+  run on Android. [`dot_config/mise/config.toml`](dot_config/mise/config.toml)
+  disables the others, and Termux's packages provide them.
 - **System Settings (macOS).**
   [`.chezmoiscripts/run_onchange_after_macos-defaults.sh.tmpl`](.chezmoiscripts/run_onchange_after_macos-defaults.sh.tmpl)
   writes the System Settings values with `defaults`. Then it restarts the Dock,

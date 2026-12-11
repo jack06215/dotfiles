@@ -189,7 +189,11 @@ Library/**
 # the `share` command, ~/.local/bin/share, which opens Android's share sheet.
 # termux-notify.sh is the Claude Code hook that only the Termux settings call.
 # sgu.yml lists the phone folders that sgu backs up to a USB drive.
+# .config/mise disables the .tool-versions tools whose mise builds cannot run
+# on Android.
 {{ if ne .chezmoi.os "android" }}
+.config/mise
+.config/mise/**
 .termux
 .termux/**
 .config/termux
