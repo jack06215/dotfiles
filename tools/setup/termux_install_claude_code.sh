@@ -25,14 +25,6 @@ ok(){   printf '\033[0;32m[ok]\033[0m    %s\n' "$1"; }
 warn(){ printf '\033[0;33m[warn]\033[0m  %s\n' "$1" >&2; }
 fail(){ printf '\033[0;31m[fail]\033[0m  %s\n' "$1" >&2; exit 1; }
 
-# DNS ETIMEOUT fix: preload sets Bun's c-ares resolver to a live nameserver (the wrapper loads it via BUN_OPTIONS).
-CC_SETDNS="$HOME/.local/share/claude/setdns.js"
-CC_SETDNS_JS='try { require("dns").setServers(["8.8.8.8", "8.8.4.4"]); } catch (e) {}'
-write_setdns() {
-  [ -s "$1" ] && return 0
-  printf '%s\n' "$CC_SETDNS_JS" > "$1" 2>/dev/null
-}
-
 # --- Preflight ---
 [ -z "${PREFIX:-}" ] && fail "PREFIX unset. Run this inside Termux, not adb shell."
 [ "$(uname -m)" = "aarch64" ] || fail "aarch64 only. uname -m reports: $(uname -m)"
@@ -285,10 +277,6 @@ mv "$BINARY.tmp" "$BINARY"
 # SYNC:END resolve-download-patch
 ok "binary patched and installed at $BINARY"
 
-write_setdns "$CC_SETDNS"
-[ -s "$CC_SETDNS" ] && ok "DNS resolver preload installed ($CC_SETDNS)" \
-  || warn "could not write $CC_SETDNS; DNS ETIMEOUT workaround inactive."
-
 # Smoke-test the freshly installed binary. Some upstream releases pass
 # "--version" but crash on full launch, from one of two distinct causes:
 # Android's seccomp filter blocking a syscall (Android 10 statx or pidfd_open
@@ -384,6 +372,11 @@ fi
 # already-verified binary takes the zero-cost fast path and skips that work.
 # Unsets LD_PRELOAD before exec so the glibc binary doesn't crash on
 # libtermux-exec's unversioned libc.so dependency.
+# Sets no BUN_OPTIONS, unlike upstream, which preloads a script that points
+# Bun's DNS at 8.8.8.8. Claude Code 2.1.339 and later is compiled ahead of
+# time, ignores --preload, and prints "this program ignores these settings in
+# its environment" on every launch. $PREFIX/glibc/etc/resolv.conf already
+# names the same nameservers.
 # SYNC:BEGIN wrapper-heredoc (kept byte-identical to migrate.sh: checked by scripts/check-sync.sh)
 cat > "$WRAPPER" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
@@ -399,13 +392,6 @@ RATE_LIMIT=86400
 retry_update_soon() {
   retry_at=\$(( \$(date +%s) - RATE_LIMIT + 3600 ))
   touch -d "@\$retry_at" "\$STAMP" 2>/dev/null || rm -f "\$STAMP"
-}
-
-CC_SETDNS="$HOME/.local/share/claude/setdns.js"
-CC_SETDNS_JS='try { require("dns").setServers(["8.8.8.8", "8.8.4.4"]); } catch (e) {}'
-write_setdns() {
-  [ -s "\$1" ] && return 0
-  printf '%s\n' "\$CC_SETDNS_JS" > "\$1" 2>/dev/null
 }
 
 # Smoke test: returns 0 if the binary launches on this device, 1 if it
@@ -610,20 +596,6 @@ if [ -z "\$bin" ]; then
   exit 1
 fi
 
-write_setdns "\$CC_SETDNS"
-if [ -s "\$CC_SETDNS" ]; then
-  # Bun resolves relative preloads from its physical CWD; default realpath resolves
-  # symlinks to match that assumption and avoids its node_modules walk to / (cosmetic EACCES).
-  # The absolute fallback keeps DNS working if relative-path resolution fails.
-  cc_preload=\$(realpath --relative-to="\$PWD" "\$CC_SETDNS" 2>/dev/null) || cc_preload=""
-  case "\$cc_preload" in
-    ./*|../*) ;;
-    "") cc_preload="\$CC_SETDNS" ;;
-    /*) cc_preload="\$CC_SETDNS" ;;
-    *) cc_preload="./\$cc_preload" ;;
-  esac
-  export BUN_OPTIONS="--preload \$cc_preload\${BUN_OPTIONS:+ \$BUN_OPTIONS}"
-fi
 unset LD_PRELOAD
 exec "\$bin" "\${args[@]}"
 EOF
