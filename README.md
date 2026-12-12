@@ -76,9 +76,9 @@ For the other platforms, do the steps in these guides:
   after the next logout. The accessibility settings need Full Disk Access for
   the terminal.
 - **Windows config (WSL2).** Windows apps (WezTerm, GlazeWM, Zebar, VS Code,
-  Firefox, Windows Terminal, PowerShell) read their config from the Windows
-  home. `chezmoi apply` in WSL does not write there. When one of these files
-  changes,
+  Firefox, Windows Terminal, PowerShell, Kanata, AutoHotkey) read their config
+  from the Windows home. `chezmoi apply` in WSL does not write there. When one
+  of these files changes,
   [`.chezmoiscripts/run_onchange_after_push-windows-configs.sh.tmpl`](.chezmoiscripts/run_onchange_after_push-windows-configs.sh.tmpl)
   copies it to the Windows home. If the Windows copy is different from the last
   copy that the script wrote, the script first saves it as

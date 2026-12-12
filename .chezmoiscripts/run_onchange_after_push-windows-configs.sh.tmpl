@@ -1,11 +1,11 @@
 {{- /*
   WSL2 only: copies the config of the Windows apps this repo manages into the
   Windows home (.wsl.windowsHome, found by `chezmoi init`). WezTerm, starship
-  (for PowerShell's prompt), GlazeWM, Zebar, VS Code, Firefox, Windows
-  Terminal, PowerToys and Files all run on Windows, read their config from
-  C:\Users\<user>, and cannot follow a symlink into the WSL filesystem - so a
-  normal `chezmoi apply` inside WSL never reached them. setup.ps1 and the files
-  it reads are copied the same way.
+  (for PowerShell's prompt), Kanata, AutoHotkey, GlazeWM, Zebar, VS Code,
+  Firefox, Windows Terminal, PowerToys and Files all run on Windows, read their
+  config from C:\Users\<user>, and cannot follow a symlink into the WSL
+  filesystem - so a normal `chezmoi apply` inside WSL never reached them.
+  setup.ps1 and the files it reads are copied the same way.
   .chezmoiignore keeps these sources out of the Linux home on WSL2.
 
   Each file's rendered content is embedded below, so chezmoi reruns this
@@ -93,6 +93,16 @@ CHEZMOI_WINDOWS_PUSH
 # the Linux side.
 push {{ joinPath $win ".config/starship/starship.toml" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{ includeTemplate "dot_config/starship/starship.toml.tmpl" . }}
+CHEZMOI_WINDOWS_PUSH
+
+# ---- Kanata + AutoHotkey (%USERPROFILE%\.config\kanata, \.config\autohotkey) ----
+# keyboard.ahk starts Kanata with the kanata.kbd path, so the two paths must
+# stay the same as in that script.
+push {{ joinPath $win ".config/kanata/kanata.kbd" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ include "dot_config/kanata/kanata.kbd" }}
+CHEZMOI_WINDOWS_PUSH
+push {{ joinPath $win ".config/autohotkey/keyboard.ahk" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ include "dot_config/autohotkey/keyboard.ahk" }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- GlazeWM + Zebar (%USERPROFILE%\.glzr) ----
