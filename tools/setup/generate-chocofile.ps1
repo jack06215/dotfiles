@@ -132,14 +132,20 @@ function Write-Manifest {
       the docker engine that WSL2 uses, because brewfiles/wsl2 installs only
       the docker clients.
     - The tools that this repo configures on Windows: wezterm, glazewm,
-      zebar, kanata, autohotkey.portable, powertoys and win32yank, and
-      starship, fzf, neovim and yazi, which the PowerShell profile and
-      setup.ps1 call.
+      kanata, autohotkey, powertoys and win32yank. The keyboard.ahk Startup
+      shortcut that setup.ps1 makes runs the AutoHotkey.exe of
+      autohotkey.portable, which only locale-emulator brings in, as a
+      dependency. Removing locale-emulator breaks that shortcut.
+    - The tools that the PowerShell profile calls (starship, fzf, neovim,
+      yazi and zoxide), and chezmoi, which setup.ps1 and
+      generate-chocofile.ps1 run.
     - Terminal tools that report on Windows itself (bottom, winfetch). Their
       WSL2 counterparts see only the Linux VM.
-    - The Flutter toolchain: fvm, git, vscode and claude-code. Flutter mobile
-      development stays on Windows, where the Android emulator and
-      USB-connected phones are available.
+    - The Flutter toolchain: fvm, git, vscode, claude-code and openjdk.
+      Flutter mobile development stays on Windows, where the Android emulator
+      and USB-connected phones are available. Without Android Studio, Flutter
+      builds Android apps with the JDK that JAVA_HOME names, and openjdk sets
+      the machine-wide JAVA_HOME.
   - Tools Chocolatey does not carry are in ../winget/packages.json instead,
     under the same rules: atuin and carapace, which the PowerShell profile
     starts, gum, which setup.ps1 uses, btop4win and Files.
