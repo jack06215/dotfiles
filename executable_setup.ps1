@@ -76,6 +76,17 @@ $USER_ENVIRONMENT = @{
     YAZI_CONFIG_HOME = Join-Path $CONFIG_HOME 'yazi'
 }
 
+$INPUT_HOTKEYS_KEY = 'HKCU:\Control Panel\Input Method\Hot Keys'
+# Ctrl + Shift + a digit selects one input language. Target is the HKL that
+# Windows loads for the language (GetKeyboardLayoutList), little-endian.
+$INPUT_LANGUAGE_HOTKEYS = @(
+    # keyboard.ahk and Kanata's Left Alt tap send Ctrl + Shift + 1. Windows
+    # takes the keys only if they are an input language hotkey. Otherwise the
+    # app gets them, and WezTerm types "!".
+    [pscustomobject]@{ Language = 'English (United States)'; Digit = '1'; Target = [byte[]](0x09, 0x04, 0x09, 0x04) }
+    [pscustomobject]@{ Language = 'Japanese'; Digit = '0'; Target = [byte[]](0x11, 0x04, 0x11, 0x04) }
+)
+
 # winget packages, for tools Chocolatey has no package for. Kept in the same
 # order as dot_config/powershell/winget/packages.json.
 $WINGET_MANIFEST = Join-Path $CONFIG_HOME 'powershell\winget\packages.json'
@@ -345,6 +356,119 @@ function Set-UserEnvironment {
     }
 }
 
+function Set-InputLanguageHotkey {
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Hotkey,
+        [string]$Key = $INPUT_HOTKEYS_KEY
+    )
+
+    $values = [ordered]@{
+        'Virtual Key'   = [byte[]]([byte][char]$Hotkey.Digit, 0, 0, 0)
+        # MOD_CONTROL | MOD_SHIFT, left or right, as Settings writes it.
+        'Key Modifiers' = [byte[]](0x06, 0xC0, 0, 0)
+        'Target IME'    = $Hotkey.Target
+    }
+    $label = "Ctrl + Shift + $($Hotkey.Digit) for $($Hotkey.Language)"
+    $isSame = { param($item, $name) ($item.GetValue($name) -join ',') -eq ($values[$name] -join ',') }
+
+    # Slots 0x100 to 0x11F (IME_HOTKEY_DSWITCH_FIRST to _LAST) each select one
+    # input language. Use the slot that already selects this language, so a
+    # rerun adds no second hotkey. Else take over a slot with the same keys,
+    # such as one for the legacy Japanese IME (HKL E0010411), so the keys
+    # select one language only.
+    $slot = $null
+    $sameKeys = $null
+    $free = $null
+    foreach ($id in 0x100..0x11F) {
+        $path = Join-Path $Key ('{0:X8}' -f $id)
+        $item = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+        if (-not $item) {
+            if (-not $free) { $free = $path }
+            continue
+        }
+        if (& $isSame $item 'Target IME') {
+            $slot = $path
+            break
+        }
+        if (-not $sameKeys -and (& $isSame $item 'Virtual Key') -and (& $isSame $item 'Key Modifiers')) {
+            $sameKeys = $path
+        }
+    }
+
+    if ($slot) {
+        $item = Get-Item -LiteralPath $slot
+        if (-not @($values.Keys | Where-Object { -not (& $isSame $item $_) })) {
+            Write-Host "$label is already set; skipping."
+            return
+        }
+    }
+    elseif ($sameKeys) {
+        $slot = $sameKeys
+    }
+    elseif ($free) {
+        $slot = $free
+    }
+    else {
+        Add-Failure "$label (no free slot under $Key)"
+        return
+    }
+
+    try {
+        if (-not (Test-Path -LiteralPath $slot)) {
+            New-Item -Path $slot -Force | Out-Null
+        }
+        foreach ($name in $values.Keys) {
+            New-ItemProperty -LiteralPath $slot -Name $name -PropertyType Binary `
+                -Value $values[$name] -Force | Out-Null
+        }
+        # Windows reads these keys when you sign in.
+        Write-Host "$label is set. It works after the next sign-in."
+    }
+    catch {
+        Add-Failure "$label ($_)"
+    }
+}
+
+# keyboard.ahk starts and stops Kanata, so it has to run from sign-in.
+function Install-KeyboardStartupShortcut {
+    param(
+        [string]$Path = (Join-Path ([Environment]::GetFolderPath('Startup')) 'keyboard_ahk.lnk')
+    )
+
+    $chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { 'C:\ProgramData\chocolatey' }
+    # The portable package registers no .ahk file type, so the shortcut runs the exe.
+    $exe = Join-Path $chocoRoot 'lib\autohotkey.portable\tools\AutoHotkey.exe'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Add-Failure "keyboard.ahk Startup shortcut ($exe missing; it comes from the Chocolatey manifest)"
+        return
+    }
+
+    $script = Join-Path $CONFIG_HOME 'autohotkey\keyboard.ahk'
+    # A full path: Windows does not expand %USERPROFILE% in a shortcut's arguments.
+    $arguments = '"' + $script + '"'
+
+    try {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+        if ($link.TargetPath -eq $exe -and $link.Arguments -eq $arguments) {
+            Write-Host 'The keyboard.ahk Startup shortcut is already there; skipping.'
+        }
+        else {
+            $link.TargetPath = $exe
+            $link.Arguments = $arguments
+            $link.Save()
+            Write-Host "keyboard.ahk starts at sign-in: $Path"
+        }
+    }
+    catch {
+        Add-Failure "keyboard.ahk Startup shortcut ($_)"
+        return
+    }
+
+    if (-not (Test-Path -LiteralPath $script)) {
+        Write-Warning "$script does not exist yet. Run 'chezmoi apply' (from WSL2 on a host that applies from there)."
+    }
+}
+
 function Install-PowerShellModules {
     # PSGallery is Untrusted by default, which makes Install-Module prompt -
     # fatal in a non-interactive run.
@@ -486,6 +610,12 @@ Install-WingetPackages
 
 Write-Section 'Setting user environment variables'
 Set-UserEnvironment
+
+Write-Section 'Setting up the keyboard'
+foreach ($hotkey in $INPUT_LANGUAGE_HOTKEYS) {
+    Set-InputLanguageHotkey -Hotkey $hotkey
+}
+Install-KeyboardStartupShortcut
 
 Write-Section 'Installing mise tools'
 Install-MiseTools

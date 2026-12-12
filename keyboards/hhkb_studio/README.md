@@ -17,6 +17,10 @@ On macOS, Karabiner-Elements gives the built-in MacBook keyboard some keys of
 the macOS keymap. See [`dot_config/private_karabiner/`](../../dot_config/private_karabiner/README.md).
 If you change those keys here, change the Karabiner-Elements rules too.
 
+On Windows, Kanata gives the laptop keyboard the same keys of the Windows
+keymap. See [`dot_config/kanata/`](../../dot_config/kanata/README.md). If you
+change those keys here, change the Kanata rules too.
+
 ## The Samsung DeX keymap
 
 The DeX keymap is a copy of the Windows keymap with some changes, because DeX
