@@ -61,6 +61,7 @@ set.
 | ID | Setting | To make it by hand |
 | --- | --- | --- |
 | S1 | Ctrl + Shift + 1 selects English (United States). Without this hotkey, the app gets Ctrl + Shift + 1: Esc in WezTerm types `!`, and Claude Code opens its shell command mode. | Settings → Time & language → Typing → Advanced keyboard settings → Input language hot keys → "Switch to English (United States)". |
+| S1b | Ctrl + Shift + 0 selects Japanese. Kanata and this script do not use it. A slot that already uses these keys, such as an old one for the legacy Japanese IME, is changed to select Japanese. | The same place → "Switch to Japanese". |
 | S2 | `keyboard_ahk.lnk` in the Startup folder (`shell:startup`) runs `AutoHotkey.exe` with the full path of `keyboard.ahk`. The portable package registers no `.ahk` file type, and Windows does not expand `%USERPROFILE%` in a shortcut's arguments. | Make a shortcut with the target `"C:\ProgramData\chocolatey\lib\autohotkey.portable\tools\AutoHotkey.exe" "C:\Users\<you>\.config\autohotkey\keyboard.ahk"`. |
 
 ## Change a rule
