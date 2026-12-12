@@ -3,6 +3,8 @@
   "Sources": [
     {
       "Packages": [
+        { "PackageIdentifier": "Atuinsh.Atuin" },
+        { "PackageIdentifier": "rsteube.Carapace" },
         { "PackageIdentifier": "charmbracelet.gum" },
         { "PackageIdentifier": "aristocratos.btop4win" },
         { "PackageIdentifier": "FilesCommunity.Files" }
