@@ -73,11 +73,6 @@ if (Get-Command starship -ErrorAction Ignore) {
 if (Get-Command zoxide -ErrorAction Ignore) {
     Invoke-Expression (& { (zoxide init --cmd cd powershell | Out-String) })
 }
-# mise stands in for asdf here: asdf is a bash program and does not run on
-# native Windows, while mise reads the same ~/.tool-versions. Needs pwsh 7.2+.
-if (Get-Command mise -ErrorAction Ignore) {
-    (& mise activate pwsh) | Out-String | Invoke-Expression
-}
 $env:SHELL = "pwsh"
 
 # Set Alias
@@ -85,13 +80,6 @@ Set-Alias g goto
 Set-Alias pbcopy Set-Clipboard
 Set-Alias pbpaste Get-Clipboard
 Set-Alias -Name su -Value admin
-Set-Alias lg lazygit
-
-# The bazel pickers, under the names alias.zsh gives them on the other side, so
-# the muscle memory carries. The functions live in MyModule\Functions\Bazel.
-Set-Alias bzlrun Invoke-Bzlrun
-Set-Alias bzltest Invoke-Bzltest
-Set-Alias bzlbuild Invoke-Bzlbuild
 
 # fman from functions.zsh, which lives in MyModule\Functions\Utility.
 Set-Alias fman Invoke-FuzzyHelp

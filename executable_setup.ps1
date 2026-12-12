@@ -5,7 +5,8 @@
 # The mapping from setup.sh is one-for-one:
 #   brew bundle install  ->  choco install <packages.config>   (+ winget for the gaps)
 #   brew upgrade         ->  choco upgrade all
-#   asdf/mise install    ->  mise install, reading the same ~/.tool-versions
+#   asdf/mise install    ->  nothing; development happens in WSL2, which
+#                            installs the runtimes in ~/.tool-versions itself
 #   apt-get install      ->  nothing; no building from source happens here
 #
 # Rerunnable: every section either skips what is already present or performs an
@@ -45,18 +46,6 @@ $POWERSHELL_MODULES = @(
     'WifiTools'
 )
 
-# Tools in ~/.tool-versions that mise cannot provide on native Windows.
-#   java:  .tool-versions pins oracle-graalvm-21.0.8, and mise's Java registry
-#          has no 21.0.8 build for windows/x86_64 at all - 21.0.7 and 21.0.9
-#          exist, 21.0.8 does not, on any platform.
-#   mysql: the vfox plugin probes for libncurses/libaio/libnuma through
-#          apt/dnf/pacman and calls uname; the asdf fallback is a bash plugin.
-#   poetry: the vfox plugin's PostInstall shells out to chmod and rm, so the
-#          install dies with "'chmod' is not recognized as an internal or
-#          external command" after the download has already succeeded.
-# All three stay WSL2/macOS-only. ~/.tool-versions is left untouched.
-$MISE_SKIP_TOOLS = @('java', 'mysql', 'poetry')
-
 # Persisted at User scope so a program started outside pwsh still sees them -
 # Explorer, a non-pwsh Windows Terminal profile, or WezTerm spawning a tool
 # directly. The profile sets the same values for its own session; this is the
@@ -91,7 +80,6 @@ $INPUT_LANGUAGE_HOTKEYS = @(
 # order as dot_config/powershell/winget/packages.json.
 $WINGET_MANIFEST = Join-Path $CONFIG_HOME 'powershell\winget\packages.json'
 $CHOCO_INSTALL = Join-Path $CONFIG_HOME 'powershell\chocolatey\install.ps1'
-$TOOL_VERSIONS = Join-Path $HOME '.tool-versions'
 
 # Steps that failed but did not stop the run; reported at the end.
 $script:Failures = [System.Collections.Generic.List[string]]::new()
@@ -184,7 +172,8 @@ function Assert-Preflight {
         throw 'setup.ps1 is the Windows setup script. Use setup.sh on macOS and Linux.'
     }
 
-    # mise activate pwsh uses .NET APIs that need 7.2; the profile calls it.
+    # Write-Section reads $PSStyle, which PowerShell 7.2 added. Set-StrictMode
+    # makes an undefined variable an error, so 7.0 and 7.1 stop there.
     $v = $PSVersionTable.PSVersion
     if ($v.Major -lt 7 -or ($v.Major -eq 7 -and $v.Minor -lt 2)) {
         throw "PowerShell 7.2 or newer is required (running $v). Install it with: winget install Microsoft.PowerShell"
@@ -280,60 +269,6 @@ function Install-WingetPackages {
     }
 
     Update-SessionPath
-}
-
-# ~/.tool-versions, comments and blank lines stripped, as
-# [pscustomobject]@{ Tool; Versions }. The counterpart of read_tool_versions.
-function Read-ToolVersions {
-    if (-not (Test-Path -LiteralPath $TOOL_VERSIONS)) {
-        return @()
-    }
-    Get-Content -LiteralPath $TOOL_VERSIONS |
-        ForEach-Object { ($_ -replace '\s*#.*$', '').Trim() } |
-        Where-Object { $_ } |
-        ForEach-Object {
-            $fields = @($_ -split '\s+')
-            # A name with no version would make $fields[1..0] wrap around and
-            # yield the name itself as a version, so those lines are dropped.
-            if ($fields.Count -lt 2) {
-                Write-Warning "$TOOL_VERSIONS : ignoring '$_' (no version)"
-                return
-            }
-            [pscustomobject]@{
-                Tool     = $fields[0]
-                Versions = @($fields[1..($fields.Count - 1)])
-            }
-        }
-}
-
-function Install-MiseTools {
-    if (-not (Test-CommandExists mise)) {
-        Add-Failure 'mise tools (mise is not installed; it comes from the winget manifest)'
-        return
-    }
-
-    $entries = Read-ToolVersions
-    if (-not $entries) {
-        Add-Failure "mise tools ($TOOL_VERSIONS missing or empty; run 'chezmoi apply' first)"
-        return
-    }
-
-    # One tool at a time, like setup.sh's install loop: a single unavailable
-    # build is reported without stopping the others.
-    foreach ($entry in $entries) {
-        if ($MISE_SKIP_TOOLS -contains $entry.Tool) {
-            Write-Host "mise: skipping $($entry.Tool) (not available on native Windows)."
-            continue
-        }
-
-        foreach ($version in $entry.Versions) {
-            $spec = "$($entry.Tool)@$version"
-            Invoke-Step -Title "mise: installing $spec" -Command @('mise', 'install', '--yes', $spec)
-            if ($LASTEXITCODE -ne 0) {
-                Add-Failure "mise install $spec"
-            }
-        }
-    }
 }
 
 function Set-UserEnvironment {
@@ -616,9 +551,6 @@ foreach ($hotkey in $INPUT_LANGUAGE_HOTKEYS) {
     Set-InputLanguageHotkey -Hotkey $hotkey
 }
 Install-KeyboardStartupShortcut
-
-Write-Section 'Installing mise tools'
-Install-MiseTools
 
 Write-Section 'Installing PowerShell modules'
 Install-PowerShellModules

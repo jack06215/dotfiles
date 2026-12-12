@@ -273,17 +273,14 @@ else
 fi
 rm -f "$files_keys"
 
-# ---- setup.ps1 and its mise pins (%USERPROFILE%) ----
-# A native-Windows apply is what would put these in the Windows home. On a host
+# ---- setup.ps1 (%USERPROFILE%) ----
+# A native-Windows apply is what would put this in the Windows home. On a host
 # that defers to WSL2 that apply is blocked, so without this push setup.ps1
-# runs from the copy the last native apply left behind, and installs from that
-# copy's stale ~\.tool-versions. setup.ps1 must stay a plain file: a template
-# rendered here would get Linux paths from chezmoi's WSL-side data.
+# runs from the copy the last native apply left behind. setup.ps1 must stay a
+# plain file: a template rendered here would get Linux paths from chezmoi's
+# WSL-side data.
 push {{ joinPath $win "setup.ps1" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{ include "executable_setup.ps1" }}
-CHEZMOI_WINDOWS_PUSH
-push {{ joinPath $win ".tool-versions" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
-{{ includeTemplate "dot_tool-versions.tmpl" . }}
 CHEZMOI_WINDOWS_PUSH
 
 # ---- PowerShell 7 (%USERPROFILE%\Documents\PowerShell) ----
@@ -322,5 +319,16 @@ push {{ joinPath $win $destRoot (trimSuffix ".tmpl" $rel) | quote }} << 'CHEZMOI
 {{- end }}
 CHEZMOI_WINDOWS_PUSH
 {{-   end }}
+{{- end }}
+
+# The push above only adds files, and MyModule.psm1 loads every .ps1 under
+# Functions. So a file deleted from dot_config/powershell keeps loading on
+# Windows until this deletes its copy. .chezmoidata/powershell.toml lists them.
+{{- range .powershellRetired }}
+retired={{ joinPath $win "Documents/PowerShell" . | quote }}
+if [[ -e "$retired" ]]; then
+  rm -rf -- "$retired"
+  echo "windows-push: removed $retired"
+fi
 {{- end }}
 {{ end -}}

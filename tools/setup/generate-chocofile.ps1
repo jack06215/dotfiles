@@ -20,8 +20,9 @@
 # Like `brew bundle dump`, this replaces the manifest wholesale. Two kinds of
 # hand-curation in the existing file are therefore lost and have to be
 # reapplied from the diff:
-#   - packages deliberately absent because mise owns them (nodejs, python, jq,
-#     kubernetes-cli, kubernetes-helm, openjdk) come back;
+#   - packages deliberately absent come back if they are still installed: the
+#     CLI developer tools and runtimes that the header's curation rules leave
+#     to WSL2;
 #   - packages listed but not installed here (git from the official installer,
 #     anything added for a future machine) are dropped, and reported as such.
 # Read the diff before committing.
@@ -110,8 +111,10 @@ function Write-Manifest {
     $header = @'
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Chocolatey package manifest, the Windows counterpart of brewfiles/. setup.ps1
-  feeds it to `choco install`, then follows with `choco upgrade all`.
+  Chocolatey package manifest, the Windows counterpart of brewfiles/.
+  install.ps1, next to this file, feeds it to `choco install`, then follows
+  with `choco upgrade all`. setup.ps1 runs install.ps1 as its Chocolatey
+  section; run install.ps1 alone after editing this file.
 
   Regenerate with generate-chocofile.ps1, which lists the packages this machine
   has installed that nothing else depends on - Chocolatey's equivalent of
@@ -119,16 +122,28 @@ function Write-Manifest {
   below from the diff afterwards.
 
   Curation rules:
-  - Language runtimes pinned in .tool-versions are NOT here. mise installs
-    those (nodejs, python, jq, kubectl, helm, kustomize, kind, dasel,
-    shellcheck, shfmt, poetry), reading the same file as on macOS and
-    WSL2. Listing them here too would give one tool two owners and let the
-    versions drift, which is how this machine ended up running node 24.2.0
-    against a `nodejs 23.9.0` pin.
-  - Tools Chocolatey does not carry are in ../winget/packages.json instead:
-    atuin, carapace, gum, grpcurl, zellij, btop, sd, and mise itself.
+  - Development happens in WSL2, which installs its tools from
+    brewfiles/wsl2 and its runtimes from .tool-versions, and reaches Windows
+    files under /mnt/c. A Windows copy of a CLI developer tool (a language
+    toolchain or runtime, linter, cloud CLI or Unix utility) is therefore a
+    duplicate, and is not here. Nothing else installs the .tool-versions
+    runtimes on Windows either. These stay:
+    - Windows apps, GUI developer apps included. docker-desktop also supplies
+      the docker engine that WSL2 uses, because brewfiles/wsl2 installs only
+      the docker clients.
+    - The tools that this repo configures on Windows: wezterm, glazewm,
+      zebar, kanata, autohotkey.portable, powertoys and win32yank, and
+      starship, fzf, neovim and yazi, which the PowerShell profile and
+      setup.ps1 call.
+    - Terminal tools that report on Windows itself (bottom, winfetch). Their
+      WSL2 counterparts see only the Linux VM.
+    - The Flutter toolchain: fvm, git, vscode and claude-code. Flutter mobile
+      development stays on Windows, where the Android emulator and
+      USB-connected phones are available.
+  - Tools Chocolatey does not carry are in ../winget/packages.json instead,
+    under the same rules: gum, which setup.ps1 uses, btop4win and Files.
   - `sd` is deliberately absent: Chocolatey's `sd` is an HF contest logger for
-    ham radio, not the sed alternative. The real one is chmln.sd on winget.
+    ham radio, not the sed alternative of the same name.
   - `files` (the Files file manager) is deliberately absent: its install script
     passes the bundled .msixbundle to `Add-AppxPackage -AppInstallerFile`,
     which takes only .appinstaller files, so it fails on every install. winget
@@ -137,7 +152,8 @@ function Write-Manifest {
     .chezmoi.toml.tmpl locates it under C:\ProgramData\chocolatey\lib, and
     WSL2's pbcopy/pbpaste break if it moves.
   - git is listed although it is absent from `choco list` on this machine - it
-    was installed from the official installer. A fresh machine needs it.
+    was installed from the official installer. A fresh machine needs it, and
+    so does fvm, which installs each Flutter SDK as a git clone.
 -->
 <packages>
 '@

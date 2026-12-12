@@ -4,7 +4,7 @@
 # Installs packages.config, the manifest next to this file, with Chocolatey,
 # then runs `choco upgrade all`. ~/setup.ps1 calls this script for its
 # Chocolatey section. Run it alone to apply a manifest edit without the
-# winget, mise, module and font sections:
+# winget, keyboard, module and font sections:
 #
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1 -IgnoreChecksums

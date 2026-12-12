@@ -3,14 +3,8 @@
   "Sources": [
     {
       "Packages": [
-        { "PackageIdentifier": "jdx.mise" },
-        { "PackageIdentifier": "Atuinsh.Atuin" },
-        { "PackageIdentifier": "rsteube.Carapace" },
         { "PackageIdentifier": "charmbracelet.gum" },
-        { "PackageIdentifier": "fullstorydev.grpcurl" },
-        { "PackageIdentifier": "Zellij.Zellij" },
         { "PackageIdentifier": "aristocratos.btop4win" },
-        { "PackageIdentifier": "chmln.sd" },
         { "PackageIdentifier": "FilesCommunity.Files" }
       ],
       "SourceDetails": {
