@@ -1,0 +1,50 @@
+;; The laptop keyboard rules. README.md lists them by ID (K1 to K5, L1 to L6).
+;; They match dot_config/private_karabiner/karabiner.json on the Mac.
+
+(defcfg
+  ;; Kanata must see every key. A key that Kanata does not see goes to Windows
+  ;; before a tap-hold key below becomes a modifier, so Alt + T would type t.
+  process-unmapped-keys yes
+  ;; PowerToys and AutoHotkey release modifiers that Kanata holds (PowerToys
+  ;; sends Ctrl + T for Alt + T). Kanata corrects its state and shows an error
+  ;; each time. This also hides config errors, so run --check (README.md).
+  notify-error no
+)
+
+(defvar
+  ;; A press shorter than this, with no other key, is a tap. Karabiner uses the
+  ;; same value (basic.to_if_alone_timeout_milliseconds).
+  hold-ms 300
+  ;; With 0, a second press soon after a tap is a new tap or hold. Otherwise a
+  ;; quick tap, press and hold of Left Alt would hold Ctrl + Shift + 1.
+  repress-ms 0
+)
+
+(defsrc
+  tab  q    e
+  caps a    d    h    j    k    l
+  lctl lalt ralt rctl
+)
+
+(defalias
+  ;; K2. Ctrl goes down at once, so Ctrl + any other key (L5) and Ctrl + click
+  ;; still work. The keys in the nav layer release it for their own output.
+  nav  (multi lctl (layer-while-held nav))
+  en   (tap-hold-press $repress-ms $hold-ms C-S-1  lalt)  ;; K3
+  tv   (tap-hold-press $repress-ms $hold-ms M-tab  ralt)  ;; K4
+  lang (tap-hold-press $repress-ms $hold-ms A-lsft rctl)  ;; K5
+)
+
+(deflayer base
+  tab  q    e
+  lctl a    d    h    j    k    l                         ;; K1
+  @nav @en  @tv  @lang
+)
+
+;; unmod releases only lctl, so a Shift that you hold goes through (L6).
+(deflayer nav
+  (unmod (lctl) caps) (unmod (lctl) home) (unmod (lctl) end)    ;; L4, L3
+  _    left rght                    ;; L2: @nav holds Ctrl, so Ctrl + Left/Right
+  (unmod (lctl) left) (unmod (lctl) down) (unmod (lctl) up) (unmod (lctl) rght)  ;; L1
+  _    _    _    _
+)
