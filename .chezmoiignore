@@ -70,6 +70,12 @@ skills/**
 {{ if ne .chezmoi.os "windows" }}
 .glzr
 .glzr/**
+# Kanata and the AutoHotkey script that starts it change the Windows laptop
+# keyboard only. Karabiner-Elements does the same job on macOS.
+.config/kanata
+.config/kanata/**
+.config/autohotkey
+.config/autohotkey/**
 # PowerToys' settings tree. The app exists only on Windows and reads these from
 # %LOCALAPPDATA%\Microsoft\PowerToys, which
 # run_onchange_after_link-powertoys-settings.ps1 copies them into (on a host
