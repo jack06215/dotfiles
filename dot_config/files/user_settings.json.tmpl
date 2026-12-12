@@ -1,0 +1,78 @@
+{{- /*
+    The keys this repo sets in Files' user_settings.json. This is not a whole
+    settings file: run_onchange_after_push-windows-configs.sh merges each
+    top-level key into the live file and leaves every other key alone. JSON
+    allows no comments, so README.md gives the reason for each value.
+
+    Rendered only by that WSL2 push. The paths come from WSL-side data
+    (.wsl.windowsHome, .wsl.distro), which a native-Windows apply does not have.
+*/ -}}
+{{- $winHome := regexReplaceAll "^/mnt/([a-z])/" .wsl.windowsHome "${1}:/" -}}
+{{- $winHome = printf "%s%s" (substr 0 1 $winHome | upper) (substr 1 -1 $winHome) | replace "/" `\` -}}
+{{- $wsl := printf `\\wsl$\%s` .wsl.distro -}}
+{
+  "DefaultLayoutMode": 0,
+  "SyncFolderPreferencesAcrossDirectories": true,
+  "DefaultSortOption": 0,
+  "DefaultSortDirectoriesAlongsideFiles": false,
+  "DefaultSortFilesFirst": false,
+  "ShowDotFiles": false,
+  "ShowGitStatusColumn": true,
+  "DateTimeFormat": 2,
+  "DeleteConfirmationPolicy": 1,
+  "FolderAliases": [
+    { "Name": "desktop", "Path": {{ printf `%s\Desktop` $winHome | toJson }} },
+    { "Name": "documents", "Path": {{ printf `%s\Documents` $winHome | toJson }} },
+    { "Name": "downloads", "Path": {{ printf `%s\Downloads` $winHome | toJson }} },
+    { "Name": "pictures", "Path": {{ printf `%s\Pictures` $winHome | toJson }} },
+    { "Name": "music", "Path": {{ printf `%s\Music` $winHome | toJson }} },
+    { "Name": "videos", "Path": {{ printf `%s\Videos` $winHome | toJson }} },
+    { "Name": "jack06215", "Path": {{ printf "%s%s" $wsl (joinPath .chezmoi.homeDir "workspace/jack06215" | replace "/" `\`) | toJson }} },
+    { "Name": "wsl", "Path": {{ printf "%s%s" $wsl (.chezmoi.homeDir | replace "/" `\`) | toJson }} },
+    { "Name": "workspace", "Path": {{ printf "%s%s" $wsl (joinPath .chezmoi.homeDir "workspace" | replace "/" `\`) | toJson }} },
+    { "Name": "dotfiles", "Path": {{ printf "%s%s" $wsl (.chezmoi.sourceDir | replace "/" `\`) | toJson }} },
+    { "Name": "monorepo", "Path": {{ printf "%s%s" $wsl (includeTemplate "monorepoDir" . | replace "/" `\`) | toJson }} }
+  ],
+  "ActionsV2": [
+    { "CommandCode": "NewTab", "CommandParameter": "", "KeyBinding": "Ctrl+T" },
+    { "CommandCode": "NewTab", "CommandParameter": "", "KeyBinding": "Alt+T" },
+    { "CommandCode": "CloseSelectedTab", "CommandParameter": "", "KeyBinding": "Ctrl+W" },
+    { "CommandCode": "CloseSelectedTab", "CommandParameter": "", "KeyBinding": "Ctrl+F4" },
+    { "CommandCode": "CloseSelectedTab", "CommandParameter": "", "KeyBinding": "Alt+W" },
+    { "CommandCode": "ReopenClosedTab", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+T" },
+    { "CommandCode": "ReopenClosedTab", "CommandParameter": "", "KeyBinding": "Alt+Shift+T" },
+    { "CommandCode": "PreviousTab", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+Tab" },
+    { "CommandCode": "PreviousTab", "CommandParameter": "", "KeyBinding": "Alt+Shift+Oem4" },
+    { "CommandCode": "NextTab", "CommandParameter": "", "KeyBinding": "Ctrl+Tab" },
+    { "CommandCode": "NextTab", "CommandParameter": "", "KeyBinding": "Alt+Shift+Oem6" },
+    { "CommandCode": "NewWindow", "CommandParameter": "", "KeyBinding": "Ctrl+N" },
+    { "CommandCode": "NewWindow", "CommandParameter": "", "KeyBinding": "Alt+N" },
+    { "CommandCode": "CreateFolder", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+N" },
+    { "CommandCode": "CreateFolder", "CommandParameter": "", "KeyBinding": "Alt+Shift+N" },
+    { "CommandCode": "DeleteItem", "CommandParameter": "", "KeyBinding": "Delete" },
+    { "CommandCode": "DeleteItem", "CommandParameter": "", "KeyBinding": "Ctrl+D" },
+    { "CommandCode": "DeleteItem", "CommandParameter": "", "KeyBinding": "Alt+Back" },
+    { "CommandCode": "OpenItem", "CommandParameter": "", "KeyBinding": "Enter" },
+    { "CommandCode": "OpenItem", "CommandParameter": "", "KeyBinding": "Alt+O" },
+    { "CommandCode": "OpenItem", "CommandParameter": "", "KeyBinding": "Alt+Down" },
+    { "CommandCode": "OpenProperties", "CommandParameter": "", "KeyBinding": "Alt+Enter" },
+    { "CommandCode": "OpenProperties", "CommandParameter": "", "KeyBinding": "Alt+I" },
+    { "CommandCode": "EditPath", "CommandParameter": "", "KeyBinding": "Ctrl+L" },
+    { "CommandCode": "EditPath", "CommandParameter": "", "KeyBinding": "Alt+D" },
+    { "CommandCode": "EditPath", "CommandParameter": "", "KeyBinding": "Alt+L" },
+    { "CommandCode": "EditPath", "CommandParameter": "", "KeyBinding": "Alt+Shift+G" },
+    { "CommandCode": "OpenSettings", "CommandParameter": "", "KeyBinding": "Ctrl+OemComma" },
+    { "CommandCode": "OpenSettings", "CommandParameter": "", "KeyBinding": "Alt+OemComma" },
+    { "CommandCode": "ToggleDotFilesSetting", "CommandParameter": "", "KeyBinding": "Alt+Shift+OemPeriod" },
+    { "CommandCode": "LayoutGrid", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+Number4" },
+    { "CommandCode": "LayoutGrid", "CommandParameter": "", "KeyBinding": "Alt+Number1" },
+    { "CommandCode": "LayoutDetails", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+Number1" },
+    { "CommandCode": "LayoutDetails", "CommandParameter": "", "KeyBinding": "Alt+Number2" },
+    { "CommandCode": "LayoutColumns", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+Number5" },
+    { "CommandCode": "LayoutColumns", "CommandParameter": "", "KeyBinding": "Alt+Number3" },
+    { "CommandCode": "LayoutCards", "CommandParameter": "", "KeyBinding": "Ctrl+Shift+Number3" },
+    { "CommandCode": "LayoutCards", "CommandParameter": "", "KeyBinding": "Alt+Number4" },
+    { "CommandCode": "SplitPaneVertically", "CommandParameter": "", "KeyBinding": "Alt+B" },
+    { "CommandCode": "SplitPaneHorizontally", "CommandParameter": "", "KeyBinding": "Alt+Shift+B" }
+  ]
+}

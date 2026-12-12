@@ -53,6 +53,8 @@ for the caret.
   (`dot_config/tmux/tmux.conf`). A global Alt+C → Ctrl+C would take those keys
   before WezTerm sees them. WezTerm has Ctrl+Shift+C/V for copy and paste, and
   Alt+Left/Right for its tabs.
+- **Files** gets the rest of Finder's Cmd keys (Alt+T, Alt+W, Alt+Shift+N and
+  others) from its own settings. See `dot_config/files/README.md`.
 - **VS Code's editor** gets Alt+arrows from `dot_config/vscode/keybindings.json`
   instead. Explorer and Files already go up a folder with Alt+Up, as Finder does
   with Cmd+Up.

@@ -2,7 +2,7 @@
   WSL2 only: copies the config of the Windows apps this repo manages into the
   Windows home (.wsl.windowsHome, found by `chezmoi init`). WezTerm, starship
   (for PowerShell's prompt), GlazeWM, Zebar, VS Code, Firefox, Windows
-  Terminal and PowerToys all run on Windows, read their config from
+  Terminal, PowerToys and Files all run on Windows, read their config from
   C:\Users\<user>, and cannot follow a symlink into the WSL filesystem - so a
   normal `chezmoi apply` inside WSL never reached them. setup.ps1 and the files
   it reads are copied the same way.
@@ -15,9 +15,10 @@
   - anything else - edited on the Windows side since, or there before this
     script ever ran (the hand-written configs it takes over): kept next to
     the new file as <name>.chezmoi-backup-<timestamp>, then replaced.
-  PowerToys does not follow these rules; its section says why. Folders owned
-  by the app (VS Code's User dir, the Firefox profile, Windows Terminal's
-  LocalState, PowerToys' settings tree) are only written into when they exist.
+  PowerToys and Files do not follow these rules; their sections say why.
+  Folders owned by the app (VS Code's User dir, the Firefox profile, Windows
+  Terminal's LocalState, PowerToys' settings tree, Files' LocalState) are only
+  written into when they exist.
 */ -}}
 {{- if and .myComputer.isWSL2 .wsl.windowsHome -}}
 {{- $win := .wsl.windowsHome -}}
@@ -195,6 +196,72 @@ CHEZMOI_WINDOWS_PUSH
 else
   echo "windows-push: $pt_dir does not exist (PowerToys not installed or not run yet?), skipping its settings" >&2
 fi
+
+# ---- Files (the file manager; LocalState\settings of its package) ----
+# Files keeps its preferences and its own state (open tabs, column widths,
+# sidebar width) in one user_settings.json, so copying a whole file over it
+# would reset that state on every run. dot_config/files/user_settings.json holds
+# only the keys this repo sets. Each of them replaces the live key, and every
+# other key is left as Files wrote it. This works while Files is running: it
+# rereads the file when the file changes, and when it saves, it writes only its
+# own changed keys into what is on disk. The first change keeps the previous
+# file once, as user_settings.json.chezmoi-backup-<timestamp>.
+#
+# Files_1y0xx7n9077q4 is the package of the build winget installs
+# (winget/packages.json). The Microsoft Store build has another package name.
+files_dir={{ joinPath $win "AppData/Local/Packages/Files_1y0xx7n9077q4/LocalState" | quote }}
+files_keys=$(mktemp)
+read_body "$files_keys" << 'CHEZMOI_WINDOWS_PUSH'
+{{ includeTemplate "dot_config/files/user_settings.json.tmpl" . }}
+CHEZMOI_WINDOWS_PUSH
+if [[ -d "$files_dir" ]]; then
+  python3 -I - "$files_keys" "$files_dir/settings/user_settings.json" "$stamp" << 'CHEZMOI_FILES_MERGE' || echo "windows-push: could not merge the Files settings; user_settings.json is unchanged" >&2
+import glob
+import json
+import os
+import shutil
+import sys
+
+keys_path, dest, stamp = sys.argv[1:]
+with open(keys_path, encoding="utf-8") as f:
+    keys = json.load(f)
+try:
+    with open(dest, encoding="utf-8-sig") as f:
+        live = json.load(f)
+except FileNotFoundError:
+    live = {}
+except json.JSONDecodeError as e:
+    sys.exit(f"windows-push: {dest} is not valid JSON ({e})")
+
+missing = object()
+changed = [key for key, value in keys.items() if live.get(key, missing) != value]
+if not changed:
+    sys.exit(0)
+
+if os.path.exists(dest) and not glob.glob(glob.escape(dest) + ".chezmoi-backup-*"):
+    backup = f"{dest}.chezmoi-backup-{stamp}"
+    shutil.copy2(dest, backup)
+    print(f"windows-push: kept the previous {dest} as {os.path.basename(backup)}", file=sys.stderr)
+
+live.update(keys)
+os.makedirs(os.path.dirname(dest), exist_ok=True)
+# Written beside the file and renamed over it, as Files saves its own changes,
+# so its file watcher never reads a half-written file. CRLF, as Files writes.
+tmp = f"{dest}.chezmoi-{os.getpid()}.tmp"
+try:
+    with open(tmp, "w", encoding="utf-8", newline="\r\n") as f:
+        json.dump(live, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, dest)
+finally:
+    if os.path.exists(tmp):
+        os.remove(tmp)
+print(f"windows-push: set {', '.join(changed)} in {dest}")
+CHEZMOI_FILES_MERGE
+else
+  echo "windows-push: $files_dir does not exist (Files not installed or not run yet?), skipping its settings" >&2
+fi
+rm -f "$files_keys"
 
 # ---- setup.ps1 and its mise pins (%USERPROFILE%) ----
 # A native-Windows apply is what would put these in the Windows home. On a host
