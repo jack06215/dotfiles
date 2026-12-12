@@ -43,7 +43,8 @@ moment. A lone tap thus sends nothing else, and Left Alt does not open the menu
 bar of an app. The time is `hold-ms` in `kanata.kbd`.
 
 K3 needs a Windows input language hotkey: Ctrl + Shift + 1 for English
-(United States). See [step S1](../autohotkey/README.md#set-by-hand-once).
+(United States). `setup.ps1` sets it (see
+[step S1](../autohotkey/README.md#windows-settings)).
 
 ## Why not the Interception driver
 
@@ -58,10 +59,10 @@ keyboard, so AutoHotkey stops it while the HHKB is connected.
 
 ## Install
 
-1. In an admin terminal: `choco install kanata`.
-   [`install.ps1`](../powershell/chocolatey/install.ps1) installs it too.
-2. From WSL2: `chezmoi apply`.
-3. Do the steps in [`../autohotkey/README.md`](../autohotkey/README.md#install).
+Do the steps in [`../autohotkey/README.md`](../autohotkey/README.md#install).
+`setup.ps1` installs Kanata from the Chocolatey manifest
+([`install.ps1`](../powershell/chocolatey/install.ps1)), and AutoHotkey starts
+it.
 
 The Chocolatey package copies the release zips and extracts nothing, so
 `kanata` is not on `PATH`. `keyboard.ahk` takes the tray build,

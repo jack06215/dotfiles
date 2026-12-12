@@ -44,18 +44,24 @@ Kanata README).
 
 ## Install
 
-1. In an admin terminal: `choco install autohotkey.portable kanata`.
-   [`install.ps1`](../powershell/chocolatey/install.ps1) installs both too.
-2. From WSL2: `chezmoi apply`.
-3. Do the steps in [Set by hand once](#set-by-hand-once).
-4. Sign out and sign in, or run the Startup shortcut once.
+1. Run `chezmoi apply` (from WSL2 on a host that applies from there). It
+   copies `keyboard.ahk`, `kanata.kbd` and `setup.ps1` to the Windows home.
+2. In an admin PowerShell 7, run `pwsh -File ~/setup.ps1`. It installs
+   AutoHotkey and Kanata from the Chocolatey manifest, and makes the two
+   [Windows settings](#windows-settings).
+3. Sign out and sign in.
 
-## Set by hand once
+## Windows settings
 
-| ID | Step |
-| --- | --- |
-| S1 | Settings → Time & language → Typing → Advanced keyboard settings → Input language hot keys. Set "Switch to English (United States)" to Ctrl + Shift + 1. Without this hotkey, the app gets Ctrl + Shift + 1: Esc in WezTerm types `!`, and Claude Code opens its shell command mode. |
-| S2 | Make a shortcut in the Startup folder (`shell:startup`). Its target is `"C:\ProgramData\chocolatey\lib\autohotkey.portable\tools\AutoHotkey.exe" "C:\Users\<you>\.config\autohotkey\keyboard.ahk"`. The portable package registers no `.ahk` file type, so the shortcut names the exe. Write the full path: Windows does not expand `%USERPROFILE%` in a shortcut's arguments, and AutoHotkey then says that the script is not found. |
+The "Setting up the keyboard" section of
+[`setup.ps1`](../../executable_setup.ps1) makes these settings. Each one
+takes effect at the next sign-in. A rerun changes nothing that is already
+set.
+
+| ID | Setting | To make it by hand |
+| --- | --- | --- |
+| S1 | Ctrl + Shift + 1 selects English (United States). Without this hotkey, the app gets Ctrl + Shift + 1: Esc in WezTerm types `!`, and Claude Code opens its shell command mode. | Settings → Time & language → Typing → Advanced keyboard settings → Input language hot keys → "Switch to English (United States)". |
+| S2 | `keyboard_ahk.lnk` in the Startup folder (`shell:startup`) runs `AutoHotkey.exe` with the full path of `keyboard.ahk`. The portable package registers no `.ahk` file type, and Windows does not expand `%USERPROFILE%` in a shortcut's arguments. | Make a shortcut with the target `"C:\ProgramData\chocolatey\lib\autohotkey.portable\tools\AutoHotkey.exe" "C:\Users\<you>\.config\autohotkey\keyboard.ahk"`. |
 
 ## Change a rule
 
