@@ -531,12 +531,27 @@ function Install-MinGW {
     }
 }
 
+# On a host in lookups.deferToWSL (.chezmoidata/lookups.toml), the WSL side
+# applies the dotfiles, and a native apply stops in the defer-to-wsl script with
+# exit 1. This asks chezmoi the same lookup that script makes, so the two agree.
+# The template goes through stdin because PowerShell 7.2 strips the embedded
+# double quotes from a native command argument.
+function Test-DefersToWSL {
+    $lookup = '{{ includeTemplate "lookup" (dict "chezmoi" .chezmoi "table" .lookups.deferToWSL.table "default" .lookups.deferToWSL.default) }}'
+    $answer = $lookup | & chezmoi execute-template 2>$null
+    return $LASTEXITCODE -eq 0 -and "$answer".Trim() -eq 'true'
+}
+
 # run_onchange_ scripts that found a tool missing on the first apply render
 # differently once it is installed, so a second apply is what runs them. This is
 # also what copies dot_config/powershell into Documents\PowerShell.
 function Invoke-ChezmoiApply {
     if (-not (Test-CommandExists chezmoi)) {
         Add-Failure 'chezmoi apply (chezmoi is not installed; it comes from the Chocolatey manifest)'
+        return
+    }
+    if (Test-DefersToWSL) {
+        Write-Host 'chezmoi: this machine is applied from inside WSL2; skipping. Run "chezmoi apply" in WSL.'
         return
     }
     & chezmoi apply
