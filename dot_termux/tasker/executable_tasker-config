@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Prints the Tasker configuration that `chezmoi apply` built last. The
+# "Dotfiles: Apply Config" Task runs this through Termux:Tasker and loads the
+# output from %stdout. The file is in Termux's private storage, so another app
+# can make Tasker load it again but cannot change what Tasker loads.
+set -euo pipefail
+
+readonly CONFIG="${HOME}/.local/state/tasker/config.xml"
+
+cat "${CONFIG}"

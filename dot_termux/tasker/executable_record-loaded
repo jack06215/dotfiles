@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Records the version of the configuration that Tasker has loaded. The
+# "Dotfiles: Report Loaded" Task runs this through Termux:Tasker with the
+# version that its configuration carries, and run_after_sync-tasker waits for
+# that version. The code runs from the monorepo worktree that
+# run_after_sync-tasker keeps on master.
+set -euo pipefail
+
+readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+readonly STATE_FILE="${HOME}/.local/state/tasker/loaded-version"
+readonly PYTHON="/data/data/com.termux/files/usr/bin/python3"
+
+cd "${WORKTREE}"
+exec "${PYTHON}" -m packages.tasker.record_loaded \
+  --state-file "${STATE_FILE}" "$@"

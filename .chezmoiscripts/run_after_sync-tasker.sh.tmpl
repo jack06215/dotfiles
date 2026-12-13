@@ -1,0 +1,145 @@
+{{- /*
+  Termux only: loads the Tasker configuration in tasker/projects into Tasker,
+  so that it works as soon as `chezmoi apply` ends. tasker/README.md
+  describes the design and the first-time setup.
+
+  1. Moves a worktree of the monorepo to the newest origin/master. The
+     launchers in ~/.termux/tasker run packages/tasker from that worktree, so
+     a branch checked out in the main clone never changes what Tasker runs.
+  2. Builds the configuration into ~/.local/state/tasker/config.xml with
+     packages/tasker/build_config. A build error fails the apply.
+  3. Stops when Tasker has already reported this version.
+  4. Posts the dotfiles.tasker.APPLY notification through Termux:API. Tasker
+     backs up its configuration, reads the new one from
+     ~/.termux/tasker/tasker-config and loads it with Import Data, which
+     replaces the whole configuration. The script then posts
+     dotfiles.tasker.PING until the new configuration reports its version
+     through ~/.termux/tasker/record-loaded.
+
+  The Profiles wait for notifications that Termux:API owns, so another app
+  cannot trigger them by posting a notification with the same title.
+
+  run_after_ and not run_onchange_after_: a new master in the monorepo can
+  change the configuration with no change in this repo, and a load that
+  Tasker did not report must be tried again on the next apply.
+*/ -}}
+{{ if eq .chezmoi.os "android" -}}
+#!/bin/bash
+set -euo pipefail
+
+readonly MONOREPO={{ includeTemplate "monorepoDir" . | quote }}
+readonly PROJECTS_DIR={{ joinPath .chezmoi.sourceDir "tasker/projects" | quote }}
+readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+readonly STATE_DIR="${HOME}/.local/state/tasker"
+readonly SHARED="/storage/emulated/0"
+readonly APPLY_ID="dotfiles-tasker-apply"
+readonly PING_ID="dotfiles-tasker-ping"
+readonly PING_ATTEMPTS=10
+readonly PING_INTERVAL_SECONDS=3
+
+log() {
+  echo "sync-tasker: $*" >&2
+}
+
+# Moves the worktree to the newest origin/master, and makes it the first time.
+# A failed fetch keeps the worktree where it is, so an apply works offline.
+update_worktree() {
+  if ! git -C "${MONOREPO}" fetch --quiet origin master; then
+    log "could not fetch the monorepo's master; using the worktree as it is"
+  fi
+  if [[ -e "${WORKTREE}/.git" ]]; then
+    git -C "${WORKTREE}" switch --quiet --detach origin/master
+  else
+    mkdir -p "${WORKTREE%/*}"
+    git -C "${MONOREPO}" worktree add --quiet --detach \
+      "${WORKTREE}" origin/master
+  fi
+}
+
+# Outputs:
+#   The version of the configuration.
+build_config() {
+  local -a projects=("${PROJECTS_DIR}"/*.prj.xml)
+  cd "${WORKTREE}"
+  python3 -m packages.tasker.build_config \
+    --output "${STATE_DIR}/config.xml" "${projects[@]}"
+}
+
+loaded_version() {
+  cat "${STATE_DIR}/loaded-version" 2> /dev/null || true
+}
+
+# Posts a notification for a Profile of the configuration. termux-api commands
+# wait for the Termux:API app, so a timeout keeps a stuck app from blocking
+# the apply.
+# Arguments:
+#   Notification id, title, text.
+post() {
+  timeout 10 termux-notification-remove "$1" || true
+  timeout 10 termux-notification --id "$1" --title "$2" --content "$3" || true
+}
+
+remove_notifications() {
+  timeout 10 termux-notification-remove "${APPLY_ID}" || true
+  timeout 10 termux-notification-remove "${PING_ID}" || true
+}
+
+# Arguments:
+#   The version to wait for.
+# Returns:
+#   0 when Tasker reports the version, 1 when it does not.
+wait_for_load() {
+  local attempt
+  for ((attempt = 1; attempt <= PING_ATTEMPTS; attempt++)); do
+    sleep "${PING_INTERVAL_SECONDS}"
+    if [[ "$(loaded_version)" == "$1" ]]; then
+      return 0
+    fi
+    post "${PING_ID}" dotfiles.tasker.PING "$1"
+  done
+  [[ "$(loaded_version)" == "$1" ]]
+}
+
+print_first_time_steps() {
+  cat >&2 << EOF
+sync-tasker: Tasker did not report configuration $1.
+If Tasker has never loaded a configuration from this repo:
+  1. In Tasker, long-press the project tab bar, choose Import Project, and
+     pick Dotfiles.prj.xml, which this script put in ${SHARED}/Tasker/projects.
+  2. Give Tasker the "Run commands in Termux environment" permission, in
+     Android's settings for Tasker, under Permissions.
+  3. Give Tasker notification access, and let Termux:API post notifications.
+  4. Run chezmoi apply again. Tasker then replaces its whole configuration
+     with the one from this repo, after it saves the old one to
+     ${SHARED}/Tasker/dotfiles/before-apply.xml.
+EOF
+}
+
+main() {
+  if [[ ! -d "${MONOREPO}/.git" ]]; then
+    log "no monorepo clone at ${MONOREPO}, so Tasker is not updated"
+    return 0
+  fi
+  update_worktree
+  local version
+  version="$(build_config)"
+  if [[ "$(loaded_version)" == "${version}" ]]; then
+    return 0
+  fi
+
+  log "loading configuration ${version} into Tasker"
+  # Data Backup writes before-apply.xml into this folder. Tasker's help does
+  # not say whether the action makes a folder that is missing.
+  mkdir -p "${SHARED}/Tasker/dotfiles"
+  post "${APPLY_ID}" dotfiles.tasker.APPLY "${version}"
+  if wait_for_load "${version}"; then
+    log "Tasker loaded configuration ${version}"
+  else
+    cp "${PROJECTS_DIR}/Dotfiles.prj.xml" "${SHARED}/Tasker/projects/"
+    print_first_time_steps "${version}"
+  fi
+  remove_notifications
+}
+
+main "$@"
+{{ end -}}
