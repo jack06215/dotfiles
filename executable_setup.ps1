@@ -79,6 +79,12 @@ $INPUT_LANGUAGE_HOTKEYS = @(
 # winget packages, for tools Chocolatey has no package for. Kept in the same
 # order as dot_config/powershell/winget/packages.json.
 $WINGET_MANIFEST = Join-Path $CONFIG_HOME 'powershell\winget\packages.json'
+# winget refuses to install a portable package (a bare .exe such as carapace or
+# gum, not an installer) in the user scope from an elevated process, and exits
+# with 0x8A15007D. setup.ps1 is always elevated because Chocolatey requires it.
+# A machine-scope install of the same package goes under %ProgramFiles%\WinGet
+# and works from an elevated process.
+$WINGET_ELEVATED_USER_SCOPE = -1978335107
 $CHOCO_INSTALL = Join-Path $CONFIG_HOME 'powershell\chocolatey\install.ps1'
 
 # Steps that failed but did not stop the run; reported at the end.
@@ -259,10 +265,14 @@ function Install-WingetPackages {
             continue
         }
 
-        Invoke-Step -Title "winget: installing $id" -Command @(
+        $install = @(
             'winget', 'install', '--id', $id, '--exact', '--silent',
             '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'
         )
+        Invoke-Step -Title "winget: installing $id" -Command $install
+        if ($LASTEXITCODE -eq $WINGET_ELEVATED_USER_SCOPE) {
+            Invoke-Step -Title "winget: installing $id for all users" -Command ($install + @('--scope', 'machine'))
+        }
         if ($LASTEXITCODE -ne 0) {
             Add-Failure "winget install $id (exit $LASTEXITCODE)"
         }
