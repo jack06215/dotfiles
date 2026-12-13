@@ -5,7 +5,9 @@
   Firefox, Windows Terminal, PowerToys and Files all run on Windows, read their
   config from C:\Users\<user>, and cannot follow a symlink into the WSL
   filesystem - so a normal `chezmoi apply` inside WSL never reached them.
-  setup.ps1 and the files it reads are copied the same way.
+  setup.ps1 and the files it reads are copied the same way, and so are the
+  monorepo's Windows scripts (packages/win32) and the packages/common modules
+  they can import.
   .chezmoiignore keeps these sources out of the Linux home on WSL2.
 
   Each file's rendered content is embedded below, so chezmoi reruns this
@@ -282,6 +284,51 @@ rm -f "$files_keys"
 push {{ joinPath $win "setup.ps1" | quote }} << 'CHEZMOI_WINDOWS_PUSH'
 {{ include "executable_setup.ps1" }}
 CHEZMOI_WINDOWS_PUSH
+
+# ---- monorepo packages/win32 and packages/common (%USERPROFILE%\myscripts) ----
+# packages/win32 holds the scripts that run on the Windows Python (python314 in
+# packages.config), because they call Windows APIs that WSL2 cannot reach. They
+# can import packages/common. The monorepo owns both, and its
+# packages/win32/README.md gives the rules for a script there.
+#
+# The copies keep the monorepo layout under myscripts\packages, so that
+# `from packages.common... import ...` works on Windows unchanged. MyModule's
+# Invoke-Win32Script runs a script as a module with myscripts on PYTHONPATH.
+# The test_*.py files stay out, because they need the monorepo's venv.
+#
+# A copy whose source the monorepo has since deleted is deleted too, but only
+# while it is still exactly what this script wrote: the push state file proves
+# that. A file that someone else put under myscripts\packages, or edited there,
+# stays. Without a monorepo checkout, this section copies and deletes nothing.
+{{- $monorepo := includeTemplate "monorepoDir" . }}
+{{- if stat (joinPath $monorepo "packages/win32") }}
+{{-   $monorepoPy := list }}
+{{-   range list "common" "win32" }}
+{{-     range glob (joinPath $monorepo "packages" . "*.py") }}
+{{-       if not (hasPrefix "test_" (base .)) }}
+{{-         $monorepoPy = append $monorepoPy (trimPrefix (printf "%s/" $monorepo) .) }}
+{{-       end }}
+{{-     end }}
+{{-   end }}
+{{-   range $monorepoPy }}
+push {{ joinPath $win "myscripts" . | quote }} << 'CHEZMOI_WINDOWS_PUSH'
+{{ include (joinPath $monorepo .) }}
+CHEZMOI_WINDOWS_PUSH
+{{-   end }}
+declare -A monorepo_py=({{ range $monorepoPy }} [{{ . | quote }}]=1{{ end }} )
+myscripts={{ joinPath $win "myscripts" | quote }}
+while IFS= read -r -d '' copy; do
+  [[ -n "${monorepo_py[${copy#"$myscripts/"}]-}" ]] && continue
+  state_file="$state_dir/$(printf '%s' "$copy" | sha256sum | cut -c1-32)"
+  [[ -f "$state_file" ]] || continue
+  if [[ "$(sha256sum < "$copy" | cut -d' ' -f1)" == "$(cat "$state_file")" ]]; then
+    rm -f -- "$copy" "$state_file"
+    echo "windows-push: removed $copy, which the monorepo no longer has"
+  else
+    echo "windows-push: kept $copy: the monorepo no longer has it, but it was edited on Windows" >&2
+  fi
+done < <(find "$myscripts/packages" -name '*.py' -type f -print0 2> /dev/null)
+{{- end }}
 
 # ---- PowerShell 7 (%USERPROFILE%\Documents\PowerShell) ----
 # pwsh reads $PROFILE and its per-user PSModulePath entry only from
