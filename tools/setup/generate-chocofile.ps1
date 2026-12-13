@@ -141,6 +141,9 @@ function Write-Manifest {
       generate-chocofile.ps1 run.
     - Terminal tools that report on Windows itself (bottom, winfetch). Their
       WSL2 counterparts see only the Linux VM.
+    - python314, for scripts that must run on Windows itself, such as
+      Get-CurrentKeyboardName in MyModule, which calls `python`. Python for
+      development comes from .tool-versions in WSL2.
     - The Flutter toolchain: fvm, git, vscode, claude-code and openjdk.
       Flutter mobile development stays on Windows, where the Android emulator
       and USB-connected phones are available. Without Android Studio, Flutter
