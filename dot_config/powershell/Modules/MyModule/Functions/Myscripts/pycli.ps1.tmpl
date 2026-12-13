@@ -1,0 +1,97 @@
+{{- /* pycli for PowerShell: runs the monorepo's CLI (packages.cli) inside WSL2,
+       the command that pycli.zsh.tmpl runs in zsh, plus one function per
+       subcommand.
+
+       Only a render from WSL2 knows the distro, the monorepo checkout and its
+       venv. So the working copy is the one that the push from WSL2
+       (run_onchange_after_push-windows-configs.sh.tmpl) writes. A native
+       Windows apply, or a WSL2 machine without the monorepo or its venv, gets
+       a pycli that only says so, and no per-subcommand functions.
+
+       `and` stops at its first empty argument, so on native Windows nothing
+       after $distro is evaluated. */ -}}
+{{- $distro := "" -}}
+{{- $repo := "" -}}
+{{- $venv := "" -}}
+{{- if .myComputer.isWSL2 -}}
+{{-   $distro = .wsl.distro -}}
+{{-   $repo = includeTemplate "monorepoDir" . -}}
+{{-   $venv = .pypoetry.zshPythonDir -}}
+{{- end -}}
+{{- $python := joinPath $venv "bin/python" -}}
+{{- if and $distro $venv (stat (joinPath $repo "packages/cli.py")) (stat $python) -}}
+function pycli {
+    <#
+        .SYNOPSIS
+        Run the monorepo's CLI (packages.cli) in WSL2, as pycli does in zsh.
+
+        .DESCRIPTION
+        Bare, pycli lists every subcommand with its description. `pycli
+        <subcommand> ...` runs one. Each subcommand also has a function of its
+        own name, so `md2docx notes.md` is `pycli md2docx notes.md`.
+
+        The command runs in the {{ $distro }} distro with the monorepo's venv,
+        in the current folder, so relative paths work. An argument that is a
+        whole Windows drive path, such as C:\Users\me\notes.md, is changed to
+        its /mnt/c/... form first. A drive path inside a longer argument, such
+        as --out=C:\x, is not.
+
+        .EXAMPLE
+        pycli md2docx notes.md
+    #>
+    # @() keeps a single argument an array. Splatting a lone string passes each
+    # of its characters as an argument.
+    $wslArgs = @(foreach ($arg in $args) {
+            if ($arg -is [string] -and $arg -match '^([A-Za-z]):[\\/](.*)$') {
+                '/mnt/{0}/{1}' -f $Matches[1].ToLowerInvariant(), ($Matches[2] -replace '\\', '/')
+            }
+            else {
+                $arg
+            }
+        })
+
+    # PowerShell starts wsl.exe in the current folder, and WSL2 starts the
+    # command in the matching /mnt path.
+    #
+    # --exec passes each argument to zsh unchanged, with no shell in between to
+    # parse it again. zsh reads ~/.zshenv, which puts Homebrew on PATH for the
+    # tools that a subcommand runs, such as gh and git. The script has no double
+    # quotes, because PowerShell 7.2 passes them to wsl.exe unescaped. zsh does
+    # not split an unquoted $@, but it drops an empty argument.
+    $script = 'venv=$1 repo=$2; shift 2; export VIRTUAL_ENV=$venv PYTHONPATH=$repo PATH=$venv/bin:$PATH; exec $venv/bin/python -P -m packages.cli $@'
+
+    # The tools write UTF-8. When their output goes into a PowerShell pipeline,
+    # PowerShell decodes it with [Console]::OutputEncoding, which is the
+    # console code page (932 on a Japanese Windows), so non-ASCII text breaks.
+    $consoleEncoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    try {
+        wsl.exe -d {{ $distro | squote }} --exec zsh -c $script pycli {{ $venv | squote }} {{ $repo | squote }} @wslArgs
+    }
+    finally {
+        [Console]::OutputEncoding = $consoleEncoding
+    }
+}
+{{- /* Paths go in as positional args so sh never parses them again. */}}
+{{-   $names := output "sh" "-c" "cd \"$1\" && exec \"$2\" -m packages.cli --list" "sh" $repo $python }}
+{{-   "\n" }}
+{{- /* The names become PowerShell source: skip anything that is not a plain
+       function name (test_cli.py in the monorepo asserts none are). */}}
+{{-   range $names | trim | splitList "\n" }}
+{{-     if regexMatch "^[a-z][a-z0-9_]*$" . }}
+function {{ . }} { pycli {{ . }} @args }
+{{-     end }}
+{{-   end }}
+{{ else -}}
+function pycli {
+    <#
+        .SYNOPSIS
+        Run the monorepo's CLI in WSL2. Not available in this copy.
+
+        .DESCRIPTION
+        pycli runs inside WSL2, so only `chezmoi apply` in WSL2, on a machine
+        with the monorepo and its venv, writes a working copy of it.
+    #>
+    Write-Error 'pycli: not available. Run "chezmoi apply" in WSL2 on a machine that has the monorepo and its venv ("uv sync" in the monorepo).'
+}
+{{ end -}}

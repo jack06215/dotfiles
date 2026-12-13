@@ -4,7 +4,7 @@
 # Installs packages.config, the manifest next to this file, with Chocolatey,
 # then runs `choco upgrade all`. ~/setup.ps1 calls this script for its
 # Chocolatey section. Run it alone to apply a manifest edit without the
-# winget, mise, module and font sections:
+# winget, keyboard, module and font sections:
 #
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1
 #   pwsh -File ~/.config/powershell/chocolatey/install.ps1 -IgnoreChecksums
@@ -102,19 +102,52 @@ Stop-GitDaemons
 
 $failures = [System.Collections.Generic.List[string]]::new()
 
-$chocoArgs = @('install', $manifest, '--yes', '--no-progress')
-if ($IgnoreChecksums) { $chocoArgs += '--ignore-checksums' }
+# Without --ignore-package-exit-codes, choco exits with the exit code of a
+# package's own installer. A package that only asks for a restart (3010) then
+# reads as a failure, and the same 3010 can come back when other packages
+# failed. With it, choco exits 1 only when a package failed. choco still lists
+# the packages that need a restart in its own output.
+$commonArgs = @('--yes', '--no-progress', '--ignore-package-exit-codes')
+
+$installArgs = @('install', $manifest) + $commonArgs
+if ($IgnoreChecksums) { $installArgs += '--ignore-checksums' }
 
 # choco exits non-zero when any single package fails, so this is recorded
 # rather than thrown - the rest of the manifest still installed.
-& choco @chocoArgs
+& choco @installArgs
 if ($LASTEXITCODE -ne 0) {
     $failures.Add("choco install $manifest (exit $LASTEXITCODE)")
 }
 
+# Packages that `choco upgrade all` skips. They are still installed from the
+# manifest, and choco still upgrades one when a package that depends on it
+# needs a newer version.
+#   dart-sdk: the fvm package compiles fvm.exe with dart-sdk when it installs,
+#   and requires the exact dart-sdk version that it compiles with. An upgrade
+#   of dart-sdk alone conflicts with that requirement, so it fails on every run.
+#   The rest: apps that update themselves. choco compares only its own package
+#   version, not the version of the app, so an upgrade downloads and runs the
+#   full installer again for an app that is already current. 1password, discord
+#   and vscode are wrappers that pin one exact version of the package that runs
+#   the installer (1password8, discord.install, vscode.install). Both names are
+#   here, because `upgrade all` upgrades each one on its own.
+$upgradeExceptions = @(
+    'dart-sdk'
+    '1password', '1password8'
+    'claude'
+    'discord', 'discord.install'
+    'docker-desktop'
+    'Firefox'
+    'slack'
+    'spotify'
+    'steam'
+    'vscode', 'vscode.install'
+)
+
 # The equivalent of `brew upgrade`: the manifest pins nothing, so this is
 # what actually moves installed packages forward on a rerun.
-& choco upgrade all --yes --no-progress
+$upgradeArgs = @('upgrade', 'all', "--except=$($upgradeExceptions -join ',')") + $commonArgs
+& choco @upgradeArgs
 if ($LASTEXITCODE -ne 0) {
     $failures.Add("choco upgrade all (exit $LASTEXITCODE)")
 }

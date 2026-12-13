@@ -73,10 +73,11 @@ if (Get-Command starship -ErrorAction Ignore) {
 if (Get-Command zoxide -ErrorAction Ignore) {
     Invoke-Expression (& { (zoxide init --cmd cd powershell | Out-String) })
 }
-# mise stands in for asdf here: asdf is a bash program and does not run on
-# native Windows, while mise reads the same ~/.tool-versions. Needs pwsh 7.2+.
-if (Get-Command mise -ErrorAction Ignore) {
-    (& mise activate pwsh) | Out-String | Invoke-Expression
+# CARAPACE_BRIDGES stays unset, unlike in carapace.zsh. Windows has no zsh or
+# fish, and the `bash` on PATH is C:\Windows\System32\bash.exe, which starts
+# WSL, so a bridge would complete Windows commands from Linux.
+if (Get-Command carapace -ErrorAction Ignore) {
+    carapace _carapace powershell | Out-String | Invoke-Expression
 }
 $env:SHELL = "pwsh"
 
@@ -85,13 +86,6 @@ Set-Alias g goto
 Set-Alias pbcopy Set-Clipboard
 Set-Alias pbpaste Get-Clipboard
 Set-Alias -Name su -Value admin
-Set-Alias lg lazygit
-
-# The bazel pickers, under the names alias.zsh gives them on the other side, so
-# the muscle memory carries. The functions live in MyModule\Functions\Bazel.
-Set-Alias bzlrun Invoke-Bzlrun
-Set-Alias bzltest Invoke-Bzltest
-Set-Alias bzlbuild Invoke-Bzlbuild
 
 # fman from functions.zsh, which lives in MyModule\Functions\Utility.
 Set-Alias fman Invoke-FuzzyHelp
@@ -103,11 +97,18 @@ if (Get-Module PSReadLine) {
         # PSFzf's chords are set after EditMode Vi so they land on top of the vi
         # keymap rather than under it.
         if (Get-Module PSFzf) {
-            Set-PsFzfOption `
-                -EnableTabCompletion `
-                -PSReadlineChordReverseHistory 'Ctrl+r' `
-                -PSReadlineChordProvider 'Ctrl+t' `
-                -PSReadlineChordSetLocation 'Alt+c'
+            $psFzfOptions = @{
+                EnableTabCompletion        = $true
+                PSReadlineChordProvider    = 'Ctrl+t'
+                PSReadlineChordSetLocation = 'Alt+c'
+            }
+            # atuin takes Ctrl+R at the end of this file. Only a machine
+            # without atuin keeps PSFzf's history search, as in fzf.zsh.
+            if (-not (Get-Command atuin -ErrorAction Ignore)) {
+                $psFzfOptions.PSReadlineChordReverseHistory = 'Ctrl+r'
+            }
+            Set-PsFzfOption @psFzfOptions
+            Remove-Variable psFzfOptions
         }
         Set-PSReadLineOption -PredictionSource HistoryAndPlugin
         Set-PSReadLineOption -MaximumHistoryCount 10000
@@ -122,4 +123,11 @@ if (Get-Module PSReadLine) {
         }
     }
     Remove-Variable vimCommand
+}
+
+# atuin binds Ctrl+R and the Up arrow to its history search, as atuin.zsh does.
+# This runs after the block above because Set-PSReadLineOption -EditMode resets
+# every key binding, atuin's included.
+if ((Get-Command atuin -ErrorAction Ignore) -and (Get-Module PSReadLine)) {
+    atuin init powershell | Out-String | Invoke-Expression
 }

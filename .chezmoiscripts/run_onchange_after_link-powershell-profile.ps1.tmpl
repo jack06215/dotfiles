@@ -79,4 +79,20 @@ foreach ($file in Get-ChildItem -LiteralPath $sourceDir -Recurse -File) {
 }
 
 Write-Host "powershell: copied $copied files into $destDir"
+
+# The copy above only adds files, and MyModule.psm1 loads every .ps1 under
+# Functions. So a file deleted from dot_config/powershell keeps loading until
+# this deletes its copy. .chezmoidata/powershell.toml lists them.
+$retiredPaths = @(
+{{- range .powershellRetired }}
+    {{ . | squote }}
+{{- end }}
+)
+foreach ($relative in $retiredPaths) {
+    $target = Join-Path $destDir $relative
+    if (Test-Path -LiteralPath $target) {
+        Remove-Item -LiteralPath $target -Recurse -Force
+        Write-Host "powershell: removed $target"
+    }
+}
 {{- end -}}

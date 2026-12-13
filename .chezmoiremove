@@ -19,6 +19,12 @@
 .config/powershell/Modules/MyModule/Functions/Network/Resources/IANA_ServiceName_and_TransportProtocolPortNumber_Registry.xml
 .config/powershell/Modules/MyModule/Functions/Network/Resources/IEEE_Standards_Registration_Authority.csv
 
+# Files gone from dot_config/powershell. .chezmoidata/powershell.toml lists
+# them, and says why the copy in ~/.config has to go as well.
+{{- range .powershellRetired }}
+.config/powershell/{{ . }}
+{{- end }}
+
 # Poetry's global config was deployed under the wrong name, where Poetry never
 # looked; it is .config/pypoetry now.
 .config/pyproject

@@ -1,0 +1,23 @@
+# Paths that dot_config/powershell used to hold and no longer does, relative to
+# that directory. Plain data, read on every apply: no `chezmoi init` needed
+# after an edit here.
+#
+# Deleting a file from the source does not delete its deployed copies. A stale
+# copy under MyModule\Functions still matters, because MyModule.psm1 loads
+# every .ps1 there, so each shell keeps defining its functions. Three places
+# read this list to delete the copies:
+# - .chezmoiremove deletes the one in ~/.config/powershell on a native Windows
+#   apply. run_onchange_after_link-powershell-profile.ps1 copies that whole
+#   directory into Documents\PowerShell, so a copy left there comes back.
+# - run_onchange_after_link-powershell-profile.ps1 deletes the one in
+#   Documents\PowerShell on a native Windows apply.
+# - run_onchange_after_push-windows-configs.sh deletes the one in
+#   Documents\PowerShell from WSL2.
+#
+# List only paths that this repo alone writes. Documents\PowerShell also holds
+# the gallery modules that setup.ps1 installs and the files that MyModule's
+# -UpdateList downloads, and each apply deletes a listed path again.
+powershellRetired = [
+  # The Bazel pickers (bzlrun, bzltest, bzlbuild). Bazel runs in WSL2 only.
+  "Modules/MyModule/Functions/Bazel",
+]
