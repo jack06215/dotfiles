@@ -19,6 +19,7 @@ dbt-core<1.12
 fastapi
 httpie
 llm
+maptasker
 polyfactory
 pre-commit
 python-dotenv
