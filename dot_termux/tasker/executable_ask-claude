@@ -1,0 +1,16 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Prints Claude's answer to the question on stdin, for the "Claude: Ask" Task,
+# which shows it in a Flash. The code runs from the monorepo worktree that
+# run_after_sync-tasker keeps on master, with the worktree's venv, because
+# Termux's python3 does not have the Claude Agent SDK.
+set -euo pipefail
+
+readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+
+# Termux:Tasker runs this without a login shell, so dot_zshenv.tmpl has not
+# set CLAUDE_CONFIG_DIR, and Claude Code keeps its sign-in in that folder.
+# The default repeats the one in dot_zshenv.tmpl: change both together.
+export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/claude}"
+
+cd "${WORKTREE}"
+exec .venv/bin/python -m packages.tasker.ask_claude "$@"

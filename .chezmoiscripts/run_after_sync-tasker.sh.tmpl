@@ -6,13 +6,15 @@
   1. Moves a worktree of the monorepo to the newest origin/master. The
      launchers in ~/.termux/tasker run packages/tasker from that worktree, so
      a branch checked out in the main clone never changes what Tasker runs.
-  2. Builds the configuration into Tasker/dotfiles/config.xml in shared
+  2. Syncs the worktree's .venv with the monorepo's `tasker` dependency
+     group, for the launchers whose module needs a package from PyPI.
+  3. Builds the configuration into Tasker/dotfiles/config.xml in shared
      storage with packages/tasker/build_config. A build error fails the
      apply.
-  3. Posts the dotfiles.tasker.PING notification, and stops when the running
+  4. Posts the dotfiles.tasker.PING notification, and stops when the running
      configuration answers with this version through
      ~/.termux/tasker/record-loaded.
-  4. Otherwise, prints how to load config.xml with Tasker's Restore.
+  5. Otherwise, prints how to load config.xml with Tasker's Restore.
 
   The script does not load the configuration itself. Tasker's Import Data
   action changes only the configuration that runs: Tasker does not save it,
@@ -55,6 +57,25 @@ update_worktree() {
     mkdir -p "${WORKTREE%/*}"
     git -C "${MONOREPO}" worktree add --quiet --detach \
       "${WORKTREE}" origin/master
+  fi
+}
+
+# Syncs the worktree's .venv with the monorepo's `tasker` dependency group. It
+# runs on the patched glibc Python that the monorepo's tools/termux/setup.sh
+# made, whose path is in the main clone's .python-version: uv accepts only
+# Android wheels for Termux's python3. A failed sync leaves the venv as it is
+# and does not fail the apply, so an apply works offline. A launcher whose
+# module needs a package that the venv lacks then fails on its own.
+sync_venv() {
+  local python
+  if ! python="$(cat "${MONOREPO}/.python-version" 2> /dev/null)"; then
+    log "no .python-version in ${MONOREPO}, so the Tasker venv is not" \
+      "synced; run tools/termux/setup.sh there"
+    return 0
+  fi
+  if ! uv sync --quiet --project "${WORKTREE}" --locked --only-group tasker \
+    --python "${python}"; then
+    log "could not sync the Tasker venv; using it as it is"
   fi
 }
 
@@ -130,6 +151,7 @@ main() {
     return 0
   fi
   update_worktree
+  sync_venv
   local version running
   version="$(build_config)"
   trap remove_ping EXIT

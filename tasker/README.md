@@ -25,6 +25,13 @@ from a worktree of the monorepo at `~/.local/share/tasker/monorepo`, which
 each apply moves to the newest `master`. So a change to the Python code only
 needs `chezmoi apply`, with no Restore.
 
+Most launchers run Termux's `python3`. A module that needs a package from
+PyPI, such as `ask_claude` with the Claude Agent SDK, runs with the
+worktree's `.venv` instead. Each apply syncs that venv with the monorepo's
+`tasker` dependency group, on the patched glibc Python that the monorepo's
+`tools/termux/setup.sh` makes. A failed sync is not an error: the apply goes
+on, and only the launchers that use the venv can fail.
+
 Keys and other secrets never go in this folder, because the repo is public
 and the configuration goes to shared storage. Keep them in Termux's private
 storage, and let the script that needs them read them. `build_config`
@@ -36,6 +43,7 @@ refuses global variables and email addresses.
 | --- | --- | --- |
 | Dotfiles | 9001-9099 | `Dotfiles: Ping` reports which configuration Tasker runs, for `chezmoi apply`. |
 | Phone | 9101-9199 | `Phone: Status` shows the battery, the free storage, and the monorepo commit and configuration that ran. It has no Profile: run it from the Tasks tab, or from a Tasker shortcut on the home screen. |
+| Claude | 9201-9299 | `Claude: Ask`, a sample of the Claude Agent SDK, sends a fixed question to Claude and shows the answer in a Flash. The question is the stdin of its Termux:Tasker action. Claude signs in with the account of Claude Code in Termux. It has no Profile. |
 
 Each Project takes its own block of Profile and Task ids, because
 `build_config` refuses an id that two Projects use.
@@ -44,9 +52,12 @@ Each Project takes its own block of Profile and Task ids, because
 
 1. When the Task needs code, add a module with tests to the monorepo's
    `packages/tasker/`, and open a PR there. The module can import
-   `packages.common`.
+   `packages.common`. A package from PyPI goes in the `tasker` dependency
+   group of the monorepo's `pyproject.toml`.
 2. Add a launcher to `dot_termux/tasker/`, such as `executable_phone-status`.
-   It changes to the worktree and runs `python3 -m packages.tasker.<module>`.
+   It changes to the worktree and runs `python3 -m packages.tasker.<module>`,
+   or `.venv/bin/python` in place of `python3` when the module needs the
+   `tasker` group, as `executable_ask-claude` does.
 3. Add the Task to a project file in `tasker/projects/`: a Termux:Tasker
    action that runs the launcher and waits for the result, then actions that
    use `%stdout`. Copy the action formats from a project file that has them.
