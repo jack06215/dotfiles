@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Prints the phone's status for the "Phone: Status" Task, which shows the
+# output in a Flash. The code runs from the monorepo worktree that
+# run_after_sync-tasker keeps on master.
+set -euo pipefail
+
+readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+readonly PYTHON="/data/data/com.termux/files/usr/bin/python3"
+
+cd "${WORKTREE}"
+exec "${PYTHON}" -m packages.tasker.phone_status "$@"
