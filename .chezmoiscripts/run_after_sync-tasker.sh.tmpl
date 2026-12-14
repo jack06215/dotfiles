@@ -8,20 +8,23 @@
      a branch checked out in the main clone never changes what Tasker runs.
   2. Builds the configuration into ~/.local/state/tasker/config.xml with
      packages/tasker/build_config. A build error fails the apply.
-  3. Stops when Tasker has already reported this version.
+  3. Posts the dotfiles.tasker.PING notification, and stops when the live
+     configuration answers with this version through
+     ~/.termux/tasker/record-loaded. The version that Tasker reported last
+     time does not show what is live: when the Tasker app is open during a
+     load, Tasker writes the app's older copy back when you leave the app.
   4. Posts the dotfiles.tasker.APPLY notification through Termux:API. Tasker
      backs up its configuration, reads the new one from
      ~/.termux/tasker/tasker-config and loads it with Import Data, which
-     replaces the whole configuration. The script then posts
-     dotfiles.tasker.PING until the new configuration reports its version
-     through ~/.termux/tasker/record-loaded.
+     replaces all Projects, Profiles, Tasks and Scenes. The script then posts
+     dotfiles.tasker.PING until the new configuration answers.
 
   The Profiles wait for notifications that Termux:API owns, so another app
   cannot trigger them by posting a notification with the same title.
 
   run_after_ and not run_onchange_after_: a new master in the monorepo can
-  change the configuration with no change in this repo, and a load that
-  Tasker did not report must be tried again on the next apply.
+  change the configuration with no change in this repo, and the live
+  configuration can go back to an older one with no change anywhere.
 */ -}}
 {{ if eq .chezmoi.os "android" -}}
 #!/bin/bash
@@ -34,7 +37,8 @@ readonly STATE_DIR="${HOME}/.local/state/tasker"
 readonly SHARED="/storage/emulated/0"
 readonly APPLY_ID="dotfiles-tasker-apply"
 readonly PING_ID="dotfiles-tasker-ping"
-readonly PING_ATTEMPTS=10
+readonly CHECK_PINGS=3
+readonly LOAD_PINGS=10
 readonly PING_INTERVAL_SECONDS=3
 
 log() {
@@ -84,20 +88,28 @@ remove_notifications() {
   timeout 10 termux-notification-remove "${PING_ID}" || true
 }
 
+# Posts dotfiles.tasker.PING until the live configuration answers with the
+# version. It removes the last answer first, so that only an answer to these
+# pings counts.
 # Arguments:
 #   The version to wait for.
+#   The number of pings to post.
 # Returns:
-#   0 when Tasker reports the version, 1 when it does not.
-wait_for_load() {
-  local attempt
-  for ((attempt = 1; attempt <= PING_ATTEMPTS; attempt++)); do
-    sleep "${PING_INTERVAL_SECONDS}"
-    if [[ "$(loaded_version)" == "$1" ]]; then
-      return 0
-    fi
+#   0 when the live configuration answers with the version, 1 when it does
+#   not.
+wait_for_version() {
+  local ping second
+  rm -f "${STATE_DIR}/loaded-version"
+  for ((ping = 1; ping <= $2; ping++)); do
     post "${PING_ID}" dotfiles.tasker.PING "$1"
+    for ((second = 1; second <= PING_INTERVAL_SECONDS; second++)); do
+      sleep 1
+      if [[ "$(loaded_version)" == "$1" ]]; then
+        return 0
+      fi
+    done
   done
-  [[ "$(loaded_version)" == "$1" ]]
+  return 1
 }
 
 print_first_time_steps() {
@@ -109,9 +121,9 @@ If Tasker has never loaded a configuration from this repo:
   2. Give Tasker the "Run commands in Termux environment" permission, in
      Android's settings for Tasker, under Permissions.
   3. Give Tasker notification access, and let Termux:API post notifications.
-  4. Run chezmoi apply again. Tasker then replaces its whole configuration
-     with the one from this repo, after it saves the old one to
-     ${SHARED}/Tasker/dotfiles/before-apply.xml.
+  4. Close the Tasker app, and run chezmoi apply again. Tasker then replaces
+     its whole configuration with the one from this repo, after it saves the
+     old one to ${SHARED}/Tasker/dotfiles/before-apply.xml.
 EOF
 }
 
@@ -123,7 +135,8 @@ main() {
   update_worktree
   local version
   version="$(build_config)"
-  if [[ "$(loaded_version)" == "${version}" ]]; then
+  trap remove_notifications EXIT
+  if wait_for_version "${version}" "${CHECK_PINGS}"; then
     return 0
   fi
 
@@ -132,13 +145,12 @@ main() {
   # not say whether the action makes a folder that is missing.
   mkdir -p "${SHARED}/Tasker/dotfiles"
   post "${APPLY_ID}" dotfiles.tasker.APPLY "${version}"
-  if wait_for_load "${version}"; then
+  if wait_for_version "${version}" "${LOAD_PINGS}"; then
     log "Tasker loaded configuration ${version}"
   else
     cp "${PROJECTS_DIR}/Dotfiles.prj.xml" "${SHARED}/Tasker/projects/"
     print_first_time_steps "${version}"
   fi
-  remove_notifications
 }
 
 main "$@"
