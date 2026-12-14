@@ -1,30 +1,30 @@
 {{- /*
-  Termux only: loads the Tasker configuration in tasker/projects into Tasker,
-  so that it works as soon as `chezmoi apply` ends. tasker/README.md
-  describes the design and the first-time setup.
+  Termux only: builds the Tasker configuration in tasker/projects, and tells
+  you when Tasker runs a different one. tasker/README.md describes the design
+  and the first-time setup.
 
   1. Moves a worktree of the monorepo to the newest origin/master. The
      launchers in ~/.termux/tasker run packages/tasker from that worktree, so
      a branch checked out in the main clone never changes what Tasker runs.
-  2. Builds the configuration into ~/.local/state/tasker/config.xml with
-     packages/tasker/build_config. A build error fails the apply.
-  3. Posts the dotfiles.tasker.PING notification, and stops when the live
+  2. Builds the configuration into Tasker/dotfiles/config.xml in shared
+     storage with packages/tasker/build_config. A build error fails the
+     apply.
+  3. Posts the dotfiles.tasker.PING notification, and stops when the running
      configuration answers with this version through
-     ~/.termux/tasker/record-loaded. The version that Tasker reported last
-     time does not show what is live: when the Tasker app is open during a
-     load, Tasker writes the app's older copy back when you leave the app.
-  4. Posts the dotfiles.tasker.APPLY notification through Termux:API. Tasker
-     backs up its configuration, reads the new one from
-     ~/.termux/tasker/tasker-config and loads it with Import Data, which
-     replaces all Projects, Profiles, Tasks and Scenes. The script then posts
-     dotfiles.tasker.PING until the new configuration answers.
+     ~/.termux/tasker/record-loaded.
+  4. Otherwise, prints how to load config.xml with Tasker's Restore.
 
-  The Profiles wait for notifications that Termux:API owns, so another app
-  cannot trigger them by posting a notification with the same title.
+  The script does not load the configuration itself. Tasker's Import Data
+  action changes only the configuration that runs: Tasker does not save it,
+  so a restart of Tasker loses it, and the Tasker app does not show it. A
+  Restore in the Tasker app saves it.
+
+  The Ping Profile waits for notifications that Termux:API owns, so another
+  app cannot trigger it by posting a notification with the same title.
 
   run_after_ and not run_onchange_after_: a new master in the monorepo can
-  change the configuration with no change in this repo, and the live
-  configuration can go back to an older one with no change anywhere.
+  change the configuration with no change in this repo, and Tasker can go
+  back to an older configuration with no change anywhere.
 */ -}}
 {{ if eq .chezmoi.os "android" -}}
 #!/bin/bash
@@ -34,11 +34,9 @@ readonly MONOREPO={{ includeTemplate "monorepoDir" . | quote }}
 readonly PROJECTS_DIR={{ joinPath .chezmoi.sourceDir "tasker/projects" | quote }}
 readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
 readonly STATE_DIR="${HOME}/.local/state/tasker"
-readonly SHARED="/storage/emulated/0"
-readonly APPLY_ID="dotfiles-tasker-apply"
+readonly CONFIG="/storage/emulated/0/Tasker/dotfiles/config.xml"
 readonly PING_ID="dotfiles-tasker-ping"
-readonly CHECK_PINGS=3
-readonly LOAD_PINGS=10
+readonly PINGS=3
 readonly PING_INTERVAL_SECONDS=3
 
 log() {
@@ -64,48 +62,41 @@ update_worktree() {
 #   The version of the configuration.
 build_config() {
   local -a projects=("${PROJECTS_DIR}"/*.prj.xml)
+  mkdir -p "${CONFIG%/*}"
   cd "${WORKTREE}"
-  python3 -m packages.tasker.build_config \
-    --output "${STATE_DIR}/config.xml" "${projects[@]}"
+  python3 -m packages.tasker.build_config --output "${CONFIG}" "${projects[@]}"
 }
 
 loaded_version() {
   cat "${STATE_DIR}/loaded-version" 2> /dev/null || true
 }
 
-# Posts a notification for a Profile of the configuration. termux-api commands
-# wait for the Termux:API app, so a timeout keeps a stuck app from blocking
-# the apply.
-# Arguments:
-#   Notification id, title, text.
-post() {
-  timeout 10 termux-notification-remove "$1" || true
-  timeout 10 termux-notification --id "$1" --title "$2" --content "$3" || true
-}
-
-remove_notifications() {
-  timeout 10 termux-notification-remove "${APPLY_ID}" || true
+remove_ping() {
   timeout 10 termux-notification-remove "${PING_ID}" || true
 }
 
-# Posts dotfiles.tasker.PING until the live configuration answers with the
-# version. It removes the last answer first, so that only an answer to these
-# pings counts.
+# Posts dotfiles.tasker.PING until the running configuration answers. It
+# removes the last answer first, so that only an answer to these pings counts.
+# termux-api commands wait for the Termux:API app, so a timeout keeps a stuck
+# app from blocking the apply.
 # Arguments:
 #   The version to wait for.
-#   The number of pings to post.
 # Returns:
-#   0 when the live configuration answers with the version, 1 when it does
-#   not.
+#   0 when the running configuration answers with the version, 1 when it
+#   answers with another version or does not answer.
 wait_for_version() {
-  local ping second
+  local ping second answer
   rm -f "${STATE_DIR}/loaded-version"
-  for ((ping = 1; ping <= $2; ping++)); do
-    post "${PING_ID}" dotfiles.tasker.PING "$1"
+  for ((ping = 1; ping <= PINGS; ping++)); do
+    remove_ping
+    timeout 10 termux-notification --id "${PING_ID}" \
+      --title dotfiles.tasker.PING --content "$1" || true
     for ((second = 1; second <= PING_INTERVAL_SECONDS; second++)); do
       sleep 1
-      if [[ "$(loaded_version)" == "$1" ]]; then
-        return 0
+      answer="$(loaded_version)"
+      if [[ -n "${answer}" ]]; then
+        [[ "${answer}" == "$1" ]]
+        return
       fi
     done
   done
@@ -114,16 +105,22 @@ wait_for_version() {
 
 print_first_time_steps() {
   cat >&2 << EOF
-sync-tasker: Tasker did not report configuration $1.
-If Tasker has never loaded a configuration from this repo:
-  1. In Tasker, long-press the project tab bar, choose Import Project, and
-     pick Dotfiles.prj.xml, which this script put in ${SHARED}/Tasker/projects.
-  2. Give Tasker the "Run commands in Termux environment" permission, in
+sync-tasker: Tasker did not answer. If this phone's Tasker has never run a
+configuration from this repo:
+  1. Give Tasker the "Run commands in Termux environment" permission, in
      Android's settings for Tasker, under Permissions.
-  3. Give Tasker notification access, and let Termux:API post notifications.
-  4. Close the Tasker app, and run chezmoi apply again. Tasker then replaces
-     its whole configuration with the one from this repo, after it saves the
-     old one to ${SHARED}/Tasker/dotfiles/before-apply.xml.
+  2. Give Tasker notification access, and let Termux:API post notifications.
+EOF
+}
+
+# Arguments:
+#   The version to load.
+print_restore_steps() {
+  cat >&2 << EOF
+sync-tasker: to run configuration $1, open Tasker, choose Menu > Data >
+Restore, and pick ${CONFIG}.
+This replaces Tasker's whole configuration, and Tasker saves it. Then run
+chezmoi apply again to check.
 EOF
 }
 
@@ -133,24 +130,20 @@ main() {
     return 0
   fi
   update_worktree
-  local version
+  local version running
   version="$(build_config)"
-  trap remove_notifications EXIT
-  if wait_for_version "${version}" "${CHECK_PINGS}"; then
+  trap remove_ping EXIT
+  if wait_for_version "${version}"; then
     return 0
   fi
 
-  log "loading configuration ${version} into Tasker"
-  # Data Backup writes before-apply.xml into this folder. Tasker's help does
-  # not say whether the action makes a folder that is missing.
-  mkdir -p "${SHARED}/Tasker/dotfiles"
-  post "${APPLY_ID}" dotfiles.tasker.APPLY "${version}"
-  if wait_for_version "${version}" "${LOAD_PINGS}"; then
-    log "Tasker loaded configuration ${version}"
+  running="$(loaded_version)"
+  if [[ -n "${running}" ]]; then
+    log "Tasker runs configuration ${running}, not ${version}."
   else
-    cp "${PROJECTS_DIR}/Dotfiles.prj.xml" "${SHARED}/Tasker/projects/"
-    print_first_time_steps "${version}"
+    print_first_time_steps
   fi
+  print_restore_steps "${version}"
 }
 
 main "$@"
