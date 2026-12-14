@@ -17,7 +17,7 @@ next `chezmoi apply` sees this and loads again.
 | `tasker/projects/*.prj.xml` | One Tasker project export per Project, with its Profiles, Tasks and Scenes. |
 | `dot_termux/tasker/` | The scripts that Tasker runs through Termux:Tasker, installed to `~/.termux/tasker/`. Termux:Tasker runs only scripts in that folder. |
 | `.chezmoiscripts/run_after_sync-tasker.sh.tmpl` | Builds the configuration and loads it into Tasker. |
-| monorepo `packages/tasker/` | The Python code: `build_config` merges the projects, and `record_loaded` records which configuration Tasker has loaded. |
+| monorepo `packages/tasker/` | The Python code. `build_config` merges the projects, `record_loaded` records which configuration Tasker has loaded, and the other modules do the work of Tasks. |
 
 Tasker keeps triggers, dialogs and prompts. Logic goes in scripts, which the
 Tasker Task calls. A script in `~/.termux/tasker/` that runs Python runs it
@@ -28,6 +28,40 @@ Keys and other secrets never go in this folder, because the repo is public
 and Tasker writes its configuration to shared storage in every backup. Keep
 them in Termux's private storage, and let the script that needs them read
 them. `build_config` refuses global variables and email addresses.
+
+## Projects
+
+| Project | Ids | What it does |
+| --- | --- | --- |
+| Dotfiles | 9001-9099 | Loads the configuration on `chezmoi apply`. |
+| Phone | 9101-9199 | `Phone: Status` shows the battery, the free storage, and the monorepo commit and configuration that ran. It has no Profile: run it from the Tasks tab, or from a Tasker shortcut on the home screen. |
+
+Each Project takes its own block of Profile and Task ids, because
+`build_config` refuses an id that two Projects use.
+
+## Add a Task
+
+1. When the Task needs code, add a module with tests to the monorepo's
+   `packages/tasker/`, and open a PR there. The module can import
+   `packages.common`.
+2. Add a launcher to `dot_termux/tasker/`, such as `executable_phone-status`.
+   It changes to the worktree and runs `python3 -m packages.tasker.<module>`.
+3. Add the Task to a project file in `tasker/projects/`: a Termux:Tasker
+   action that runs the launcher and waits for the result, then actions that
+   use `%stdout`. Copy the action formats from a project file that has them.
+   Write `@@CONFIG_VERSION@@` where the Task needs the configuration's
+   version.
+4. Check the build, and let Map-Tasker read it:
+
+   ```sh
+   cd ~/workspace/jack06215/monorepo
+   python3 -m packages.tasker.build_config --output "${TMPDIR}/config.xml" \
+     ~/workspace/jack06215/dotfiles/tasker/projects/*.prj.xml
+   maptasker -healthcheck -file "${TMPDIR}/config.xml"
+   ```
+
+5. Merge the monorepo PR first, because the worktree follows its `master`.
+   Then merge the PR here, close the Tasker app, and run `chezmoi apply`.
 
 ## How a load works
 
