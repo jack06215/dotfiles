@@ -68,3 +68,8 @@
 generate-brewfile.sh
 generate-chocofile.ps1
 export-powertoys-settings.py
+
+# Tasker loads its configuration with its own Restore, which saves it. The
+# tasker-config launcher printed the configuration for the Import Data action,
+# which changed only the running configuration, so a restart of Tasker lost it.
+.termux/tasker/tasker-config
