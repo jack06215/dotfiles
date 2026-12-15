@@ -1,4 +1,5 @@
-# Claude Code syncs claude.ai account skills here through the ~/.config/claude/skills symlink
+# Claude Code synced claude.ai account skills here while ~/.config/claude/skills was one symlink to
+# this folder. Now they go into ~/.config/claude/skills itself; these lines keep the old copies out of git.
 skills/synced/
 skills/.trash/
 .book/

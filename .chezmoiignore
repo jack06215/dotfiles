@@ -58,8 +58,9 @@ tasker
 tasker/**
 
 # Claude Code skills live at the repo root so they stay easy to edit and share.
-# They reach ~/.config/claude/skills through the symlink_skills.tmpl link, so
-# chezmoi must not also splat a copy of them into ~/skills.
+# They reach ~/.config/claude/skills through a link for each skill in
+# dot_config/claude/skills, so chezmoi must not also splat a copy of them into
+# ~/skills.
 skills
 skills/**
 
@@ -207,7 +208,8 @@ Library/**
 # the ui extension. sgu.yml lists the phone folders that sgu backs up to a USB
 # drive.
 # .config/mise disables the .tool-versions tools whose mise builds cannot run
-# on Android.
+# on Android. The claude-demo-night skill answers questions from the
+# phone-media catalog, which only the phone has.
 {{ if ne .chezmoi.os "android" }}
 .config/mise
 .config/mise/**
@@ -223,6 +225,7 @@ bin/**
 .local/bin/share
 .local/bin/duckdb-ui
 .config/claude/termux-notify.sh
+.config/claude/skills/claude-demo-night
 {{ end }}
 
 # Not wanted on the WSL2 box: local Whisper transcription (whisper-mic,

@@ -36,7 +36,7 @@ chezmoi は、ソースディレクトリのファイルを、名前の規則に
 | `dot_` | 名前の先頭を `.` にする | `dot_zshenv.tmpl` は `~/.zshenv` になる |
 | `private_` | グループとその他のユーザーの権限を外す | `dot_config/private_atuin/` |
 | `executable_` | 実行権限を付ける | `dot_local/bin/executable_zshfn` |
-| `symlink_` | 通常のファイルの代わりにシンボリックリンクを作る | `dot_config/claude/symlink_skills.tmpl` |
+| `symlink_` | 通常のファイルの代わりにシンボリックリンクを作る | `dot_config/claude/skills/symlink_research.tmpl` |
 | `run_` | 配置せずに、スクリプトとして実行する（第2章） | `.chezmoiscripts/` の各ファイル |
 | 末尾の `.tmpl` | 中身をテンプレートとして展開してから配置する | `dot_config/git/config.tmpl` |
 
