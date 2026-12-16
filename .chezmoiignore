@@ -205,7 +205,8 @@ Library/**
 # the `share` command, ~/.local/bin/share, which opens Android's share sheet.
 # termux-notify.sh is the Claude Code hook that only the Termux settings call.
 # duckdb-ui runs the glibc build of DuckDB, because Termux's build cannot load
-# the ui extension. sgu.yml lists the phone folders that sgu backs up to a USB
+# the ui extension. lightpanda runs the glibc build of the Lightpanda browser,
+# which publishes no Android build. sgu.yml lists the phone folders that sgu backs up to a USB
 # drive.
 # .config/mise disables the .tool-versions tools whose mise builds cannot run
 # on Android. The claude-demo-night skill answers questions from the
@@ -224,6 +225,7 @@ bin/**
 .config/zsh/src/termux_share.zsh
 .local/bin/share
 .local/bin/duckdb-ui
+.local/bin/lightpanda
 .config/claude/termux-notify.sh
 .config/claude/skills/claude-demo-night
 {{ end }}
