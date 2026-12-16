@@ -7,6 +7,10 @@
 
 : "${SHARE_INBOX:=$HOME/storage/shared/Documents/inbox.md}"
 typeset -g _share_state=$HOME/.cache/termux-share
+# The monorepo worktree that run_after_sync-tasker keeps on master. Helpers run
+# its Python modules from there with Termux's python3, as the Tasker launchers
+# do, so that a branch checked out in the main clone does not change them.
+typeset -g _share_monorepo=$HOME/.local/share/tasker/monorepo
 
 # share [<file>]
 #
@@ -247,6 +251,50 @@ share_pdf_summary() {
   } always {
     rm -rf -- "$tmp"
   }
+}
+
+# share_is_paypay_csv <file>
+#
+# Returns 0 if <file> is a PayPay transaction history CSV. It returns 1 while
+# the worktree has no packages/moneyforward, so the menu leaves the item out.
+share_is_paypay_csv() {
+  _share_split_paypay_csv check "$1" 2>/dev/null
+}
+
+# share_paypay_to_moneyforward <csv>
+#
+# Sends a PayPay transaction history CSV to MoneyForward ME. MoneyForward ME
+# reads at most 100 transactions from one file, and takes the file only from
+# the share sheet. So this splits <csv> into parts of at most 100 transactions,
+# in a folder next to it, and opens the share sheet for one part at a time. It
+# waits between the parts, so that you can finish the import of one part first.
+#
+# The app that gets a part reads it through Termux:API after the share sheet
+# closes, and this script cannot know when it is done. So the parts and <csv>
+# are deleted only when you say that every part loaded. Otherwise they stay,
+# and the function prints their folder.
+share_paypay_to_moneyforward() {
+  local csv=${1:a}
+  local dir i
+  local -a parts
+  dir=$(share_free_path "${csv:r}-parts")
+  parts=("${(@f)$(_share_split_paypay_csv split "$csv" "$dir")}") || return
+  for i in {1..$#parts}; do
+    if ! gum confirm "Send part $i of $#parts to MoneyForward ME?"; then
+      print -r -- "Stopped. The parts are in $dir"
+      return 1
+    fi
+    share "$parts[i]" || return
+  done
+  if gum confirm 'Did MoneyForward ME load every part? Then delete the parts and the CSV.'; then
+    rm -- "${parts[@]}" "$csv" && rmdir -- "$dir" && print -r -- 'Deleted the parts and the CSV.'
+  else
+    print -r -- "The parts are in $dir"
+  fi
+}
+
+_share_split_paypay_csv() {
+  (cd -- "$_share_monorepo" && "$PREFIX/bin/python3" -m packages.moneyforward.split_paypay_csv "$@")
 }
 
 # share_result <format> <text> [<heading>]
