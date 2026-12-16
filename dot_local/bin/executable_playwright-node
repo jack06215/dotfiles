@@ -1,0 +1,44 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# playwright-node CLI_JS [ARGUMENTS...]: the Node.js that Playwright for Python
+# starts its driver with, on Termux. Deployed only on Termux (see
+# .chezmoiignore). termux_pre_init.zsh sets PLAYWRIGHT_NODEJS_PATH to this
+# script.
+#
+# Playwright runs `$PLAYWRIGHT_NODEJS_PATH .../playwright/driver/package/cli.js
+# ARGUMENTS...`. Termux's own node reports process.platform as "android", and
+# Playwright stops with "Unsupported platform: android". The Playwright package
+# also has a Node.js for glibc Linux at .../playwright/driver/node, which
+# reports "linux", and the glibc loader from glibc-runner can run it. This
+# script finds that Node.js next to CLI_JS, so it works for each venv.
+set -eu
+
+cli="${1:-}"
+case "$cli" in
+*/package/cli.js) ;;
+*)
+  echo "playwright-node: the first argument must be the cli.js of" \
+    "Playwright's driver, not '${cli}'" >&2
+  exit 1
+  ;;
+esac
+
+node="${cli%/package/cli.js}/node"
+if [ ! -f "$node" ]; then
+  echo "playwright-node: ${node} not found; this Playwright package has" \
+    "no Node.js for Linux" >&2
+  exit 1
+fi
+
+prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+glibc_ld="${prefix}/glibc/bin/ld.so"
+if [ ! -x "$glibc_ld" ]; then
+  echo "playwright-node: ${glibc_ld} not found; install it with:" \
+    "pkg install glibc-repo && pkg install glibc-runner" >&2
+  exit 1
+fi
+
+# Termux preloads its bionic libtermux-exec, which the glibc loader cannot
+# load. grun also removes it, but grun passes its arguments unquoted, which
+# splits an argument with spaces, such as a path, into several arguments.
+unset LD_PRELOAD
+exec "$glibc_ld" "$node" "$@"
