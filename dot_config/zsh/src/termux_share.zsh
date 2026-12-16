@@ -11,6 +11,9 @@ typeset -g _share_state=$HOME/.cache/termux-share
 # its Python modules from there with Termux's python3, as the Tasker launchers
 # do, so that a branch checked out in the main clone does not change them.
 typeset -g _share_monorepo=$HOME/.local/share/tasker/monorepo
+# The rows of PayPay CSVs that MoneyForward ME loaded. See
+# share_paypay_to_moneyforward.
+typeset -g _share_paypay_sent=${XDG_STATE_HOME:-$HOME/.local/state}/moneyforward/paypay-sent.txt
 
 # share [<file>]
 #
@@ -265,32 +268,67 @@ share_is_paypay_csv() {
 #
 # Sends a PayPay transaction history CSV to MoneyForward ME. MoneyForward ME
 # reads at most 100 transactions from one file, and takes the file only from
-# the share sheet. So this splits <csv> into parts of at most 100 transactions,
-# in a folder next to it, and opens the share sheet for one part at a time. It
-# waits between the parts, so that you can finish the import of one part first.
+# the share sheet. So this splits <csv> into parts of at most 100 rows, in a
+# folder next to it, and opens the share sheet for one part at a time.
+#
+# MoneyForward ME can save a row twice when it reads it twice. So after each
+# part you say whether it loaded, and a part that loaded is recorded in
+# $_share_paypay_sent. The split leaves out the rows recorded there, so an
+# export that overlaps one you sent, or a second run on the same export, sends
+# only the new rows.
 #
 # The app that gets a part reads it through Termux:API after the share sheet
-# closes, and this script cannot know when it is done. So the parts and <csv>
-# are deleted only when you say that every part loaded. Otherwise they stay,
-# and the function prints their folder.
+# closes, so a part is deleted only after you answer for it. <csv> is deleted
+# when every part loaded. If you stop, run the menu on <csv> again to send the
+# rest.
 share_paypay_to_moneyforward() {
   local csv=${1:a}
-  local dir i
+  local dir choice i=1
   local -a parts
   dir=$(share_free_path "${csv:r}-parts")
-  parts=("${(@f)$(_share_split_paypay_csv split "$csv" "$dir")}") || return
-  for i in {1..$#parts}; do
-    if ! gum confirm "Send part $i of $#parts to MoneyForward ME?"; then
-      print -r -- "Stopped. The parts are in $dir"
-      return 1
-    fi
-    share "$parts[i]" || return
-  done
-  if gum confirm 'Did MoneyForward ME load every part? Then delete the parts and the CSV.'; then
-    rm -- "${parts[@]}" "$csv" && rmdir -- "$dir" && print -r -- 'Deleted the parts and the CSV.'
-  else
-    print -r -- "The parts are in $dir"
+  # Unquoted, so that no output gives no parts instead of one empty part.
+  parts=(${(f)"$(_share_split_paypay_csv split --sent-file "$_share_paypay_sent" "$csv" "$dir")"}) || return
+  if ((!$#parts)); then
+    rm -- "$csv" && print -r -- 'Deleted the CSV.'
+    return
   fi
+  if gum confirm 'Send them to MoneyForward ME, one part at a time?'; then
+    while ((i <= $#parts)); do
+      share "$parts[i]" || break
+      choice=$(gum choose 'It loaded' 'Send it again' 'Stop' \
+        --header="Part $i of $#parts: pick MoneyForward ME in the share sheet, not Termux. After it saves the rows:") \
+        || choice=Stop
+      case $choice in
+        'It loaded')
+          _share_paypay_record "$parts[i]" || break
+          ((i++))
+          ;;
+        'Send it again') ;;
+        *) break ;;
+      esac
+    done
+  fi
+  rm -- "${parts[@]}" && rmdir -- "$dir"
+  if ((i > $#parts)); then
+    rm -- "$csv" && print -r -- 'Sent every part. Deleted the CSV.'
+  else
+    print -r -- "Stopped before part $i of $#parts. To send the rest, run:"
+    print -r -- "  ~/bin/termux-file-editor ${(q)csv}"
+    return 1
+  fi
+}
+
+# share_paypay_mark_sent <csv>
+#
+# Records every row of a PayPay CSV in $_share_paypay_sent without sending it,
+# for an export that MoneyForward ME already has, so that later splits leave
+# its rows out.
+share_paypay_mark_sent() {
+  _share_paypay_record "${1:a}"
+}
+
+_share_paypay_record() {
+  _share_split_paypay_csv record --sent-file "$_share_paypay_sent" "$1"
 }
 
 _share_split_paypay_csv() {
