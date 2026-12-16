@@ -1,0 +1,15 @@
+{{- /*
+    claudeSkillLink: the target of a symlink in ~/.config/claude/skills. It is
+    a relative path to the folder of the same name in skills/ at the
+    repository root, so a skill edit takes effect without chezmoi apply.
+
+    Each skill has its own link, not one link for the whole skills/ folder,
+    so that .chezmoiignore can leave out a skill on some machines.
+
+    Argument: the template's own `.`. The link's name comes from
+    .chezmoi.targetFile.
+
+    Usage, as the whole of dot_config/claude/skills/symlink_<skill>.tmpl:
+      {{ includeTemplate "claudeSkillLink" . }}
+*/ -}}
+../../../{{ trimPrefix (printf "%s/" .chezmoi.destDir) .chezmoi.sourceDir }}/skills/{{ base .chezmoi.targetFile }}

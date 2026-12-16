@@ -11,7 +11,7 @@ folder, so Claude Code reads it instead of `~/.claude`.
 | [`executable_termux-notify.sh`](executable_termux-notify.sh) | Termux only. The hook that posts an Android notification when Claude Code waits for you. |
 | [`agents/`](agents/) | Subagents: `bazel-verify`, `cpp-explore`, `deep-reflector`, `insight-documenter` and `instruction-reflector`. |
 | [`output-styles/`](output-styles/) | Output styles. `stop-being-nice` makes Claude a blunt advisor that challenges plans and assumptions. To select it, type `/output-style stop-being-nice`. |
-| [`symlink_skills.tmpl`](symlink_skills.tmpl) | Makes `~/.config/claude/skills` a relative symlink to [`skills/`](../../skills/) at the repository root. A skill edit takes effect without `chezmoi apply`. |
+| [`skills/`](skills/) | One relative symlink for each skill, to its folder in [`skills/`](../../skills/) at the repository root. A skill edit takes effect without `chezmoi apply`. A new skill needs a `symlink_<skill>.tmpl` here, a copy of any other one. [`.chezmoiignore`](../../.chezmoiignore) leaves out the Termux-only skill `claude-demo-night` on the other machines. |
 
 ## What the settings template changes for each machine
 
