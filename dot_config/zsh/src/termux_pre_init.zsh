@@ -12,3 +12,8 @@ export UV_LINK_MODE=copy
 # Python's webbrowser module registers no browser on Android, so a Python tool
 # that opens a URL does nothing unless $BROWSER names one. gh reads it too.
 export BROWSER=termux-open-url
+
+# Playwright for Python cannot start its driver with Termux's node, which
+# reports the platform "android". playwright-node runs the package's own glibc
+# Node.js instead.
+export PLAYWRIGHT_NODEJS_PATH="${XDG_BIN_HOME:-$HOME/.local/bin}/playwright-node"
