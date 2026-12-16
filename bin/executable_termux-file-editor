@@ -10,8 +10,9 @@
 # ~/downloads is in Termux's private storage, which other apps cannot read,
 # and nothing else deletes files from it. So the actions that use up the copy
 # delete it after they succeed: copy, add to the inbox, add the torrent, move,
-# shrink, and the Claude actions, which then offer to share their result. Edit
-# and view keep it.
+# shrink, and the Claude actions, which then offer to share their result.
+# Sending a PayPay CSV to MoneyForward ME deletes it only when you say that
+# every part loaded. Edit and view keep it.
 #
 # Termux closes the session as soon as the script exits with status 0, as
 # termux-url-opener explains. So an action whose message you must read ends
@@ -30,6 +31,8 @@ fi
 # PDF can be all ASCII, which file reports as text.
 if [[ ! -s $file || $(file -b --mime-encoding -- "$file") != binary ]] \
   && [[ $mime != application/pdf ]]; then
+  # Not only *.csv: the name that PayPay gives the export is not known.
+  share_is_paypay_csv "$file" && choices+=('Send to MoneyForward ME in parts')
   choices+=("Edit in ${EDITOR:-nvim}" 'Copy the text' 'Add the text to the inbox')
   (($+commands[claude])) && choices+=('Translate with Claude' 'Proofread with Claude')
   [[ $file == *.(md|markdown) ]] && (($+commands[glow])) && choices+=('View with glow')
@@ -60,6 +63,7 @@ case $choice in
     share_result text "$result"
     ;;
   'View with glow') glow -p -- "$file" ;;
+  'Send to MoneyForward ME in parts') share_paypay_to_moneyforward "$file"; share_pause ;;
   'Read the text with Claude')
     result=$(share_image_text "$file") || exit 1
     rm -- "$file"
