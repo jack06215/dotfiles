@@ -1,0 +1,67 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# lightpanda [COMMAND] [ARGUMENTS...]: the Lightpanda headless browser on
+# Termux. Deployed only on Termux (see .chezmoiignore). The arguments go to
+# Lightpanda, for example `lightpanda fetch --dump markdown URL`.
+#
+# Lightpanda publishes no Android build. Its Linux arm64 build links only glibc,
+# and the glibc loader from glibc-runner can run it.
+#
+# There is no Termux package to match, so the script pins the release. Set
+# LIGHTPANDA_VERSION to use a different release. The first run of a version
+# downloads that build to $XDG_DATA_HOME/lightpanda/<version>/lightpanda. It
+# does not go in ~/.local/bin, because this script has that name there.
+set -eu
+
+version="${LIGHTPANDA_VERSION:-1.0.9}"
+
+prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+glibc_ld="${prefix}/glibc/bin/ld.so"
+if [ ! -x "$glibc_ld" ]; then
+  echo "lightpanda: ${glibc_ld} not found; install it with:" \
+    "pkg install glibc-repo && pkg install glibc-runner" >&2
+  exit 1
+fi
+
+browser="${XDG_DATA_HOME:-${HOME}/.local/share}/lightpanda/${version}/lightpanda"
+if [ ! -x "$browser" ]; then
+  url="https://github.com/lightpanda-io/browser/releases/download/${version}/lightpanda-aarch64-linux"
+  echo "lightpanda: downloading Lightpanda ${version} from ${url}" >&2
+  mkdir -p "${browser%/*}"
+  partial="${browser}.partial"
+  if ! curl -fL --progress-bar -o "$partial" "$url"; then
+    rm -f "$partial"
+    exit 1
+  fi
+  chmod 755 "$partial"
+  mv "$partial" "$browser"
+fi
+
+# Lightpanda runs `serve` when it gets no command. The wrapper names it, so
+# that the case below gives the server the CA certificates too.
+if [ "$#" -eq 0 ]; then
+  set -- serve
+fi
+
+# Lightpanda looks for CA certificates only in Linux folders such as
+# /etc/ssl/certs, and no environment variable names another file. Android has
+# none of these folders, so every HTTPS page fails with PeerFailedVerification
+# unless --ca-cert names Termux's CA file. Only the commands that load pages
+# accept --ca-cert, and only after the command name. A --ca-cert or --ca-path
+# of your own adds to this file and does not replace it.
+case "$1" in
+serve | fetch | mcp | agent | run)
+  command="$1"
+  shift
+  set -- "$command" --ca-cert "${prefix}/etc/tls/cert.pem" "$@"
+  ;;
+esac
+
+# Lightpanda sends usage telemetry unless this variable is set. It checks only
+# that the variable is set, so a value of "false" also turns telemetry off.
+export LIGHTPANDA_DISABLE_TELEMETRY=true
+
+# Termux preloads its bionic libtermux-exec, which the glibc loader cannot
+# load. grun also removes it, but grun passes its arguments unquoted, which
+# splits an argument with spaces, such as a path, into several arguments.
+unset LD_PRELOAD
+exec "$glibc_ld" "$browser" "$@"
