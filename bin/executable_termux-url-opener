@@ -50,6 +50,7 @@ if [[ $url == https://(m.|on.|)soundcloud.com/* ]] && (($+commands[scdl])); then
 fi
 choices+=('Add to the inbox')
 (($+commands[claude])) && choices+=('Summarize the page with Claude' 'Ask Claude about the page')
+(($+commands[lightpanda])) && choices+=('Share the page as Markdown')
 choices+=('Copy the link' 'Open in the browser')
 (($+commands[qrencode])) && choices+=('Show as a QR code' 'Share as a QR image')
 (($+commands[wget])) && choices+=('Download the file to Downloads')
@@ -109,6 +110,7 @@ case $choice in
     exec claude "Fetch $url and tell me in a few lines what the page says. Then answer my questions about it." \
       --allowed-tools WebFetch
     ;;
+  'Share the page as Markdown') share_page_markdown "$url" ;;
   'Copy the link') print -rn -- "$url" | pbcopy && print -r -- 'Copied.'; share_pause ;;
   'Open in the browser') termux-open-url "$url" ;;
   'Show as a QR code')
