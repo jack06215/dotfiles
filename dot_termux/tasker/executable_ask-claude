@@ -1,16 +1,49 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Prints Claude's answer to the question on stdin, for the "Claude: Ask" Task,
-# which shows it in a Flash. The code runs from the monorepo worktree that
-# run_after_sync-tasker keeps on master, with the worktree's venv, because
-# Termux's python3 does not have the Claude Agent SDK.
+# Asks Claude the question on stdin, for the "Claude: Ask" Task, and posts the
+# answer, or the reason it failed, in a notification with a Copy button. The
+# code runs from the monorepo worktree that run_after_sync-tasker keeps on
+# master, with the worktree's venv, because Termux's python3 does not have the
+# Claude Agent SDK.
 set -euo pipefail
 
 readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+readonly BIN=/data/data/com.termux/files/usr/bin
+# The Copy button runs after this script has exited, so it copies from this
+# file. Each run overwrites the file and replaces the notification, because the
+# notification id is fixed, so Copy always copies the text that the
+# notification shows. The file is not in ask_claude's working folder, because
+# that folder must stay empty.
+readonly TEXT_FILE="${HOME}/.local/state/tasker/ask-claude-notification.txt"
 
 # Termux:Tasker runs this without a login shell, so dot_zshenv.tmpl has not
 # set CLAUDE_CONFIG_DIR, and Claude Code keeps its sign-in in that folder.
 # The default repeats the one in dot_zshenv.tmpl: change both together.
 export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${XDG_CONFIG_HOME:-${HOME}/.config}/claude}"
 
+answer=$(mktemp)
+error=$(mktemp)
+trap 'rm -f "${answer}" "${error}"' EXIT
+
 cd "${WORKTREE}"
-exec .venv/bin/python -m packages.tasker.ask_claude "$@"
+status=0
+.venv/bin/python -m packages.tasker.ask_claude "$@" >"${answer}" 2>"${error}" || status=$?
+cat "${answer}"
+cat "${error}" >&2
+
+mkdir -p "${TEXT_FILE%/*}"
+if ((status == 0)); then
+  title=Claude
+  cp "${answer}" "${TEXT_FILE}"
+else
+  title="Claude: Ask failed (exit ${status})"
+  cp "${error}" "${TEXT_FILE}"
+fi
+
+# A notification action runs in dash with no PATH, so it names the full path.
+"${BIN}/termux-notification" \
+  --id ask-claude \
+  --title "${title}" \
+  --content "$(<"${TEXT_FILE}")" \
+  --button1 Copy \
+  --button1-action "${BIN}/termux-clipboard-set < '${TEXT_FILE}'"
+exit "${status}"
