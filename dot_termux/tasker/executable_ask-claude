@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Prints Claude's answer to the question on stdin, for the "Claude: Ask" Task,
-# which shows it in a Flash. The code runs from the monorepo worktree that
+# which shows it in a Text Dialog. The code runs from the monorepo worktree that
 # run_after_sync-tasker keeps on master, with the worktree's venv, because
 # Termux's python3 does not have the Claude Agent SDK.
 set -euo pipefail

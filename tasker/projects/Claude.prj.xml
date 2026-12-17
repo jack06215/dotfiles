@@ -18,7 +18,7 @@
 				<Vals sr="val" />
 			</Bundle>
 			<Str sr="arg1" ve="3">Ask Claude</Str>
-			<Str sr="arg2" ve="3">Claude can read the battery and the storage, and search the web.</Str>
+			<Str sr="arg2" ve="3">Claude answers from what it knows. It cannot use the phone or the web.</Str>
 			<Str sr="arg3" ve="3" />
 			<Int sr="arg4" val="120" />
 			<Str sr="arg5" ve="3" />
@@ -95,7 +95,7 @@ The &amp;lt;B&amp;gt;exit code&amp;lt;/B&amp;gt; of the command.0 often means su
 			<Str sr="arg3" ve="3">OK</Str>
 			<Str sr="arg4" ve="3" />
 			<Str sr="arg5" ve="3" />
-			<Int sr="arg6" val="120" />
+			<Int sr="arg6" val="0" />
 			<Int sr="arg7" val="0" />
 			<Str sr="arg8" ve="3" />
 			<Str sr="arg9" ve="3" />

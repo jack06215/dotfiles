@@ -43,7 +43,7 @@ refuses global variables and email addresses.
 | --- | --- | --- |
 | Dotfiles | 9001-9099 | `Dotfiles: Ping` reports which configuration Tasker runs, for `chezmoi apply`. |
 | Phone | 9101-9199 | `Phone: Status` shows the battery, the free storage, and the monorepo commit and configuration that ran. It has no Profile: run it from the Tasks tab, or from a Tasker shortcut on the home screen. |
-| Claude | 9201-9299 | `Claude: Ask`, a sample of the Claude Agent SDK, sends a fixed question to Claude and shows the answer in a Flash. The question is the stdin of its Termux:Tasker action. Claude signs in with the account of Claude Code in Termux. It has no Profile. |
+| Claude | 9201-9299 | `Claude: Ask`, a sample of the Claude Agent SDK, asks for a question in an Input Dialog, sends it to Claude on the stdin of its Termux:Tasker action, and shows the answer in a Text Dialog that stays open until OK. Claude answers in one turn, with no tools. Claude signs in with the account of Claude Code in Termux. It has no Profile. |
 
 Each Project takes its own block of Profile and Task ids, because
 `build_config` refuses an id that two Projects use.
