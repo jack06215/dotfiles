@@ -256,6 +256,38 @@ share_pdf_summary() {
   }
 }
 
+# share_page_markdown <url>
+#
+# Opens the share sheet for the page at <url> as a Markdown file. Lightpanda
+# runs the scripts of the page before it converts the page, so a page that
+# makes its text with JavaScript gives the text that a browser shows.
+# --fail-on-http-error stops at an error page, such as a 404, so that the error
+# page is not shared.
+#
+# The app that gets the file reads it through Termux:API after the share sheet
+# closes, so the file is deleted only after a key press. The file is in
+# $TMPDIR, which Termux empties when it exits. So a file stays there only until
+# then if you close the session without a key press.
+share_page_markdown() {
+  setopt local_options extended_glob
+  local dir name
+  # The receiving app shows the file name, and some apps save the file with it.
+  # 80 characters keep a name with multibyte letters below the 255-byte limit.
+  name=${${${${1#*://}%%[?#]*}//[^[:alnum:]._-]##/-}%%-##}
+  name=${name[1,80]:-page}.md
+  dir=$(mktemp -d -p "${TMPDIR:-$PREFIX/tmp}") || return
+  {
+    print -ru2 -- 'Lightpanda is loading the page...'
+    lightpanda fetch --dump markdown --fail-on-http-error --log-level error "$1" >"$dir/$name" \
+      || { print -ru2 -- "Lightpanda could not load the page (exit status $?)."; return 1; }
+    share "$dir/$name" || return
+    print -rn -- 'When the app has the file, press any key to delete it.'
+    read -sk1
+  } always {
+    rm -rf -- "$dir"
+  }
+}
+
 # share_is_paypay_csv <file>
 #
 # Returns 0 if <file> is a PayPay transaction history CSV. It returns 1 while
