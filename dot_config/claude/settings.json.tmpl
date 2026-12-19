@@ -8,8 +8,9 @@
 {{- end -}}
 {{- /* Termux: Claude Code runs without termux-exec (its launcher clears
        LD_PRELOAD for the glibc binary), so nothing maps the script's
-       #!/bin/bash onto Termux's bash and the exec fails. Naming the
-       interpreter lets the shell find it on PATH instead. */ -}}
+       #!/usr/bin/env bash onto Termux's env, and the exec fails: Android
+       has no /usr/bin/env. Naming the interpreter lets the shell find it on
+       PATH instead. */ -}}
 {{- $statusline := joinPath .chezmoi.homeDir ".config/claude/statusline_command.sh" -}}
 {{- if eq .chezmoi.os "android" -}}
 {{-   $statusline = printf "bash %s" $statusline -}}
