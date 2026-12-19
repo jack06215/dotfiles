@@ -1,7 +1,7 @@
 # Use zsh's $path array for dedupe and easy manipulation
 typeset -gU path
-add_path_front() { [[ -d "$1" ]] && path=("$1" $path); }
-add_path_back() { [[ -d "$1" ]] && path+=("$1"); }
+function add_path_front() { [[ -d "$1" ]] && path=("$1" $path); }
+function add_path_back() { [[ -d "$1" ]] && path+=("$1"); }
 
 add_path_front "$HOME/.local/bin"
 

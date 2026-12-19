@@ -50,7 +50,7 @@ function _bazel_spin_while() {
   # restoring if we hid it, but an abandoned query has to be stopped either
   # way - it holds the bazel lock, and the next bazel command would block on
   # it. Only the drawing below is conditional.
-  TRAPINT() {
+  function TRAPINT() {
     [[ -t 2 ]] && print -n -u2 -- $'\r\e[2K\e[?25h'
     kill "${pid}" 2> /dev/null
     return $(( 128 + 2 ))

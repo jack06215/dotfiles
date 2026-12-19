@@ -22,7 +22,7 @@ typeset -g _share_paypay_sent=${XDG_STATE_HOME:-$HOME/.local/state}/moneyforward
 # app reads the file through Termux:API, so a file in Termux's private storage
 # works too. ~/.local/bin/share runs this function for the callers that are not
 # an interactive shell.
-share() {
+function share() {
   if (($# > 1)) || { (($# == 0)) && [[ -t 0 ]]; }; then
     print -ru2 -- 'usage: share <file>, or: <command> | share'
     return 64
@@ -34,7 +34,7 @@ share() {
 #
 # Prints <path>, or, if a file is there already, <path> with the date and time
 # added before the extension.
-share_free_path() {
+function share_free_path() {
   local p=$1
   [[ -e $p ]] && p=${p:r}-$(date +%Y%m%d-%H%M%S)${${p:e}:+.${p:e}}
   print -r -- "$p"
@@ -46,7 +46,7 @@ share_free_path() {
 # The first line goes on the bullet and the other lines are indented under it,
 # so a multi-line entry stays one item. The default path is on shared storage,
 # so that note apps and sync apps on the phone can read it.
-share_inbox_add() {
+function share_inbox_add() {
   local -a lines=("${(@f)1}")
   local line
   # Without Android's storage permission, Termux can still create and append
@@ -72,7 +72,7 @@ share_inbox_add() {
 # <command> can write the path of each file that it makes to $SHARE_OUTPUT, one
 # on each line, as share_yt_dlp does. If it makes one file, the result
 # notification gets a Share button for that file.
-share_bg() {
+function share_bg() {
   local title=$1 subject=$2
   shift 2
   local id="$(date +%Y%m%d-%H%M%S)-$RANDOM"
@@ -90,7 +90,7 @@ share_bg() {
   print -r -- "Log: $log"
 }
 
-_share_job() {
+function _share_job() {
   local id=$1 log=$2 title=$3 subject=$4
   shift 4
   local nid="termux-share-$id"
@@ -132,7 +132,7 @@ _share_job() {
 # writes, so termux-media-scan adds each finished file. The path of each file
 # also goes to $SHARE_OUTPUT, for the Share button. yt-dlp gives both of them
 # the final path, after the conversions and the renames.
-share_yt_dlp() {
+function share_yt_dlp() {
   yt-dlp --exec termux-media-scan --print-to-file after_move:filepath "$SHARE_OUTPUT" "$@"
 }
 
@@ -150,7 +150,7 @@ share_yt_dlp() {
 # then stops at the first failed track and converts none of the tracks it got.
 # So the first yt-dlp call reads the track list, and the second one downloads
 # only the chosen track from the same info, without a second extraction.
-share_youtube_subs() {
+function share_youtube_subs() {
   local tmp flag lang
   tmp=$(mktemp -d) || return
   {
@@ -180,7 +180,7 @@ share_youtube_subs() {
 # Prints the subtitles of a YouTube video as plain text, without the cue
 # numbers, the timestamps and the tags. YouTube's automatic captions repeat
 # each line in the next cue, so uniq removes the lines that repeat.
-share_youtube_transcript() {
+function share_youtube_transcript() {
   local tmp
   tmp=$(mktemp -d) || return
   {
@@ -200,7 +200,7 @@ share_youtube_transcript() {
 # Claude gets only <tools>: '' for none, Read, or WebFetch. The shared text,
 # PDFs, images and pages come from other people, and text in them must not be
 # able to make Claude run commands or read other files.
-share_claude() {
+function share_claude() {
   local -a opts=(--tools "$1")
   # In -p mode Claude cannot ask for permission, so a tool that needs it
   # fails. WebFetch needs it. Read needs it only outside the working
@@ -219,7 +219,7 @@ share_claude() {
 # copy of the image, so Read cannot reach other files (see share_claude). The
 # copy is a JPEG, which Claude reads, from any format that magick reads, such
 # as HEIC, and -auto-orient turns a photo upright.
-share_image_text() {
+function share_image_text() {
   local tmp
   tmp=$(mktemp -d) || return
   {
@@ -236,7 +236,7 @@ share_image_text() {
 # the PDF, up to 300 KB of it, which fits in Claude's context. A scan has no
 # text layer, so then Claude reads the pages as images, from a copy in a
 # temporary folder as in share_image_text. That costs more and takes longer.
-share_pdf_summary() {
+function share_pdf_summary() {
   local prompt='Summarize the document. Write Markdown: one sentence that says what the document is, then the key points as a bulleted list. Write in English. Write only the summary.'
   local tmp
   tmp=$(mktemp -d) || return
@@ -268,7 +268,7 @@ share_pdf_summary() {
 # closes, so the file is deleted only after a key press. The file is in
 # $TMPDIR, which Termux empties when it exits. So a file stays there only until
 # then if you close the session without a key press.
-share_page_markdown() {
+function share_page_markdown() {
   setopt local_options extended_glob
   local dir name
   # The receiving app shows the file name, and some apps save the file with it.
@@ -292,7 +292,7 @@ share_page_markdown() {
 #
 # Returns 0 if <file> is a PayPay transaction history CSV. It returns 1 while
 # the worktree has no packages/moneyforward, so the menu leaves the item out.
-share_is_paypay_csv() {
+function share_is_paypay_csv() {
   _share_split_paypay_csv check "$1" 2>/dev/null
 }
 
@@ -313,7 +313,7 @@ share_is_paypay_csv() {
 # closes, so a part is deleted only after you answer for it. <csv> is deleted
 # when every part loaded. If you stop, run the menu on <csv> again to send the
 # rest.
-share_paypay_to_moneyforward() {
+function share_paypay_to_moneyforward() {
   local csv=${1:a}
   local dir choice i=1
   local -a parts
@@ -355,15 +355,15 @@ share_paypay_to_moneyforward() {
 # Records every row of a PayPay CSV in $_share_paypay_sent without sending it,
 # for an export that MoneyForward ME already has, so that later splits leave
 # its rows out.
-share_paypay_mark_sent() {
+function share_paypay_mark_sent() {
   _share_paypay_record "${1:a}"
 }
 
-_share_paypay_record() {
+function _share_paypay_record() {
   _share_split_paypay_csv record --sent-file "$_share_paypay_sent" "$1"
 }
 
-_share_split_paypay_csv() {
+function _share_split_paypay_csv() {
   (cd -- "$_share_monorepo" && "$PREFIX/bin/python3" -m packages.moneyforward.split_paypay_csv "$@")
 }
 
@@ -374,7 +374,7 @@ _share_split_paypay_csv() {
 # which glow renders, or text, which shows as it is: glow would join the lines
 # of a translation or of the text in an image. In the inbox, <heading>, such
 # as the link of a summary, goes above <text>.
-share_result() {
+function share_result() {
   local format=$1 text=$2 entry=$2 choice
   local -a choices=('Share to an app' 'Copy' 'Add to the inbox' 'Done')
   [[ -n $3 ]] && entry=$3$'\n\n'$2
@@ -397,12 +397,12 @@ share_result() {
 #
 # Waits for a key. Termux closes the share session as soon as the script exits
 # with status 0, so an action whose output you must read calls this last.
-share_pause() {
+function share_pause() {
   print -rn -- 'Press any key to close.'
   read -sk1
 }
 
-share_show_markdown() {
+function share_show_markdown() {
   if (($+commands[glow])); then
     print -r -- "$1" | glow -
   else

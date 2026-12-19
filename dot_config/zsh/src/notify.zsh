@@ -11,7 +11,7 @@
 # zshfn and tmux popups that never ran init.zsh.
 
 # macOS backend (terminal-notifier)
-_notify_macos() {
+function _notify_macos() {
   local msg="$1"
   local title="$2"
   local subtitle="$3"
@@ -46,7 +46,7 @@ typeset -gA _NOTIFY_WSL_SOUNDS=(
 )
 
 # WSL backend (BurntToast via PowerShell 7)
-_notify_wsl() {
+function _notify_wsl() {
   local msg="$1"
   local title="$2"
   local subtitle="$3"
@@ -86,7 +86,7 @@ _notify_wsl() {
 
 # Termux backend (termux-notification, from the termux-api package; the
 # Termux:API app has to be installed too)
-_notify_termux() {
+function _notify_termux() {
   local msg="$1"
   local title="$2"
   local subtitle="$3"

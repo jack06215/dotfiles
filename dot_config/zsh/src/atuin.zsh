@@ -27,7 +27,7 @@ zmodload zsh/datetime 2>/dev/null
 # If zsh-autosuggestions is installed, configure it to use Atuin's search. If
 # you'd like to override this, then add your config after the $(atuin init zsh)
 # in your .zshrc
-_zsh_autosuggest_strategy_atuin() {
+function _zsh_autosuggest_strategy_atuin() {
     # silence errors, since we don't want to spam the terminal prompt while typing.
     # '$all-user' is a literal atuin author filter, not a shell variable
     # shellcheck disable=SC2016
@@ -59,7 +59,7 @@ if [[ -z ${__atuin_pty_proxy_owns_tty-} ]] && [[ -n ${ATUIN_PTY_PROXY_ACTIVE-} ]
     unset -v __atuin_pty_proxy_answer
 fi
 
-__atuin_mark_output_start() {
+function __atuin_mark_output_start() {
     [[ ${__atuin_pty_proxy_owns_tty-} = 1 ]] || return 0
 
     if [[ -n ${__atuin_needs_osc133_reset-} ]]; then
@@ -81,7 +81,7 @@ __atuin_mark_output_start() {
     fi
 }
 
-__atuin_mark_output_end() {
+function __atuin_mark_output_end() {
     [[ ${__atuin_pty_proxy_owns_tty-} = 1 ]] || return 0
     [[ -n "${ATUIN_HISTORY_ID:-}" ]] || return 0
 
@@ -92,7 +92,7 @@ __atuin_mark_output_end() {
     fi
 }
 
-_atuin_preexec() {
+function _atuin_preexec() {
     local id
     id=$(ATUIN_SHELL=zsh atuin history start --hook -- "$1" 2>/dev/null)
     export ATUIN_HISTORY_ID="$id"
@@ -100,7 +100,7 @@ _atuin_preexec() {
     __atuin_preexec_time=${EPOCHREALTIME-}
 }
 
-_atuin_precmd() {
+function _atuin_precmd() {
     local EXIT="$?" __atuin_precmd_time=${EPOCHREALTIME-}
 
     [[ -z "${ATUIN_HISTORY_ID:-}" ]] && return 0
@@ -123,7 +123,7 @@ setopt interactive_comments
 # With interactive_comments, a line starting with '#' is added to history
 # without executing anything, so preexec never fires for it. Record such
 # lines from the history hook instead.
-_atuin_zshaddhistory() {
+function _atuin_zshaddhistory() {
     # Guard in case the user unset the option after atuin init: the line then
     # executes as a normal command and is recorded by preexec/precmd.
     [[ -o interactive_comments ]] || return 0
@@ -138,7 +138,7 @@ _atuin_zshaddhistory() {
 }
 
 # Check if tmux popup is available (tmux >= 3.2)
-__atuin_tmux_popup_check() {
+function __atuin_tmux_popup_check() {
     [[ -n "${TMUX-}" ]] || return 1
     [[ "${ATUIN_TMUX_POPUP:-true}" != "false" ]] || return 1
 
@@ -158,12 +158,12 @@ __atuin_tmux_popup_check() {
 
 # Use global variable to fix scope issues with traps
 __atuin_popup_tmpdir=""
-__atuin_tmux_popup_cleanup() {
+function __atuin_tmux_popup_cleanup() {
     [[ -n "$__atuin_popup_tmpdir" && -d "$__atuin_popup_tmpdir" ]] && command rm -rf "$__atuin_popup_tmpdir"
     __atuin_popup_tmpdir=""
 }
 
-__atuin_search_cmd() {
+function __atuin_search_cmd() {
     local -a search_args=("$@")
 
     if __atuin_tmux_popup_check; then
@@ -198,7 +198,7 @@ __atuin_search_cmd() {
     fi
 }
 
-_atuin_search() {
+function _atuin_search() {
     emulate -L zsh
     zle -I
 
@@ -230,14 +230,14 @@ _atuin_search() {
         fi
     fi
 }
-_atuin_search_vicmd() {
+function _atuin_search_vicmd() {
     _atuin_search --keymap-mode=vim-normal
 }
-_atuin_search_viins() {
+function _atuin_search_viins() {
     _atuin_search --keymap-mode=vim-insert
 }
 
-_atuin_up_search() {
+function _atuin_up_search() {
     # Only trigger if the buffer is a single line
     if [[ ! $BUFFER == *$'\n'* ]]; then
         _atuin_search --shell-up-key-binding "$@"
@@ -245,16 +245,16 @@ _atuin_up_search() {
         zle up-line
     fi
 }
-_atuin_up_search_vicmd() {
+function _atuin_up_search_vicmd() {
     _atuin_up_search --keymap-mode=vim-normal
 }
-_atuin_up_search_viins() {
+function _atuin_up_search_viins() {
     _atuin_up_search --keymap-mode=vim-insert
 }
 
 # `atuin threads resume`: pick a captured AI coding-agent session. The result uses
 # the same protocol as the history search: `__atuin_accept__:` runs it.
-_atuin_ai_resume() {
+function _atuin_ai_resume() {
     emulate -L zsh
     zle -I
 
@@ -283,10 +283,10 @@ _atuin_ai_resume() {
         fi
     fi
 }
-_atuin_ai_resume_vicmd() {
+function _atuin_ai_resume_vicmd() {
     _atuin_ai_resume --keymap-mode=vim-normal
 }
-_atuin_ai_resume_viins() {
+function _atuin_ai_resume_viins() {
     _atuin_ai_resume --keymap-mode=vim-insert
 }
 
@@ -347,7 +347,7 @@ bindkey -M vicmd 'k' atuin-up-search-vicmd
 # `read -d ''`. fzf runs a reload in a background process group, and zsh's
 # `read -d` changes the terminal's settings, so the kernel stops the whole
 # group with SIGTTOU and fzf keeps loading forever with an empty list.
-_atuin_pick_format() {
+function _atuin_pick_format() {
     local -a recs age author dir cmd
     local input rec a d
     local -i wa=0 wd=0 dmax=32 cut i
@@ -392,7 +392,7 @@ _atuin_pick_format() {
 # --tabstop=1 draws each tab as one space, so the padding from
 # _atuin_pick_format decides the column positions. --nth=2.. keeps the age
 # column out of matching.
-_atuin_search_with_agents() {
+function _atuin_search_with_agents() {
     emulate -L zsh
     setopt pipefail
     local tab=$'\t' selected ret
@@ -447,7 +447,7 @@ fi
 # that the daemon wrote to its pidfile with the version of the binary. If they
 # differ, it stops the old daemon by its PID and starts a new one. It runs in
 # the background so that shell startup does not wait for `atuin --version`.
-_atuin_restart_stale_daemon() {
+function _atuin_restart_stale_daemon() {
     emulate -L zsh
     local pidfile=${XDG_DATA_HOME:-$HOME/.local/share}/atuin/atuin-daemon.pid
     [[ -r $pidfile ]] || return 0
