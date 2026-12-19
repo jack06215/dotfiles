@@ -130,10 +130,17 @@ case $choice in
     ;;
   # A folder of its own, so that `claude --resume` there lists only these
   # chats, and Claude does not see the files of the share session's folder.
+  # The options are the same as share_claude's: text in the page must not be
+  # able to make Claude run commands, read files or read the connectors' data.
+  # --tools gives Claude only WebFetch of the built-in tools, but it does not
+  # remove MCP tools. Without --strict-mcp-config, the interactive session
+  # loads the claude.ai connectors, and settings.json lets Claude search and
+  # read Slack with no prompt. WebFetch could then send the results to the
+  # page's own site.
   'Ask Claude about the page')
     mkdir -p -- "$_share_state/claude" && cd -- "$_share_state/claude" || exit 1
     exec claude "Fetch $url and tell me in a few lines what the page says. Then answer my questions about it." \
-      --allowed-tools WebFetch
+      --tools WebFetch --allowed-tools WebFetch --strict-mcp-config
     ;;
   'Share the page as Markdown') share_page_markdown "$url" ;;
   'Read the page aloud') share_bg 'Read aloud' "$url" share_speak_page "$url" ;;

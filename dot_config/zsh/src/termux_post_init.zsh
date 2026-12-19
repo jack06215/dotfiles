@@ -17,10 +17,9 @@ function open() {
 # until Ctrl-C. macOS's assertion flags (-d -i -m -s -u) are accepted and
 # ignored, because Android has only one kind of wake lock.
 #
-# The wake lock is one switch for the whole Termux app, not one for each
-# caller. So each caffeinate records its pid under $TMPDIR/caffeinate, and only
-# the last live one releases the lock. A lock taken from the Termux
-# notification is not recorded there, so caffeinate releases that one too.
+# The lock is shared with the share jobs and the boot script.
+# termux_wakelock.zsh counts the holders, so caffeinate releases the lock only
+# when no other holder is left.
 function caffeinate() {
   local seconds=""
   while [[ $1 == -* ]]; do
@@ -32,12 +31,7 @@ function caffeinate() {
     esac
   done
 
-  # $$ is the parent shell's pid inside `caffeinate cmd &`; sysparams has the
-  # pid of the process that actually holds the lock.
-  zmodload -F zsh/system p:sysparams
-  local dir="${TMPDIR:-$PREFIX/tmp}/caffeinate" pid=$sysparams[pid]
-  mkdir -p "$dir" && : >"$dir/$pid"
-  termux-wake-lock
+  termux_wakelock_hold
   {
     if (($#)); then
       "$@"
@@ -48,17 +42,14 @@ function caffeinate() {
       sleep infinity
     fi
   } always {
-    rm -f "$dir/$pid"
-    local f others=0
-    for f in "$dir"/*(N); do
-      if kill -0 "${f:t}" 2>/dev/null; then others=1; else rm -f "$f"; fi
-    done
-    ((others)) || termux-wake-unlock
+    termux_wakelock_release
   }
 }
 
 # shellcheck disable=SC1091
 source "$ZDOTDIR/src/gum.zsh"
+# shellcheck disable=SC1091
+source "$ZDOTDIR/src/termux_wakelock.zsh"
 
 # The termux.properties values that termux_config switches, keyed by the name
 # that the state file and dot_termux/termux.properties.tmpl both use, as

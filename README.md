@@ -25,14 +25,73 @@ On macOS, Linux or WSL2:
 
 4. Open a new terminal session.
 
-`setup.sh` supports macOS on arm64, Debian 12 and 13, and Ubuntu 22.04, 24.04
-and 26.04 (WSL2 included). If a step fails, the script continues and lists the
-failed steps at the end.
+`setup.sh` supports macOS on arm64, Debian 12 and 13, Ubuntu 22.04, 24.04 and
+26.04 (WSL2 included), and Termux. If a step fails, the script continues and
+lists the failed steps at the end.
 
-For the other platforms, do the steps in these guides:
+On Termux (Android):
 
-- Windows: [`docs/windows-setup.md`](docs/windows-setup.md)
-- Termux: [`docs/termux-setup.md`](docs/termux-setup.md)
+1. Install the Termux, Termux:API and Termux:Boot apps from the same source,
+   F-Droid or GitHub. The add-ons must have the same signature as Termux.
+2. Run these commands:
+
+   ```sh
+   pkg install git chezmoi
+   mkdir -p ~/workspace/jack06215
+   git clone https://github.com/jack06215/dotfiles ~/workspace/jack06215/dotfiles
+   chezmoi init --apply --source ~/workspace/jack06215/dotfiles
+   ```
+
+3. Run `~/setup.sh`. It installs the packages in
+   [`pkgfiles/termux`](pkgfiles/termux), Claude Code and the monorepo's Termux
+   build, then applies the dotfiles again. Android asks for the storage
+   permission, and the Claude Code installer asks two questions.
+4. Open a new Termux session. If `setup.sh` reported
+   `termux-services not running yet`, run `~/setup.sh` again in the new
+   session, because the session that installs termux-services cannot start
+   services.
+
+On Windows 11:
+
+1. Run `wsl --install` and reboot when it asks.
+2. Install PowerShell 7, and do the next steps in a new PowerShell 7 terminal
+   (`pwsh`). `setup.ps1` stops on Windows PowerShell 5.1.
+
+   ```powershell
+   winget install --id Microsoft.PowerShell --exact --accept-package-agreements
+   ```
+
+3. Let local scripts run, and install Git:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+   winget install --id Git.Git --exact --accept-package-agreements
+   ```
+
+4. In an elevated PowerShell 7 (`Start-Process pwsh -Verb RunAs`), install
+   Chocolatey and chezmoi. Then open a new elevated PowerShell 7, so that
+   `choco` and `chezmoi` are on `PATH`.
+
+   ```powershell
+   Set-ExecutionPolicy Bypass -Scope Process -Force
+   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+   Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+   choco install chezmoi --yes
+   ```
+
+5. In the new elevated shell, clone the repo, apply it and run `setup.ps1`. It
+   installs the Chocolatey and winget packages, the PowerShell modules and a
+   Nerd Font, then applies the dotfiles again. Add `-IncludeMinGW` for the
+   winlibs GCC toolchain, or `-IgnoreChecksums` for packages published without
+   a checksum.
+
+   ```powershell
+   git clone https://github.com/jack06215/dotfiles $HOME\workspace\jack06215\dotfiles
+   chezmoi init --apply --source $HOME\workspace\jack06215\dotfiles
+   pwsh -File $HOME\setup.ps1
+   ```
+
+6. Open a new PowerShell 7 terminal that is not elevated.
 
 ## How it works
 
