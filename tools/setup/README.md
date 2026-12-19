@@ -15,7 +15,7 @@ The VS Code extension and PowerToys settings exporters are in the monorepo, in
 | `bazel run //tools/setup:export_brewfile_linux` | Linux, WSL2 | Writes [`brewfiles/wsl2`](../../brewfiles/wsl2) from the installed Homebrew packages. |
 | `bazel run //tools/setup:copy_untrap_settings` | any | Copies the Untrap for YouTube settings to the clipboard, base64-encoded, for the import box of the extension. |
 | `pwsh tools/setup/generate-chocofile.ps1` | Windows | Writes the Chocolatey manifest from the installed packages. |
-| `"$(chezmoi source-path)/tools/setup/generate-termux-packages.sh"` | Termux | Writes [`pkgfiles/termux`](../../pkgfiles/termux). See [`docs/termux-setup.md`](../../docs/termux-setup.md). |
+| `"$(chezmoi source-path)/tools/setup/generate-termux-packages.sh"` | Termux | Writes [`pkgfiles/termux`](../../pkgfiles/termux). See the Termux steps in the [quick start](../../README.md#quick-start). |
 | [`termux_install_claude_code.sh`](termux_install_claude_code.sh) | Termux | Installs Claude Code. `~/setup.sh` runs it. It comes from claude-code-android. |
 
 ## Bazel

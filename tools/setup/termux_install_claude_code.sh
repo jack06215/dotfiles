@@ -285,6 +285,9 @@ ok "binary patched and installed at $BINARY"
 # (it boots the full runtime and exits 0 on a healthy binary). On pass, record
 # it as verified so the wrapper's first launch skips the re-test; on fail, warn
 # with a working path forward instead of a cryptic crash on first launch.
+# CLAUDE_CONFIG_DIR is pointed into the scratch HOME as well, unlike upstream:
+# the dotfiles' ~/.zshenv exports it, and Claude Code then reads its config
+# from there and ignores HOME, so the probe would run the user's real config.
 info "smoke-testing the installed binary"
 ST_ERR="$VERSIONS_DIR/.smoke-stderr"
 ST_HOME="$VERSIONS_DIR/.smoke-home"
@@ -292,7 +295,7 @@ ST_CRASHED=0
 ST_LIMIT="${CC_SMOKE_TIMEOUT:-45}"
 rm -rf "$ST_HOME"; mkdir -p "$ST_HOME/.claude"
 ST_STARTED="$(date +%s)"
-if HOME="$ST_HOME" LD_PRELOAD='' timeout -s KILL "$ST_LIMIT" "$BINARY" --init-only </dev/null >/dev/null 2>"$ST_ERR"; then
+if HOME="$ST_HOME" CLAUDE_CONFIG_DIR="$ST_HOME/.claude" LD_PRELOAD='' timeout -s KILL "$ST_LIMIT" "$BINARY" --init-only </dev/null >/dev/null 2>"$ST_ERR"; then
   ST_RC=0
 else
   ST_RC=$?
@@ -416,10 +419,12 @@ smoke_test() {
   # Probe in an isolated HOME so we never load the user's hooks (--init-only
   # fires SessionStart/SessionEnd), never depend on login, and never write to
   # the real ~/.claude. The crash we detect is a syscall, independent of config.
+  # CLAUDE_CONFIG_DIR goes there too, because when it is set Claude Code reads
+  # its config from it and ignores HOME.
   rm -rf "\$st_home"; mkdir -p "\$st_home/.claude"
   st_limit="\${CC_SMOKE_TIMEOUT:-45}"
   st_started=\$(date +%s)
-  HOME="\$st_home" LD_PRELOAD= timeout -s KILL "\$st_limit" "\$1" --init-only </dev/null >/dev/null 2>"\$st_err"
+  HOME="\$st_home" CLAUDE_CONFIG_DIR="\$st_home/.claude" LD_PRELOAD= timeout -s KILL "\$st_limit" "\$1" --init-only </dev/null >/dev/null 2>"\$st_err"
   st_rc=\$?
   st_elapsed=\$(( \$(date +%s) - st_started ))
   rm -rf "\$st_home"

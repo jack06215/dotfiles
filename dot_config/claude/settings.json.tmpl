@@ -11,6 +11,9 @@
        #!/usr/bin/env bash onto Termux's env, and the exec fails: Android
        has no /usr/bin/env. Naming the interpreter lets the shell find it on
        PATH instead. */ -}}
+{{- /* false on Termux; the "sandbox" block below says why. The allow list
+       leaves out the rules that are safe only inside the sandbox. */ -}}
+{{- $sandboxed := ne .chezmoi.os "android" -}}
 {{- $statusline := joinPath .chezmoi.homeDir ".config/claude/statusline_command.sh" -}}
 {{- if eq .chezmoi.os "android" -}}
 {{-   $statusline = printf "bash %s" $statusline -}}
@@ -227,19 +230,31 @@
       "Bash(git show *)",
       "Bash(git stash list *)",
       "Bash(git status *)",
-      {{- /* these run sandboxed, where they're allowed anyway; the rules only
-             save prompts on a machine without the sandbox */}}
-      "Bash(mypy *)",
-      "Bash(npx markdownlint-cli *)",
+      {{- /* pyright runs sandboxed, where it's allowed anyway; the rule only
+             saves prompts on a machine without the sandbox. It loads no code
+             from the project, so it stays allowed there. */}}
       "Bash(pyright *)",
-      "Bash(python -m pytest *)",
-      "Bash(sed -n *)",
       {{- /* no uv sync: it removes packages that aren't in the lock */}}
       "Bash(uv --version)",
+{{- if $sandboxed }}
+      {{- /* Without the sandbox, each of these can run code or write files
+             with no prompt, so they ask on a machine without the sandbox.
+             mypy runs the plugins that the project's config names.
+             markdownlint-cli runs the JavaScript of --rules and of a .js
+             config file. When the project's metadata is dynamic, uv lock and
+             uv tree build the project to read it, which runs its build
+             backend. pytest runs the project's code. GNU sed's e and w
+             commands run a command and write a file. uv run runs any
+             command. */}}
+      "Bash(mypy *)",
+      "Bash(npx markdownlint-cli *)",
+      "Bash(python -m pytest *)",
+      "Bash(sed -n *)",
       "Bash(uv lock)",
       "Bash(uv lock *)",
       "Bash(uv run *)",
       "Bash(uv tree *)",
+{{- end }}
       {{- /* MCP reads; the writes are in ask */}}
       "mcp__claude_ai_Atlassian__fetch",
       "mcp__claude_ai_Atlassian__get*",
@@ -400,7 +415,7 @@
          warning on every start, also into each claude -p output, and still
          runs commands without a sandbox. */}}
   "sandbox": {
-    "enabled": {{ ne .chezmoi.os "android" }},
+    "enabled": {{ $sandboxed }},
     "autoAllowBashIfSandboxed": true,
     {{- /* patterns, as in the docs' "docker *": with a bare "git", every git
            command still ran inside the sandbox */}}
