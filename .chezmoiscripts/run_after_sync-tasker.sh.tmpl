@@ -60,9 +60,11 @@ update_worktree() {
   else
     mkdir -p "${WORKTREE%/*}"
     # A worktree folder that was deleted stays registered in the main clone,
-    # and git refuses to add a worktree at a registered path.
-    git -C "${MONOREPO}" worktree prune
-    git -C "${MONOREPO}" worktree add --quiet --detach \
+    # and git refuses to add a worktree at a registered path. --force lets
+    # git reuse this one path. git worktree prune would also unregister every
+    # other worktree of the clone whose folder is missing, for example one on
+    # storage that is not mounted.
+    git -C "${MONOREPO}" worktree add --quiet --force --detach \
       "${WORKTREE}" origin/master
   fi
 }
