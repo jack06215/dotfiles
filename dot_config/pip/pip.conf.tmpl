@@ -1,0 +1,10 @@
+{{- /* trusted-host turns off pip's TLS certificate check for these hosts, so
+       anyone on the network path can serve a different package. Only the
+       company machine gets it. Elsewhere the file renders empty, and chezmoi
+       removes ~/.config/pip/pip.conf. */ -}}
+{{ if .myComputer.isCompanyMachine -}}
+[global]
+trusted-host = pypi.python.org
+                pypi.org
+                files.pythonhosted.org
+{{ end -}}

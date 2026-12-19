@@ -1,0 +1,10 @@
+{{- /* strict-ssl=false turns off npm's TLS certificate check, so anyone on the
+       network path can serve a different package. Only the company machine
+       gets it. */ -}}
+{{ if .myComputer.isCompanyMachine -}}
+strict-ssl=false
+{{ end -}}
+prefix=${XDG_DATA_HOME}/npm
+cache=${XDG_CACHE_HOME}/npm
+init-module=${XDG_CONFIG_HOME}/npm/config/npm-init.js
+logs-dir=${XDG_STATE_HOME}/npm/logs
