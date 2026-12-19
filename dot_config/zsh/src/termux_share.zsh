@@ -15,6 +15,9 @@ typeset -g _share_monorepo=$HOME/.local/share/tasker/monorepo
 # share_paypay_to_moneyforward.
 typeset -g _share_paypay_sent=${XDG_STATE_HOME:-$HOME/.local/state}/moneyforward/paypay-sent.txt
 
+# shellcheck disable=SC1091
+source "${ZDOTDIR:-$HOME/.config/zsh}/src/termux_wakelock.zsh"
+
 # share [<file>]
 #
 # Opens Android's share sheet for <file>, or for the text on stdin, so that you
@@ -77,7 +80,7 @@ function share_bg() {
   shift 2
   local id="$(date +%Y%m%d-%H%M%S)-$RANDOM"
   local log="$_share_state/logs/$id.log"
-  mkdir -p -- "$_share_state/logs" "$_share_state/jobs" || return
+  mkdir -p -- "$_share_state/logs" || return
   # The share script is the session leader of its terminal. When it exits, the
   # kernel sends SIGHUP to the foreground process group. A script has no job
   # control, so the job stays in that process group and must ignore SIGHUP to
@@ -95,11 +98,7 @@ function _share_job() {
   shift 4
   local nid="termux-share-$id"
   local -x SHARE_OUTPUT="$_share_state/logs/$id.files"
-  # termux-wake-lock is one lock for all of Termux, not a counter. One file
-  # for each running job lets the last job to finish release the lock, so a
-  # job that ends early does not release the lock under a job that still runs.
-  : >"$_share_state/jobs/$id"
-  termux-wake-lock
+  termux_wakelock_hold
   termux-notification --id "$nid" --ongoing -t "$title" -c "$subject"
 
   if "$@" >"$log" 2>&1; then
@@ -120,9 +119,7 @@ function _share_job() {
       --action "PATH=$PREFIX/bin:\$PATH termux-open --content-type text/plain ${(qq)log}"
   fi
 
-  rm -f -- "$_share_state/jobs/$id"
-  local -a running=("$_share_state"/jobs/*(N))
-  (($#running)) || termux-wake-unlock
+  termux_wakelock_release
 }
 
 # share_yt_dlp <yt-dlp argument>...
