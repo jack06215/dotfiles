@@ -56,6 +56,7 @@ local function apply_keymaps()
   -- Plugins
   require("config.keymaps.blink").create_keymaps()
   require("config.keymaps.lazyvim").create_keymaps()
+  require("config.keymaps.markdown-preview").create_keymaps()
   require("config.keymaps.neogit").create_keymaps()
   require("config.keymaps.octo").create_keymaps()
   require("config.keymaps.package-info").create_keymaps()
