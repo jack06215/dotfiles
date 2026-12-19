@@ -51,7 +51,47 @@ On Termux (Android):
    session, because the session that installs termux-services cannot start
    services.
 
-On Windows, do the steps in [`docs/windows-setup.md`](docs/windows-setup.md).
+On Windows 11:
+
+1. Run `wsl --install` and reboot when it asks.
+2. Install PowerShell 7, and do the next steps in a new PowerShell 7 terminal
+   (`pwsh`). `setup.ps1` stops on Windows PowerShell 5.1.
+
+   ```powershell
+   winget install --id Microsoft.PowerShell --exact --accept-package-agreements
+   ```
+
+3. Let local scripts run, and install Git:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+   winget install --id Git.Git --exact --accept-package-agreements
+   ```
+
+4. In an elevated PowerShell 7 (`Start-Process pwsh -Verb RunAs`), install
+   Chocolatey and chezmoi. Then open a new elevated PowerShell 7, so that
+   `choco` and `chezmoi` are on `PATH`.
+
+   ```powershell
+   Set-ExecutionPolicy Bypass -Scope Process -Force
+   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+   Invoke-Expression ((New-Object Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+   choco install chezmoi --yes
+   ```
+
+5. In the new elevated shell, clone the repo, apply it and run `setup.ps1`. It
+   installs the Chocolatey and winget packages, the PowerShell modules and a
+   Nerd Font, then applies the dotfiles again. Add `-IncludeMinGW` for the
+   winlibs GCC toolchain, or `-IgnoreChecksums` for packages published without
+   a checksum.
+
+   ```powershell
+   git clone https://github.com/jack06215/dotfiles $HOME\workspace\jack06215\dotfiles
+   chezmoi init --apply --source $HOME\workspace\jack06215\dotfiles
+   pwsh -File $HOME\setup.ps1
+   ```
+
+6. Open a new PowerShell 7 terminal that is not elevated.
 
 ## How it works
 
