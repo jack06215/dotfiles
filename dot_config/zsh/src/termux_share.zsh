@@ -421,9 +421,12 @@ function share_speak_page() {
 #
 # Starts a chat with Claude about <file>: a text file, a PDF or an image. As
 # in share_image_text, Claude gets only Read, in a folder that holds only a
-# copy of <file>, with a name that it cannot take as an instruction. An image
-# becomes a JPEG, which Claude reads. The folder stays after the chat, so that
-# `claude --resume` there lists these chats, but the copy does not.
+# copy of <file>, with a name that it cannot take as an instruction. As in
+# share_claude, --strict-mcp-config keeps the connectors' tools out, which
+# --tools does not remove: text in <file> must not be able to make Claude read
+# or send their data. An image becomes a JPEG, which Claude reads. The folder
+# stays after the chat, so that `claude --resume` there lists these chats, but
+# the copy does not.
 function share_ask_claude() {
   setopt local_options extended_glob
   local dir=$_share_state/claude-file name ext
@@ -445,7 +448,7 @@ function share_ask_claude() {
   (
     cd -- "${dir}" \
       && claude "Read the file ${name}, which I shared from another app. Tell me in a few lines what it says or shows. Then answer my questions about it." \
-        --tools Read
+        --tools Read --strict-mcp-config
   )
   local rc=$?
   rm -f -- "${dir}/${name}"
