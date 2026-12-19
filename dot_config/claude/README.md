@@ -6,6 +6,8 @@ folder, so Claude Code reads it instead of `~/.claude`.
 
 | File | Purpose |
 | --- | --- |
+| [`CLAUDE.md`](CLAUDE.md) | Instructions for every project. They tell Claude to read the style guide in `coding_style_guides/` before it edits a shell or Markdown file. |
+| [`coding_style_guides/`](coding_style_guides/) | Condensed Google style guides for shell and Markdown, copied from `docs/coding_style_guides` in the monorepo. These copies apply in any repo, not only the monorepo. `shell.md` uses the `#!/usr/bin/env bash` shebang, which works on Termux, and adds rules for zsh. Make a change in both places. |
 | [`settings.json.tmpl`](settings.json.tmpl) | The settings: model, permissions, sandbox, hooks and status line. |
 | [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. It must run under the macOS `/bin/bash` 3.2, so it uses no bash 4 features. |
 | [`executable_termux-notify.sh`](executable_termux-notify.sh) | Termux only. The hook that posts an Android notification when Claude Code waits for you. |
