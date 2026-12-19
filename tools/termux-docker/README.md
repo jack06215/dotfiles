@@ -57,7 +57,7 @@ fsmonitor.
 | --- | --- |
 | Termux packages | Upgrades the packages of the base image. Then it installs the packages in `pkgfiles/termux` with apt-get, the `*-repo` entries first, as `setup.sh` does. |
 | CA certificates | Sets `SSL_CERT_FILE` to the CA bundle of Termux. Without it, gh fails with `x509: certificate signed by unknown authority`, because it looks for CA certificates in Android's `/system/etc/security`. |
-| Dotfiles | Copies the checkout to `~/workspace/jack06215/dotfiles`, the path that [`docs/termux-setup.md`](../../docs/termux-setup.md) uses, and runs `chezmoi init --apply` on it. |
+| Dotfiles | Copies the checkout to `~/workspace/jack06215/dotfiles`, the path that the Termux steps of the [quick start](../../README.md#quick-start) use, and runs `chezmoi init --apply` on it. |
 | Login shell | Sets zsh as the login shell with `chsh -s zsh`. |
 | gh clipboard | Sets the `clipboard` setting of gh to `disabled`. Otherwise `gh auth login` stops before it shows the one-time code, because `termux-clipboard-set` waits for the Termux:API app. |
 
@@ -113,6 +113,7 @@ of the monorepo.
 
 ## See also
 
-- [`docs/termux-setup.md`](../../docs/termux-setup.md): the setup on the phone.
+- The Termux steps of the [quick start](../../README.md#quick-start): the
+  setup on the phone.
 - [termux-docker](https://github.com/termux/termux-docker): the base image,
   its tags and its known issues.

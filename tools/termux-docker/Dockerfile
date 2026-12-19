@@ -63,8 +63,9 @@ EOF
 # so `system` keeps this variable.
 ENV SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 
-# The path from docs/termux-setup.md. chezmoi writes this path into the files
-# that it renders, so the same path as on the phone gives the same files.
+# The path from the Termux steps in README.md. chezmoi writes this path into
+# the files that it renders, so the same path as on the phone gives the same
+# files.
 ARG SOURCE_DIR=/data/data/com.termux/files/home/workspace/jack06215/dotfiles
 # Makes the parent directories as `system`, so that `system` owns them
 # whatever COPY does with the directories that it makes.

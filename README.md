@@ -25,14 +25,33 @@ On macOS, Linux or WSL2:
 
 4. Open a new terminal session.
 
-`setup.sh` supports macOS on arm64, Debian 12 and 13, and Ubuntu 22.04, 24.04
-and 26.04 (WSL2 included). If a step fails, the script continues and lists the
-failed steps at the end.
+`setup.sh` supports macOS on arm64, Debian 12 and 13, Ubuntu 22.04, 24.04 and
+26.04 (WSL2 included), and Termux. If a step fails, the script continues and
+lists the failed steps at the end.
 
-For the other platforms, do the steps in these guides:
+On Termux (Android):
 
-- Windows: [`docs/windows-setup.md`](docs/windows-setup.md)
-- Termux: [`docs/termux-setup.md`](docs/termux-setup.md)
+1. Install the Termux, Termux:API and Termux:Boot apps from the same source,
+   F-Droid or GitHub. The add-ons must have the same signature as Termux.
+2. Run these commands:
+
+   ```sh
+   pkg install git chezmoi
+   mkdir -p ~/workspace/jack06215
+   git clone https://github.com/jack06215/dotfiles ~/workspace/jack06215/dotfiles
+   chezmoi init --apply --source ~/workspace/jack06215/dotfiles
+   ```
+
+3. Run `~/setup.sh`. It installs the packages in
+   [`pkgfiles/termux`](pkgfiles/termux), Claude Code and the monorepo's Termux
+   build, then applies the dotfiles again. Android asks for the storage
+   permission, and the Claude Code installer asks two questions.
+4. Open a new Termux session. If `setup.sh` reported
+   `termux-services not running yet`, run `~/setup.sh` again in the new
+   session, because the session that installs termux-services cannot start
+   services.
+
+On Windows, do the steps in [`docs/windows-setup.md`](docs/windows-setup.md).
 
 ## How it works
 

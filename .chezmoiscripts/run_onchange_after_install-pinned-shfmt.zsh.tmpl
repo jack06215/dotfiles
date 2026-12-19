@@ -6,10 +6,15 @@
   Needs go. Where go is missing (a fresh machine, before setup.sh's brew
   bundle) this renders a skip notice instead; once go is installed the
   rendered text changes, so the next `chezmoi apply` runs the install. A
-  failed install warns without failing the apply. Empty (skipped) on native
-  Windows, which has no zsh.
+  failed install warns without failing the apply.
+
+  Empty (skipped) where zsh is missing: native Windows, and a fresh Termux or
+  Linux machine before setup.sh installs zsh. A script that is not empty runs
+  through zsh, and without zsh it fails the whole apply. chezmoi does not
+  record a script that it skips, so the first apply after zsh is installed
+  runs this one.
 */ -}}
-{{- if ne .chezmoi.os "windows" -}}
+{{- if and (ne .chezmoi.os "windows") (lookPath "zsh") -}}
 #!/usr/bin/env zsh
 # patch_functions.zsh sha256: {{ include "dot_config/zsh/src/patch_functions.zsh" | sha256sum }}
 {{ if lookPath "go" -}}
