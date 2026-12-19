@@ -11,13 +11,15 @@
 # to a new process. The file "boot", which ~/.termux/boot/start-backend-server
 # writes, holds the boot id. It counts until the next reboot, so the lock taken
 # at boot stays on. That script uses the same directory: change both together.
-# $TMPDIR is the right place, because Termux empties it when its service stops,
-# which also releases the lock.
+# $PREFIX/tmp is the right place, because Termux empties it when its service
+# stops, which also releases the lock. The path does not use $TMPDIR, because
+# a program can give its children another $TMPDIR, and the boot script, the
+# share jobs and caffeinate must all find the same directory.
 #
 # A lock taken from the Termux notification has no file, so a release here
 # releases that lock too.
 
-typeset -g _WAKELOCK_DIR=${TMPDIR:-$PREFIX/tmp}/wakelock
+typeset -g _WAKELOCK_DIR=${PREFIX:-/data/data/com.termux/files/usr}/tmp/wakelock
 
 # _wakelock_start_time <pid>
 #

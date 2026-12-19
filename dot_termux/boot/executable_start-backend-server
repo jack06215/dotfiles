@@ -5,8 +5,11 @@
 # do not release the lock when they end. The file holds the boot id, so it stops
 # counting after a reboot in which this script did not run. If the boot id
 # cannot be read, the script writes no file and the lock has no boot hold. Keep
-# the directory the same as _WAKELOCK_DIR in termux_wakelock.zsh.
-dir="${TMPDIR:-$PREFIX/tmp}/wakelock"
+# the directory the same as _WAKELOCK_DIR in termux_wakelock.zsh. PREFIX gets
+# Termux's path if Termux:Boot starts this script without it, which also keeps
+# start-services.sh below working.
+: "${PREFIX:=/data/data/com.termux/files/usr}"
+dir="$PREFIX/tmp/wakelock"
 boot_id=$(cat /proc/sys/kernel/random/boot_id) && [ -n "$boot_id" ] \
   && mkdir -p "$dir" && printf '%s\n' "$boot_id" >"$dir/boot"
 termux-wake-lock
