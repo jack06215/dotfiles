@@ -37,14 +37,15 @@ function termux_wakelock_release() {
   zmodload -F zsh/system p:sysparams
   rm -f -- "$_WAKELOCK_DIR/$sysparams[pid]"
 
-  local f boot_id
+  local f boot_id held_id
   for f in "$_WAKELOCK_DIR"/<->(N); do
     kill -0 "${f:t}" 2>/dev/null && return 0
     rm -f -- "$f"
   done
-  boot_id=$(</proc/sys/kernel/random/boot_id)
-  if [[ -r $_WAKELOCK_DIR/boot && $(<"$_WAKELOCK_DIR/boot") == "$boot_id" ]]; then
-    return 0
-  fi
+  # An empty boot id must not match an empty "boot" file. If the id cannot be
+  # read, the lock would otherwise never be released.
+  { boot_id=$(</proc/sys/kernel/random/boot_id) } 2>/dev/null
+  [[ -r $_WAKELOCK_DIR/boot ]] && held_id=$(<"$_WAKELOCK_DIR/boot")
+  [[ -n $boot_id && $held_id == "$boot_id" ]] && return 0
   termux-wake-unlock
 }

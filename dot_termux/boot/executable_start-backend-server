@@ -3,10 +3,12 @@
 # running while the screen is off. The "boot" file records this hold for
 # ~/.config/zsh/src/termux_wakelock.zsh, so that caffeinate and the share jobs
 # do not release the lock when they end. The file holds the boot id, so it stops
-# counting after a reboot in which this script did not run. Keep the directory
-# the same as _WAKELOCK_DIR in termux_wakelock.zsh.
+# counting after a reboot in which this script did not run. If the boot id
+# cannot be read, the script writes no file and the lock has no boot hold. Keep
+# the directory the same as _WAKELOCK_DIR in termux_wakelock.zsh.
 dir="${TMPDIR:-$PREFIX/tmp}/wakelock"
-mkdir -p "$dir" && cat /proc/sys/kernel/random/boot_id >"$dir/boot"
+boot_id=$(cat /proc/sys/kernel/random/boot_id) && [ -n "$boot_id" ] \
+  && mkdir -p "$dir" && printf '%s\n' "$boot_id" >"$dir/boot"
 termux-wake-lock
 # Termux starts the enabled termux-services services, such as sshd, only when
 # a shell opens. This starts them at boot. service-daemon keeps a pid file, so
