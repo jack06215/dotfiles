@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-
+alias termuxcfg='termux_config'
 # Shared functions call macOS's `open` (ghpr_fzf_checks_open in gh.zsh, for
 # example), and Termux has no command by that name. termux-open hands a file or
 # URL to the Android app registered for it; --chooser shows the app picker.
