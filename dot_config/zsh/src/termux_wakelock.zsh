@@ -5,17 +5,32 @@
 # whole Termux app, not a counter. So each holder records itself as a file in
 # $_WAKELOCK_DIR, and only the last holder to release calls termux-wake-unlock.
 #
-# A file named with a pid counts while that process runs, so a holder that was
-# killed before its release stops counting. The file "boot", which
-# ~/.termux/boot/start-backend-server writes, holds the boot id. It counts
-# until the next reboot, so the lock taken at boot stays on. That script uses
-# the same directory: change both together. $TMPDIR is the right place, because
-# Termux empties it when its service stops, which also releases the lock.
+# A file named with a pid holds the start time of that process, and counts
+# while a process with that pid and start time runs. So a holder that was
+# killed before its release stops counting, also after Android gives its pid
+# to a new process. The file "boot", which ~/.termux/boot/start-backend-server
+# writes, holds the boot id. It counts until the next reboot, so the lock taken
+# at boot stays on. That script uses the same directory: change both together.
+# $TMPDIR is the right place, because Termux empties it when its service stops,
+# which also releases the lock.
 #
 # A lock taken from the Termux notification has no file, so a release here
 # releases that lock too.
 
 typeset -g _WAKELOCK_DIR=${TMPDIR:-$PREFIX/tmp}/wakelock
+
+# _wakelock_start_time <pid>
+#
+# Prints the start time of process <pid>, in clock ticks after boot, from
+# field 22 of /proc/<pid>/stat. The fields are counted after the last ")",
+# because the command name in field 2 can hold spaces and parentheses.
+# Returns 1 if no process has that pid.
+function _wakelock_start_time() {
+  local stat
+  { stat=$(</proc/$1/stat) } 2>/dev/null || return 1
+  local -a fields=(${=stat##*\) })
+  print -r -- "$fields[20]"
+}
 
 # termux_wakelock_hold
 #
@@ -25,7 +40,9 @@ function termux_wakelock_hold() {
   # job's subshell. sysparams has the pid of the process that holds the lock,
   # which termux_wakelock_release then finds in the same process.
   zmodload -F zsh/system p:sysparams
-  mkdir -p -- "$_WAKELOCK_DIR" && : >"$_WAKELOCK_DIR/$sysparams[pid]"
+  local pid=$sysparams[pid] start
+  start=$(_wakelock_start_time "$pid")
+  mkdir -p -- "$_WAKELOCK_DIR" && print -r -- "$start" >"$_WAKELOCK_DIR/$pid"
   termux-wake-lock
 }
 
@@ -37,9 +54,12 @@ function termux_wakelock_release() {
   zmodload -F zsh/system p:sysparams
   rm -f -- "$_WAKELOCK_DIR/$sysparams[pid]"
 
-  local f boot_id held_id
+  local f start boot_id held_id
   for f in "$_WAKELOCK_DIR"/<->(N); do
-    kill -0 "${f:t}" 2>/dev/null && return 0
+    if start=$(_wakelock_start_time "${f:t}") && [[ -n $start ]] \
+      && [[ $start == "$(<"$f")" ]]; then
+      return 0
+    fi
     rm -f -- "$f"
   done
   # An empty boot id must not match an empty "boot" file. If the id cannot be
