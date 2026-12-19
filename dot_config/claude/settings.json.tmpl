@@ -230,24 +230,30 @@
       "Bash(git show *)",
       "Bash(git stash list *)",
       "Bash(git status *)",
-      {{- /* these run sandboxed, where they're allowed anyway; the rules only
-             save prompts on a machine without the sandbox */}}
-      "Bash(mypy *)",
-      "Bash(npx markdownlint-cli *)",
+      {{- /* pyright runs sandboxed, where it's allowed anyway; the rule only
+             saves prompts on a machine without the sandbox. It loads no code
+             from the project, so it stays allowed there. */}}
       "Bash(pyright *)",
       {{- /* no uv sync: it removes packages that aren't in the lock */}}
       "Bash(uv --version)",
-      "Bash(uv lock)",
-      "Bash(uv lock *)",
-      "Bash(uv tree *)",
 {{- if $sandboxed }}
-      {{- /* Without the sandbox, each of these runs code or writes files with
-             no prompt: pytest runs the project's code, GNU sed's e and w
-             commands run a command and write a file, and uv run runs any
-             command. So they ask on a machine without the sandbox. */}}
+      {{- /* Without the sandbox, each of these can run code or write files
+             with no prompt, so they ask on a machine without the sandbox.
+             mypy runs the plugins that the project's config names.
+             markdownlint-cli runs the JavaScript of --rules and of a .js
+             config file. When the project's metadata is dynamic, uv lock and
+             uv tree build the project to read it, which runs its build
+             backend. pytest runs the project's code. GNU sed's e and w
+             commands run a command and write a file. uv run runs any
+             command. */}}
+      "Bash(mypy *)",
+      "Bash(npx markdownlint-cli *)",
       "Bash(python -m pytest *)",
       "Bash(sed -n *)",
+      "Bash(uv lock)",
+      "Bash(uv lock *)",
       "Bash(uv run *)",
+      "Bash(uv tree *)",
 {{- end }}
       {{- /* MCP reads; the writes are in ask */}}
       "mcp__claude_ai_Atlassian__fetch",
