@@ -16,9 +16,13 @@ files, also follow [zsh](#zsh) at the end of this page.
 ## When and how to use shell
 
 - **[Which shell](https://google.github.io/styleguide/shellguide.html#s1.1-which-shell-to-use):**
-  Bash only. Executables start with `#!/usr/bin/env bash`, with no flags. Set
-  options with `set`, so that `bash script_name` behaves the same way. The
-  guide asks for `#!/bin/bash`, but Termux has no `/bin/bash`.
+  Bash only. Executables start with `#!/usr/bin/env bash`, with no flags, so
+  that they run the first `bash` on `PATH`. The guide asks for `#!/bin/bash`,
+  which is bash 3.2 on macOS. Set options with `set`, so that
+  `bash script_name` behaves the same way. A script that runs only on Termux
+  starts with `#!/data/data/com.termux/files/usr/bin/bash`: Android has
+  neither `/bin/bash` nor `/usr/bin/env`, and only termux-exec rewrites those
+  paths. Some programs run scripts without it; Claude Code on Termux does.
 - **[When to use shell](https://google.github.io/styleguide/shellguide.html#s1.2-when-to-use-shell):**
   Only for small utilities and wrappers that mostly call other programs. If a
   script passes about 100 lines, has complex control flow, or performance

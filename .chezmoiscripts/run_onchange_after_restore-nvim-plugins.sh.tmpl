@@ -18,7 +18,7 @@
   the next time the lockfile in the source changes.
 */ -}}
 {{ if ne .chezmoi.os "windows" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 #   nvim:           {{ lookPath "nvim" | default "not installed" }}

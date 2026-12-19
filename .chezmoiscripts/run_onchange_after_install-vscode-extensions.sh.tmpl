@@ -16,7 +16,7 @@
 {{- if .myComputer.isWSL2 -}}
 {{-   $code = joinPath .wsl.windowsHome "AppData/Local/Programs/Microsoft VS Code/bin/code" -}}
 {{- end -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # chezmoi reruns this whenever its rendered text changes: when the list below

@@ -24,7 +24,7 @@
 */ -}}
 {{- if and .myComputer.isWSL2 .wsl.windowsHome -}}
 {{- $win := .wsl.windowsHome -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi/windows-push"

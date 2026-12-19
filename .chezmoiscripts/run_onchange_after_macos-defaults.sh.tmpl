@@ -6,7 +6,7 @@ PreferenceDefaults of the trackpad and mouse drivers. Not applied on a company
 machine.
 */ -}}
 {{- if and .myComputer.isDarwin (not .myComputer.isCompanyMachine) -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # --- Appearance / Language & Region -------------------------------------------

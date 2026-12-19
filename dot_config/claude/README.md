@@ -7,9 +7,9 @@ folder, so Claude Code reads it instead of `~/.claude`.
 | File | Purpose |
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions for every project. They tell Claude to read the style guide in `coding_style_guides/` before it edits a shell or Markdown file. |
-| [`coding_style_guides/`](coding_style_guides/) | Condensed Google style guides for shell and Markdown, copied from `docs/coding_style_guides` in the monorepo. These copies apply in any repo, not only the monorepo. `shell.md` uses the `#!/usr/bin/env bash` shebang, which works on Termux, and adds rules for zsh. Make a change in both places. |
+| [`coding_style_guides/`](coding_style_guides/) | Condensed Google style guides for shell and Markdown, copied from `docs/coding_style_guides` in the monorepo. These copies apply in any repo, not only the monorepo. `shell.md` asks for the `#!/usr/bin/env bash` shebang, or the full Termux path in a script that runs only on Termux, and adds rules for zsh. Make a change in both places. |
 | [`settings.json.tmpl`](settings.json.tmpl) | The settings: model, permissions, sandbox, hooks and status line. |
-| [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. It must run under the macOS `/bin/bash` 3.2, so it uses no bash 4 features. |
+| [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. On macOS, `#!/usr/bin/env bash` can find only `/bin/bash` 3.2, so it uses no bash 4 features. |
 | [`executable_termux-notify.sh`](executable_termux-notify.sh) | Termux only. The hook that posts an Android notification when Claude Code waits for you. |
 | [`agents/`](agents/) | Subagents: `bazel-verify`, `cpp-explore`, `deep-reflector`, `insight-documenter` and `instruction-reflector`. |
 | [`output-styles/`](output-styles/) | Output styles. `stop-being-nice` makes Claude a blunt advisor that challenges plans and assumptions. To select it, type `/output-style stop-being-nice`. |
@@ -22,8 +22,8 @@ folder, so Claude Code reads it instead of `~/.claude`.
 - **Extra directory.** On a personal machine that has the monorepo checkout,
   Claude Code can also read the monorepo.
 - **Termux.** The status line and the hook commands run through `bash`. On
-  Termux, Claude Code runs without termux-exec, so a `#!/bin/bash` line does
-  not work.
+  Termux, Claude Code runs without termux-exec, so a `#!/usr/bin/env bash`
+  line does not work.
 
 ## Hooks
 

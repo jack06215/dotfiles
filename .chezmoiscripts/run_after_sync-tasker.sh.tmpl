@@ -29,7 +29,7 @@
   back to an older configuration with no change anywhere.
 */ -}}
 {{ if eq .chezmoi.os "android" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 readonly MONOREPO={{ includeTemplate "monorepoDir" . | quote }}

@@ -14,7 +14,7 @@ its requests through an HTTP proxy (HTTPS_PROXY) has the proxy resolve them;
 nothing in these dotfiles sets a proxy.
 */ -}}
 {{- if and .myComputer.isDarwin .myComputer.isCompanyMachine -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 hosts=/etc/hosts

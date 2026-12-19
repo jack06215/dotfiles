@@ -1,5 +1,5 @@
 {{ if ne .chezmoi.os "windows" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 # chezmoi reruns this whenever its rendered text changes, so these two lines

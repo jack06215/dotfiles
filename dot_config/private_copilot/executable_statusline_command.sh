@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Monthly AI credit allowance that this month's spend is shown against
 readonly AIC_BUDGET=1900

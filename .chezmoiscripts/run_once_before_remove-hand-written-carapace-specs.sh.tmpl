@@ -10,7 +10,7 @@
   the generator doesn't run and there is no zsh for them to complete.
 */ -}}
 {{- if ne .chezmoi.os "windows" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 specs="${XDG_CONFIG_HOME:-$HOME/.config}/carapace/specs"

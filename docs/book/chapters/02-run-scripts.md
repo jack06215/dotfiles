@@ -155,7 +155,7 @@ chezmoi が比べるのは、展開後の本文だけです。スクリプトが
 
 ```text
 {{ if ne .chezmoi.os "windows" -}}
-#!/bin/bash
+#!/usr/bin/env bash
 ```
 
 条件をシバンより後ろに書くと、条件が偽でもシバンが残ります。本文が空にならないので、スクリプトは実行されます。1.2節の `install-yazi-packages` は、条件がシバンより後ろにあり、`else` の側にも bash の本文がありました。そのため Windows でも実行されて、失敗しました[[7]](#ch02-ref-7)。
