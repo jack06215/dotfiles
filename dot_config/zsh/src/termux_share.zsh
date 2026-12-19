@@ -196,9 +196,11 @@ function share_youtube_transcript() {
 #
 # Claude gets only <tools>: '' for none, Read, or WebFetch. The shared text,
 # PDFs, images and pages come from other people, and text in them must not be
-# able to make Claude run commands or read other files.
+# able to make Claude run commands or read other files. --tools does not
+# remove MCP tools, so --strict-mcp-config loads no MCP server: the tools of
+# a connector, such as Slack, could read data and give it to WebFetch.
 function share_claude() {
-  local -a opts=(--tools "$1")
+  local -a opts=(--tools "$1" --strict-mcp-config)
   # In -p mode Claude cannot ask for permission, so a tool that needs it
   # fails. WebFetch needs it. Read needs it only outside the working
   # directory, and an allow rule would remove that limit, so Read gets none.
