@@ -40,6 +40,10 @@ readonly CONFIG="/storage/emulated/0/Tasker/dotfiles/config.xml"
 readonly PING_ID="dotfiles-tasker-ping"
 readonly PINGS=3
 readonly PING_INTERVAL_SECONDS=3
+# git's credential helper for github.com is `gh auth git-credential`. Without a
+# gh login, git would stop every apply at a username prompt. With the prompt
+# off, the fetch fails and update_worktree keeps the worktree as it is.
+export GIT_TERMINAL_PROMPT=0
 
 log() {
   echo "sync-tasker: $*" >&2
@@ -55,6 +59,9 @@ update_worktree() {
     git -C "${WORKTREE}" switch --quiet --detach origin/master
   else
     mkdir -p "${WORKTREE%/*}"
+    # A worktree folder that was deleted stays registered in the main clone,
+    # and git refuses to add a worktree at a registered path.
+    git -C "${MONOREPO}" worktree prune
     git -C "${MONOREPO}" worktree add --quiet --detach \
       "${WORKTREE}" origin/master
   fi
