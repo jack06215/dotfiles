@@ -205,12 +205,12 @@ Library/**
 # the `share` command, ~/.local/bin/share, which opens Android's share sheet.
 # termux_wakelock.zsh counts the holders of Termux's wake lock for those
 # helpers and for caffeinate. termux-notify.sh is the Claude Code hook that
-# only the Termux settings call. duckdb-ui runs the glibc build of DuckDB, because Termux's build cannot load
-# the ui extension. lightpanda runs the glibc build of the Lightpanda browser,
-# which publishes no Android build. playwright-node runs the glibc Node.js of
-# Playwright for Python, because Termux's node reports the platform "android",
-# which Playwright rejects. sgu.yml lists the phone folders that sgu backs up to a USB
-# drive.
+# only the Termux settings call. duckdb-ui runs the glibc build of DuckDB,
+# because Termux's build cannot load the ui extension. lightpanda runs the
+# glibc build of the Lightpanda browser, which publishes no Android build.
+# playwright-node runs the glibc Node.js of Playwright for Python, because
+# Termux's node reports the platform "android", which Playwright rejects.
+# sgu.yml lists the phone folders that sgu backs up to a USB drive.
 # .config/mise disables the .tool-versions tools whose mise builds cannot run
 # on Android. The claude-demo-night skill answers questions from the
 # phone-media catalog, which only the phone has.
