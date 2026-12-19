@@ -310,6 +310,7 @@ M.create_keymaps = function()
     "Add missing imports"
   )
   map("n", "<leader>co", action("editor.action.organizeImports"), "Organize Imports")
+  map("n", "<leader>cp", action("markdown.showPreviewToSide"), "Markdown Preview")
   map("n", "<leader>cr", action("editor.action.rename"), "Rename")
   -- renameFile acts on the explorer's selection, so reveal the file there first
   map(
