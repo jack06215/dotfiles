@@ -42,6 +42,7 @@ folders. See [`dot_config/nvim/README.md`](../../README.md#keymaps).
 | [`lspconfig`](lspconfig/) | neovim/nvim-lspconfig | Starts each LSP server that the machine has. |
 | [`lspsage`](lspsage/) | nvimdev/lspsaga.nvim | LSP windows: peek, rename, line diagnostics. |
 | [`lualine`](lualine/) | nvim-lualine/lualine.nvim | Status line, with the SKK mode. |
+| [`markdown-preview`](markdown-preview/) | iamcco/markdown-preview.nvim | Markdown and Mermaid preview in a browser. |
 | [`mason`](mason/) | mason-org/mason.nvim | Installs linters and formatters. |
 | [`mcphub`](mcphub/) | ravitemer/mcphub.nvim | MCP servers for the AI chats. |
 | [`neogit`](neogit/) | NeogitOrg/neogit | Git interface (`<leader>gg`). |
