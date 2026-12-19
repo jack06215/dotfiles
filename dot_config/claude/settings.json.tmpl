@@ -11,6 +11,9 @@
        #!/usr/bin/env bash onto Termux's env, and the exec fails: Android
        has no /usr/bin/env. Naming the interpreter lets the shell find it on
        PATH instead. */ -}}
+{{- /* false on Termux; the "sandbox" block below says why. The allow list
+       leaves out the rules that are safe only inside the sandbox. */ -}}
+{{- $sandboxed := ne .chezmoi.os "android" -}}
 {{- $statusline := joinPath .chezmoi.homeDir ".config/claude/statusline_command.sh" -}}
 {{- if eq .chezmoi.os "android" -}}
 {{-   $statusline = printf "bash %s" $statusline -}}
@@ -232,14 +235,20 @@
       "Bash(mypy *)",
       "Bash(npx markdownlint-cli *)",
       "Bash(pyright *)",
-      "Bash(python -m pytest *)",
-      "Bash(sed -n *)",
       {{- /* no uv sync: it removes packages that aren't in the lock */}}
       "Bash(uv --version)",
       "Bash(uv lock)",
       "Bash(uv lock *)",
-      "Bash(uv run *)",
       "Bash(uv tree *)",
+{{- if $sandboxed }}
+      {{- /* Without the sandbox, each of these runs code or writes files with
+             no prompt: pytest runs the project's code, GNU sed's e and w
+             commands run a command and write a file, and uv run runs any
+             command. So they ask on a machine without the sandbox. */}}
+      "Bash(python -m pytest *)",
+      "Bash(sed -n *)",
+      "Bash(uv run *)",
+{{- end }}
       {{- /* MCP reads; the writes are in ask */}}
       "mcp__claude_ai_Atlassian__fetch",
       "mcp__claude_ai_Atlassian__get*",
@@ -400,7 +409,7 @@
          warning on every start, also into each claude -p output, and still
          runs commands without a sandbox. */}}
   "sandbox": {
-    "enabled": {{ ne .chezmoi.os "android" }},
+    "enabled": {{ $sandboxed }},
     "autoAllowBashIfSandboxed": true,
     {{- /* patterns, as in the docs' "docker *": with a bare "git", every git
            command still ran inside the sandbox */}}

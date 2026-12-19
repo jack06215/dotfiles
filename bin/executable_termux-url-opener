@@ -105,10 +105,12 @@ case $choice in
     ;;
   # A folder of its own, so that `claude --resume` there lists only these
   # chats, and Claude does not see the files of the share session's folder.
+  # --tools gives Claude only WebFetch, as share_claude does: text in the page
+  # must not be able to make Claude run commands or read files.
   'Ask Claude about the page')
     mkdir -p -- "$_share_state/claude" && cd -- "$_share_state/claude" || exit 1
     exec claude "Fetch $url and tell me in a few lines what the page says. Then answer my questions about it." \
-      --allowed-tools WebFetch
+      --tools WebFetch --allowed-tools WebFetch
     ;;
   'Share the page as Markdown') share_page_markdown "$url" ;;
   'Copy the link') print -rn -- "$url" | pbcopy && print -r -- 'Copied.'; share_pause ;;
