@@ -1,0 +1,22 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Adds the song that YouTube Music or Spotify plays to the CSV file of the day
+# in ~/.local/share/listening. The "Music: Notification" Profile runs this
+# through Termux:Tasker, without waiting for it, each time one of the apps
+# posts or updates a notification. The code runs from the monorepo worktree
+# that run_after_sync-tasker keeps on master.
+#
+# Nothing reads the output of a run that Tasker does not wait for, so errors
+# go to errors.log in ~/.local/state/listening. A run that succeeds writes
+# nothing there, so the log grows only when something fails.
+set -euo pipefail
+
+readonly WORKTREE="${HOME}/.local/share/tasker/monorepo"
+readonly CSV_DIR="${HOME}/.local/share/listening"
+readonly STATE_DIR="${HOME}/.local/state/listening"
+readonly PYTHON="/data/data/com.termux/files/usr/bin/python3"
+
+mkdir -p "${STATE_DIR}"
+exec 2>> "${STATE_DIR}/errors.log"
+cd "${WORKTREE}"
+exec "${PYTHON}" -m packages.tasker.record_track \
+  --dir "${CSV_DIR}" --state-file "${STATE_DIR}/last_tracks.json"

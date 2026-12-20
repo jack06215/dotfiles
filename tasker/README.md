@@ -44,6 +44,7 @@ refuses global variables and email addresses.
 | Dotfiles | 9001-9099 | `Dotfiles: Ping` reports which configuration Tasker runs, for `chezmoi apply`. |
 | Phone | 9101-9199 | `Phone: Status` shows the battery, the free storage, and the monorepo commit and configuration that ran. It has no Profile: run it from the Tasks tab, or from a Tasker shortcut on the home screen. |
 | Claude | 9201-9299 | `Claude: Ask`, a sample of the Claude Agent SDK, asks for a question in an Input Dialog and sends it to Claude on the stdin of its Termux:Tasker action. The `ask-claude` launcher posts the answer, or the reason it failed, in a notification with a Copy button. Claude answers in one turn, with no tools. Claude signs in with the account of Claude Code in Termux. It has no Profile. |
+| Music | 9301-9399 | `Music: Notification` fires each time YouTube Music or Spotify posts or updates a notification, and runs `Music: Record Track`, which does not wait for its launcher. The `record-track` launcher adds the song that each app plays to `~/.local/share/listening/YYYY-MM-DD.csv` when it changed, for Dagster to ingest. It writes errors to `~/.local/state/listening/errors.log`. |
 
 Each Project takes its own block of Profile and Task ids, because
 `build_config` refuses an id that two Projects use.
@@ -105,6 +106,8 @@ package. Then:
 1. Give Tasker the "Run commands in Termux environment" permission, in
    Android's settings for Tasker, under Permissions.
 2. Give Tasker notification access, and let Termux:API post notifications.
+   The Music project also needs notification access for Termux:API, so that
+   `termux-notification-list` can read the music apps' notifications.
 3. Run `chezmoi apply`, and do the Restore that it asks for.
 4. Run `chezmoi apply` again. It prints nothing for Tasker when Tasker runs
    the new configuration.
