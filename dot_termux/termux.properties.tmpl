@@ -155,7 +155,11 @@ extra-keys = [[ \
 {{- else }}
 ### Another configuration with advanced popup key usage designed for more
 ### specific use-cases. In this case, it is designed for working with Vim-like
-### editors for faster navigation
+### editors for faster navigation.
+### NL, on a swipe up from ENTER, sends Ctrl-J, a line feed. Claude Code and
+### the insert mode of Neovim start a new line on it and do not submit. zsh
+### runs the line, as for Enter. The ``` key types a Markdown code block with
+### Ctrl-J between its lines, so Claude Code keeps the block in the prompt.
 extra-keys = [ \
   [ \
     { key: ESC, popup: { macro: ":q\n", display: "QuickExit" } }, \
@@ -165,7 +169,7 @@ extra-keys = [ \
     { key: UP, popup: { macro: "CTRL UP", display: "UP" } }, \
     { key: END, popup: { macro: "CTRL END", display: "End" } }, \
     { key: ":", popup: ";" }, \
-    { key: "(", popup: "{" } \
+    { key: ENTER, popup: { macro: "CTRL j", display: "NL" } } \
   ], \
   [ \
     { key: TAB, popup: { macro: ":wq\n", display: "Write And Exit" } }, \
@@ -174,8 +178,8 @@ extra-keys = [ \
     { key: LEFT, popup: { macro: "CTRL LEFT", display: "Left" } }, \
     { key: DOWN, popup: { macro: "CTRL DOWN", display: "Bottom" } }, \
     { key: RIGHT, popup: { macro: "CTRL RIGHT", display: "Right" } }, \
-    { key: "#", popup: "$" }, \
-    { key: ")", popup: "}" } \
+    { key: "|", popup: "$" }, \
+    { macro: "```lang_here CTRL j CTRL j ```", display: "```", popup: "}" } \
   ] \
 ]
 {{- end }}
