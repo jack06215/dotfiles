@@ -1,0 +1,22 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Starts or stops the phone media catalog's dagster dev, its web UI and
+# daemon. The "Dagster: Charging" Profile runs `dagster-dev start` when the
+# phone starts to charge, and `dagster-dev stop` when it stops, through
+# Termux:Tasker, without waiting for it.
+#
+# It runs the monorepo's main clone, not the worktree that the other launchers
+# run, because only the main clone's .venv has Dagster. The nightly scan of the
+# catalog runs the main clone too.
+#
+# Nothing reads the output of a run that Tasker does not wait for, so the
+# output goes to dagster-dev.log in ~/.local/state/phone-media.
+set -euo pipefail
+
+readonly MONOREPO={{ includeTemplate "monorepoDir" . | quote }}
+readonly STATE_DIR="${HOME}/.local/state/phone-media"
+
+mkdir -p "${STATE_DIR}"
+exec >> "${STATE_DIR}/dagster-dev.log" 2>&1
+echo "$(date -Iseconds) dagster-dev $*"
+exec /data/data/com.termux/files/usr/bin/bash \
+  "${MONOREPO}/packages/termux/dagster/job/dagster_dev.sh" "$@"
