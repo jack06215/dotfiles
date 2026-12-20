@@ -5,21 +5,57 @@
 		<flags>8</flags>
 		<id>9301</id>
 		<mid0>9301</mid0>
-		<nme>Music: Notification</nme>
+		<nme>Music: Track Changed</nme>
 		<Event sr="con0" ve="2">
-			<code>461</code>
+			<code>2081</code>
 			<pri>0</pri>
-			<App sr="arg0">
-				<appPkg>com.google.android.apps.youtube.music, com.spotify.music</appPkg>
-				<label>YouTube Music, Spotify</label>
-			</App>
+			<Bundle sr="arg0">
+				<Vals sr="val">
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES>&lt;StringArray sr=""&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;%mt_album
+Album
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES0&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES1&gt;%mt_all_metadata
+All Metadata
+A JSON structure of all the metadata present in this event&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES1&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES2&gt;%mt_all_metadata_keys()
+All Metadata
+All the JSON keys available in the '%mt_all_metadata' JSON structure&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES2&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES3&gt;%mt_app
+App
+The package name of the app that's playing. Use App Info action to get more info on it.&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES3&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES4&gt;%mt_art
+Art
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES4&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES5&gt;%mt_artist
+Artist
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES5&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES6&gt;%mt_duration
+Duration
+Duration of the track in seconds&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES6&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES7&gt;%mt_duration_formatted
+Duration
+Duration of the track in seconds&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES7&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES8&gt;%mt_genre
+Genre
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES8&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES9&gt;%mt_number_tracks
+Number Of Tracks
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES9&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES10&gt;%mt_playing
+Playing
+true if music is playing, false otherwise&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES10&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES11&gt;%mt_queue_icons()
+Queue Icons
+Icons of the queued tracks&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES11&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES12&gt;%mt_queue_titles()
+Queue Titles
+Song names of the queued tracks&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES12&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES13&gt;%mt_rating
+Rating
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES13&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES14&gt;%mt_state
+State
+One of none, stopped, playing, paused, fast forwarding, rewinding, buffering, error, connecting, skipping to previous, skipping to next, skipping to queue item, unknown&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES14&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES15&gt;%mt_track
+Track Name
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES15&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES16&gt;%mt_track_number
+Track Number
+&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES16&gt;&lt;_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES17&gt;%mt_year
+Year
+The year the media was created or published.&lt;/_array_net.dinglisch.android.tasker.RELEVANT_VARIABLES17&gt;&lt;/StringArray&gt;</net.dinglisch.android.tasker.RELEVANT_VARIABLES>
+					<net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>[Ljava.lang.String;</net.dinglisch.android.tasker.RELEVANT_VARIABLES-type>
+				</Vals>
+			</Bundle>
 			<Str sr="arg1" ve="3" />
 			<Str sr="arg2" ve="3" />
 			<Str sr="arg3" ve="3" />
 			<Str sr="arg4" ve="3" />
-			<Str sr="arg5" ve="3" />
-			<Str sr="arg6" ve="3" />
-			<Int sr="arg7" val="0" />
+			<Int sr="arg5" val="0" />
 		</Event>
 	</Profile>
 	<Project sr="proj0" ve="2">
