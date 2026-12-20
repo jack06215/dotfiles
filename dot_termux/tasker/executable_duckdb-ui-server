@@ -1,0 +1,156 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# duckdb-ui-server start|stop: starts or stops the web server of the DuckDB UI,
+# at http://localhost:4213, in the background. The "DuckDB: Plugged In"
+# Profile runs `start` when the phone is plugged in and `stop` when it is
+# unplugged, through Termux:Tasker, without waiting for it.
+#
+# The server opens no database. To read the phone media catalog, attach it in
+# a notebook cell, and detach it when you are done:
+#
+#   ATTACH '~/.local/share/phone-media/catalog.duckdb' AS catalog (READ_ONLY);
+#   DETACH catalog;
+#
+# While the catalog is attached, dbt cannot write it, so the warehouse builds
+# of the nightly scan and of dagster dev fail. Both run while the phone
+# charges.
+#
+# The output of the server goes to server.log in ~/.local/state/duckdb-ui. So
+# do the messages of this script, unless its stdout is a terminal, because
+# nothing reads the output of a run that Tasker does not wait for.
+set -euo pipefail
+
+readonly DUCKDB_UI="${HOME}/.local/bin/duckdb-ui"
+readonly STATE_DIR="${HOME}/.local/state/duckdb-ui"
+readonly LOG="${STATE_DIR}/server.log"
+readonly PID_FILE="${STATE_DIR}/server.pid"
+readonly LOCK_FILE="${STATE_DIR}/server.lock"
+readonly FIFO="${STATE_DIR}/server.stdin"
+readonly STOP_SECONDS=30
+
+die() {
+  echo "duckdb-ui-server: $*" >&2
+  exit 1
+}
+
+# Prints the start time of a process, in clock ticks after boot, from field 22
+# of /proc/<pid>/stat. The fields are counted after the last ")", because the
+# command name in field 2 can hold spaces and parentheses.
+# Arguments:
+#   The pid.
+# Outputs:
+#   The start time, to stdout.
+# Returns:
+#   0, or 1 if no process has that pid.
+start_time() {
+  local stat
+  { read -r stat < "/proc/$1/stat"; } 2> /dev/null || return 1
+  local -a fields
+  read -r -a fields <<< "${stat##*) }"
+  echo "${fields[19]}"
+}
+
+# Returns 0 while a process of the session runs. A zombie doesn't count,
+# because an orphan stays one until its new parent reaps it.
+# Arguments:
+#   The session id.
+session_runs() {
+  pgrep --session "$1" --runstates R,S,D,T,t,P,I > /dev/null
+}
+
+# Prints the pid of the server that start started, if it still runs. The
+# start time in the pid file tells that server from a later process that got
+# the same pid.
+# Globals:
+#   PID_FILE
+# Outputs:
+#   The pid, to stdout.
+# Returns:
+#   0 if the server runs, 1 otherwise.
+running_pid() {
+  local pid started now
+  { read -r pid started < "${PID_FILE}"; } 2> /dev/null || return 1
+  [[ -n "${pid}" && -n "${started}" ]] || return 1
+  now="$(start_time "${pid}")" || return 1
+  [[ "${now}" == "${started}" ]] || return 1
+  session_runs "${pid}" || return 1
+  echo "${pid}"
+}
+
+# Starts the server in a new session, unless it runs already.
+# Globals:
+#   DUCKDB_UI
+#   FIFO
+#   LOG
+#   PID_FILE
+start() {
+  local pid
+  if pid="$(running_pid)"; then
+    echo "The DuckDB UI server runs already, in session ${pid}."
+    return 0
+  fi
+  [[ -p "${FIFO}" ]] || mkfifo -m 600 "${FIFO}"
+  # The CLI stops the server when its input ends. It reads the FIFO, opened
+  # for reading and writing, so the CLI itself is a writer, and the input
+  # never ends. The job closes the lock, so that the lock doesn't stay held
+  # while the server runs.
+  setsid "${DUCKDB_UI}" --server 0<> "${FIFO}" >> "${LOG}" 2>&1 9>&- &
+  # A background job is not a process group leader, so setsid makes the new
+  # session in this process. duckdb-ui execs the CLI, so the job's pid is the
+  # CLI's pid and the session id.
+  pid=$!
+  local started
+  started="$(start_time "${pid}")" || die "the server stopped. See ${LOG}."
+  echo "${pid} ${started}" > "${PID_FILE}"
+  echo "Started the DuckDB UI server in session ${pid}: http://localhost:4213"
+}
+
+# Stops the server with .quit, as at the CLI's prompt, so that the CLI closes
+# its databases. A server that still runs after STOP_SECONDS gets SIGKILL.
+# Globals:
+#   FIFO
+#   PID_FILE
+#   STOP_SECONDS
+stop() {
+  local pid
+  if ! pid="$(running_pid)"; then
+    rm -f -- "${PID_FILE}"
+    echo "The DuckDB UI server doesn't run."
+    return 0
+  fi
+  # Opened for reading and writing, the FIFO doesn't block the write.
+  printf '.quit\n' 1<> "${FIFO}"
+  local second
+  for ((second = 0; second < STOP_SECONDS; second++)); do
+    if ! session_runs "${pid}"; then
+      rm -f -- "${PID_FILE}"
+      echo "Stopped the DuckDB UI server."
+      return 0
+    fi
+    sleep 1
+  done
+  kill -KILL -- "-${pid}" 2> /dev/null || true
+  rm -f -- "${PID_FILE}"
+  echo "Killed the DuckDB UI server after ${STOP_SECONDS} s."
+}
+
+main() {
+  mkdir -p "${STATE_DIR}"
+  if [[ ! -t 1 ]]; then
+    exec >> "${LOG}" 2>&1
+    echo "$(date -Iseconds) duckdb-ui-server $*"
+  fi
+  case "${1:-}" in
+    start | stop) ;;
+    *) die "usage: duckdb-ui-server start|stop" ;;
+  esac
+  # Tasker can run stop while start runs, when the charger is plugged in and
+  # out quickly. The lock makes the second command wait for the first.
+  exec 9> "${LOCK_FILE}"
+  flock 9
+  case "$1" in
+    start) start ;;
+    stop) stop ;;
+  esac
+}
+
+main "$@"
