@@ -1,8 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Adds the song that YouTube Music or Spotify plays to the CSV file of the day
-# in ~/.local/share/listening. The "Music: Notification" Profile runs this
-# through Termux:Tasker, without waiting for it, each time one of the apps
-# posts or updates a notification. The code runs from the monorepo worktree
+# in ~/.local/share/listening. The "Music: Track Changed" Profile runs this
+# through Termux:Tasker, without waiting for it, each time Tasker sees a
+# different song play in any app. The code runs from the monorepo worktree
 # that run_after_sync-tasker keeps on master.
 #
 # Nothing reads the output of a run that Tasker does not wait for, so errors
