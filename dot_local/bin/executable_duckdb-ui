@@ -1,7 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# duckdb-ui [DUCKDB ARGUMENTS...]: the DuckDB UI (`duckdb -ui`) on Termux.
-# Deployed only on Termux (see .chezmoiignore). The arguments go to the CLI,
-# for example a database file to open.
+# duckdb-ui [--server] [DUCKDB ARGUMENTS...]: the DuckDB UI (`duckdb -ui`) on
+# Termux. Deployed only on Termux (see .chezmoiignore). The arguments go to the
+# CLI, for example a database file to open.
+#
+# With --server as the first argument, it starts only the UI's web server, at
+# http://localhost:4213, and opens no browser. ~/.termux/tasker/duckdb-ui-server
+# uses it to run the server in the background.
 #
 # Termux's duckdb package cannot load the ui extension. Its libduckdb installs
 # extensions from the folder on the build machine where the package was built,
@@ -14,6 +18,12 @@
 # different version. The first run of a version downloads that CLI to
 # ~/.duckdb/cli/<version>/duckdb, the folder that DuckDB's install script uses.
 set -eu
+
+server=false
+if [ "${1:-}" = --server ]; then
+  shift
+  server=true
+fi
 
 # The UI keeps the results of each notebook cell in an in-memory database that
 # it attaches as localmemdb. In read-only mode DuckDB refuses to attach an
@@ -73,4 +83,7 @@ export SSL_CERT_FILE="${SSL_CERT_FILE:-${prefix}/etc/tls/cert.pem}"
 # load. grun also removes it, but grun passes its arguments unquoted, which
 # splits an argument with spaces, such as a path, into several arguments.
 unset LD_PRELOAD
+if [ "$server" = true ]; then
+  exec "$glibc_ld" "$cli" -cmd 'CALL start_ui_server();' "$@"
+fi
 exec "$glibc_ld" "$cli" -ui "$@"
