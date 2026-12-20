@@ -165,33 +165,14 @@ function _termux_set_and_apply() {
   return 1
 }
 
-# termux_config                         pick a setting, then its value
-# termux_config extraKeysLayout         pick a value for extraKeysLayout
-# termux_config extraKeysLayout tmux    set it directly
-# termux_config backKey toggle          flip a setting that has two values
-function termux_config() {
-  _check_gum_cmd || return 1
-
-  local cmd
-  for cmd in jq chezmoi termux-reload-settings; do
-    command -v "$cmd" > /dev/null 2>&1 || {
-      echo "termux_config: $cmd not found" >&2
-      return 127
-    }
-  done
-
-  local key="${1:-}" value="${2:-}" k label current
-  local -a menu choices
-
-  if [[ -z "$key" ]]; then
-    for k in "${_TERMUX_ORDER[@]}"; do
-      menu+=("$(printf '%-16s %-20s %s' "$k" "$(_termux_field "$k" label)" "$(_termux_get "$k")")")
-    done
-    key=$(printf '%s\n' "${menu[@]}" \
-      | gum choose --select-if-one --height=$((${#menu} + 2)) \
-        --header="Which Termux setting?") || return 1
-    key="${key%% *}"
-  fi
+# _termux_configure <key> [value]
+#
+# Sets one setting. With no value, gum choose asks for one. When that picker
+# is left, the return status is gum's: 1 for Esc and 130 for Ctrl-C.
+# _termux_menu uses the difference to go back on Esc and to quit on Ctrl-C.
+function _termux_configure() {
+  local key="$1" value="${2:-}" label current
+  local -a choices
 
   ((${+_TERMUX_SETTINGS[$key]})) || {
     echo "termux_config: unknown setting '$key'. Known settings:" >&2
@@ -206,7 +187,7 @@ function termux_config() {
   case "$value" in
     "")
       value=$(print -rl -- "${choices[@]}" \
-        | gum choose --header="${label}: ${current}" --selected="$current") || return 1
+        | gum choose --header="${label}: ${current}" --selected="$current") || return
       ;;
     toggle)
       if ((${#choices} != 2)); then
@@ -246,4 +227,59 @@ function termux_config() {
       gum log --level warn "apps granted Termux's RUN_COMMAND permission can now run commands here"
       ;;
   esac
+}
+
+# The menu of termux_config with no arguments. It shows again after each
+# setting, with the cursor on that setting, until Exit or Esc. Ctrl-C in
+# either picker quits at once and returns 130.
+function _termux_menu() {
+  local key line last="" rc
+  local -a menu selected
+
+  while true; do
+    menu=()
+    selected=()
+    for key in "${_TERMUX_ORDER[@]}"; do
+      line=$(printf '%-16s %-20s %s' "$key" \
+        "$(_termux_field "$key" label)" "$(_termux_get "$key")")
+      menu+=("$line")
+      [[ "$key" == "$last" ]] && selected=(--selected="$line")
+    done
+    menu+=("Exit")
+
+    key=$(print -rl -- "${menu[@]}" \
+      | gum choose --height=$((${#menu} + 2)) "${selected[@]}" \
+        --header="Which Termux setting?")
+    rc=$?
+    ((rc == 130)) && return 130
+    ((rc == 0)) || return 0
+    key="${key%% *}"
+    [[ "$key" == Exit ]] && return 0
+
+    last="$key"
+    _termux_configure "$key"
+    (($? == 130)) && return 130
+  done
+}
+
+# termux_config                         pick settings from a menu until Exit
+# termux_config extraKeysLayout         pick a value for extraKeysLayout
+# termux_config extraKeysLayout tmux    set it directly
+# termux_config backKey toggle          flip a setting that has two values
+function termux_config() {
+  _check_gum_cmd || return 1
+
+  local cmd
+  for cmd in jq chezmoi termux-reload-settings; do
+    command -v "$cmd" > /dev/null 2>&1 || {
+      echo "termux_config: $cmd not found" >&2
+      return 127
+    }
+  done
+
+  if [[ -n "${1:-}" ]]; then
+    _termux_configure "$@"
+  else
+    _termux_menu
+  fi
 }
