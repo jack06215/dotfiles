@@ -21,6 +21,219 @@ function claude_team() {
   CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 command claude "$@"
 }
 
+# Start a coding task that Claude Code works on while you are away. The run is
+# headless (claude -p) and in auto mode, in a new tmux window, and every
+# permission rule in settings.json stays in force.
+#
+#   claude_overnight 'Add a --json flag to tk, with tests'
+#   claude_overnight              # no task given: write it in $EDITOR
+#
+# An interactive session stops at the first `ask` rule (git push, chmod, a
+# retry outside the sandbox) and waits there until you are back. With
+# --permission-prompts none, Claude Code denies that call instead, tells
+# Claude that nobody can approve it, and the run continues. The appended
+# system prompt tells Claude to list those calls in its final report, so that
+# you can do them yourself in the morning.
+#
+# It refuses to start on main, master or origin's default branch, or with
+# changed or untracked files, so that the morning review is the commits after
+# the start and nothing else. It also refuses a repository that Claude Code
+# does not trust yet (see below). caffeinate keeps the Mac out of idle sleep
+# for the length of the run. A closed lid still puts a laptop to sleep.
+#
+# Each run keeps its task, system prompt, report and stderr in
+# $XDG_STATE_HOME/claude-overnight/<run>/. When the run ends, the window shows
+# the report and the new commits, a desktop notification goes out, and
+# `claude --resume <session id>` continues the same conversation.
+function claude_overnight() {
+  emulate -L zsh
+
+  local cmd
+  for cmd in claude tmux jq uuidgen; do
+    if ((!$+commands[$cmd])); then
+      print -ru2 -- "claude_overnight: $cmd not found"
+      return 127
+    fi
+  done
+
+  local root branch default_branch base
+  if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
+    print -ru2 -- 'claude_overnight: not inside a git repository'
+    return 1
+  fi
+  if ! branch=$(git -C "$root" symbolic-ref --quiet --short HEAD); then
+    print -ru2 -- 'claude_overnight: HEAD is detached; check out a work branch'
+    return 1
+  fi
+  default_branch=$(git -C "$root" symbolic-ref --quiet --short \
+    refs/remotes/origin/HEAD 2>/dev/null)
+  if [[ $branch == (main|master|${default_branch#origin/}) ]]; then
+    print -ru2 -- "claude_overnight: refusing to run on $branch;" \
+      'check out a work branch first'
+    return 1
+  fi
+  if [[ -n $(git -C "$root" status --porcelain) ]]; then
+    print -ru2 -- "claude_overnight: $root has changed or untracked files;" \
+      'commit or stash them first'
+    return 1
+  fi
+  base=$(git -C "$root" rev-parse HEAD) || return
+
+  # claude -p skips the trust dialog, so it would load the settings and hooks
+  # of a repository that you never looked at. Also, as of Claude Code
+  # 2.1.353, git in a -p run in a folder that is not trusted cannot get to the
+  # GPG key, so every signed commit fails. Trust is recorded when you accept
+  # the dialog in an interactive session in that folder.
+  local claude_json=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
+  if ! jq -e --arg root "$root" \
+    '.projects[$root].hasTrustDialogAccepted == true' "$claude_json" \
+    >/dev/null 2>&1; then
+    print -ru2 -- "claude_overnight: Claude Code does not trust $root yet;" \
+      'run claude there once and accept the trust dialog'
+    return 1
+  fi
+
+  # claude -p skips a settings file that fails validation and prints no
+  # error, so one broken settings.json would drop the sandbox and the deny
+  # rules for the whole night. jq finds a file that is not valid JSON. It does
+  # not find valid JSON with a wrong value in it.
+  local file
+  for file in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" \
+    "$root"/.claude/settings{,.local}.json; do
+    [[ -e $file ]] || continue
+    if ! jq empty "$file" 2>/dev/null; then
+      print -ru2 -- "claude_overnight: $file is not valid JSON"
+      return 1
+    fi
+  done
+
+  local stamp run_dir session_id
+  stamp=$(date +%Y%m%d-%H%M%S)
+  run_dir=${XDG_STATE_HOME:-$HOME/.local/state}/claude-overnight
+  run_dir+=/$stamp-${root:t}
+  mkdir -p -- "$run_dir" || return
+
+  local task_file=$run_dir/task.md
+  if (($# > 0)); then
+    print -r -- "$*" >"$task_file"
+  else
+    ${=VISUAL:-${EDITOR:-nvim}} -- "$task_file"
+  fi
+  if [[ ! -f $task_file || $(<"$task_file") != *[^[:space:]]* ]]; then
+    print -ru2 -- 'claude_overnight: the task is empty; nothing started'
+    rm -f -- "$task_file"
+    rmdir -- "$run_dir"
+    return 1
+  fi
+
+  session_id=$(uuidgen) || return
+  session_id=${(L)session_id}
+
+  # Written in ASD-STE100 style, because Claude follows it with no person to
+  # ask what a rule means. ste-lint.py from the asd-ste100 skill checks it.
+  cat >"$run_dir/system-prompt.md" <<'EOF'
+You work on this task alone. Nobody reads your messages or answers a
+permission prompt until the morning. Obey these rules.
+
+1. Work only on the current git branch. Do not change to a different branch.
+2. Do not push. Do not open a pull request.
+3. Commit each step when it is complete. Use a conventional commit message.
+4. Stage each file by its path. The permission rules block "git add -A",
+   "git add ." and "git commit -a".
+5. Run each git command alone in its own Bash call, without "&&", "cd" or
+   "git -C". The sandbox settings run a git command that is alone outside the
+   sandbox, so that the commit can use the GPG key. Do not set
+   dangerouslyDisableSandbox. That setting always needs a person to approve
+   it.
+6. Do not ask questions. When the task leaves a choice open, use the option
+   that is easiest to undo. Record the choice for the final report.
+7. When a permission rule or the auto mode check denies a tool call, nobody
+   can approve it. Do not try the call again. Do not find a different way to
+   do the same action. Record the call for the final report. Then continue
+   with the work that does not need it.
+8. When a step fails three times, stop work on that step. Record the step and
+   the last error for the final report. Then continue with the next step.
+9. Do not use a mock or a stub to make a failing check pass.
+10. Before you finish, run the tests, type checks and linters of the project
+    that apply to the changed files.
+11. Finish with a report that has these sections:
+    - Done: each completed step, with its commit.
+    - Not done: each incomplete step, with the reason.
+    - Needs a person: each denied call, with the exact command or tool call
+      and the reason that you needed it.
+    - Decisions: each choice that you made without the user.
+    - Check: the commands that test the changes.
+EOF
+
+  # tmux starts the command in a new shell, which does not have these
+  # functions. zsh -c reads .zshenv, which sets PATH and CLAUDE_CONFIG_DIR,
+  # and then sources this file again (it only defines functions).
+  local -a run=(zsh -c 'source -- "$1" && shift && _claude_overnight_run "$@"'
+    zsh "${functions_source[claude_overnight]}" "$run_dir" "$session_id"
+    "$base" "$branch")
+
+  local target
+  if [[ -n $TMUX ]]; then
+    target=$(tmux new-window -d -P -F '#{session_name}:#{window_index}' \
+      -c "$root" -n overnight -- "${run[@]}") || return
+  else
+    target=overnight-$stamp
+    tmux new-session -d -s "$target" -c "$root" -- "${run[@]}" || return
+  fi
+
+  print -r -- "claude_overnight: started in tmux $target, on $branch"
+  print -r -- "Run files: $run_dir"
+  [[ -n $TMUX ]] || print -r -- "Watch: tmux attach -t $target"
+}
+
+# The part of claude_overnight that runs in the tmux window. It ends in an
+# interactive shell in the repository, so that the report stays on screen.
+function _claude_overnight_run() {
+  emulate -L zsh
+  local run_dir=$1 session_id=$2 base=$3 branch=$4
+
+  print -r -- "claude_overnight: Claude works on $branch." \
+    'The report shows here when the run ends.'
+  print -r -- "Session $session_id, started $(date '+%F %T')."
+
+  local -a keep_awake
+  if (($+commands[caffeinate])); then
+    keep_awake=(caffeinate -i)
+  fi
+
+  "${keep_awake[@]}" claude -p \
+    --permission-mode auto \
+    --permission-prompts none \
+    --session-id "$session_id" \
+    --name "overnight $branch" \
+    --append-system-prompt "$(<"$run_dir/system-prompt.md")" \
+    <"$run_dir/task.md" >"$run_dir/report.md" 2>"$run_dir/stderr.log"
+  local rc=$?
+
+  print
+  cat -- "$run_dir/report.md"
+  if [[ -s $run_dir/stderr.log ]]; then
+    print -r -- $'\n--- stderr'
+    cat -- "$run_dir/stderr.log"
+  fi
+  print -r -- $'\n--- commits since the start'
+  git --no-pager log --oneline "$base..HEAD"
+  print -r -- $'\n--- continue the conversation'
+  print -r -- "claude --resume $session_id"
+
+  local commits message
+  commits=$(git rev-list --count "$base..HEAD")
+  if ((rc == 0)); then
+    message="Finished with $commits new commits. The report is in tmux."
+  else
+    message="Stopped with exit code $rc after $commits new commits."
+  fi
+  source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
+  notify "$message" 'Claude overnight' "${PWD:t} ($branch)" Glass
+
+  exec zsh -i
+}
+
 # Browse Claude Code's auto-memory across every project: pick with fzf, read in
 # the preview, open the picks in $EDITOR.
 #
