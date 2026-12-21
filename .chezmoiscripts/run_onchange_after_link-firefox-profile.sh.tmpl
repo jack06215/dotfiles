@@ -2,10 +2,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Links user.js and chrome/userChrome.css from ~/.config/firefox/profile into
+# the Firefox profile.
+#
+# macOS refuses writes into Firefox's profile from a terminal app that has no
+# Full Disk Access, and the refusal applies to root too, so sudo does not help.
+# `ln -sf` replaces a link even when it already points at the right file, so
+# each link is checked first and only a missing or wrong link is written.
+
 profile_dir={{ .firefox.profileDir | quote }}
 source_dir={{ joinPath .xdg.configHome "firefox/profile" | quote }}
 
 mkdir -p "${profile_dir}/chrome"
-ln -sf "${source_dir}/user.js" "${profile_dir}/user.js"
-ln -sf "${source_dir}/chrome/userChrome.css" "${profile_dir}/chrome/userChrome.css"
+
+for f in user.js chrome/userChrome.css; do
+  target="${source_dir}/${f}"
+  dest="${profile_dir}/${f}"
+  if [[ "$(readlink "${dest}" 2>/dev/null)" == "${target}" ]]; then
+    continue
+  fi
+  if ! ln -sf "${target}" "${dest}"; then
+    echo "firefox: cannot write ${dest}. Give your terminal app Full Disk" \
+      "Access in System Settings > Privacy & Security, then run" \
+      "chezmoi apply again without sudo." >&2
+    exit 1
+  fi
+done
 {{- end -}}
