@@ -28,6 +28,11 @@ function claude_team() {
 #   claude_overnight 'Add a --json flag to tk, with tests'
 #   claude_overnight              # fill in overnight-task.md in $EDITOR
 #   claude_overnight "$(<task.md)"
+#   claude_overnight --max-budget-usd 5 'Fix the typo in README.md'
+#
+# claude -p stops the run when its cost gets to the budget: 20 US dollars, or
+# the amount of --max-budget-usd. Without a cap, a run that loops spends money
+# all night and nobody sees it.
 #
 # An interactive session stops at the first `ask` rule (git push, chmod, a
 # retry outside the sandbox) and waits there until you are back. With
@@ -50,6 +55,12 @@ function claude_team() {
 # same conversation.
 function claude_overnight() {
   emulate -L zsh
+
+  local REPLY
+  local -a reply
+  _claude_overnight_options "$@" || return
+  local budget=$REPLY
+  set -- "${reply[@]}"
 
   local cmd
   for cmd in claude tmux jq uuidgen; do
@@ -191,7 +202,7 @@ EOF
   # and then sources this file again (it only defines functions).
   local -a run=(zsh -c 'source -- "$1" && shift && _claude_overnight_run "$@"'
     zsh "${functions_source[claude_overnight]}" "$run_dir" "$session_id"
-    "$base" "$branch")
+    "$base" "$branch" "$budget")
 
   # The run gets a tmux session of its own, not a window in the current one.
   # Started from an agent-hatch popup (prefix + y), a window would join that
@@ -218,20 +229,60 @@ EOF
     zsh "${functions_source[claude_overnight]}" "$session_id") &&
     tmux set-option -p -t "$watch_pane" @overnight_watch 1
 
-  print -r -- "claude_overnight: started in tmux session $target, on $branch"
+  print -r -- "claude_overnight: started in tmux session $target, on $branch," \
+    "with a budget of $budget USD"
   print -r -- "Run files: $run_dir"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
+}
+
+# The options of claude_overnight. Sets REPLY to the budget in US dollars and
+# reply to the words of the task. Returns 64 for an option that is not valid.
+#
+# A word that starts with -- and is not an option is refused, not read as the
+# start of the task, so that a typo such as --max-budget 5 cannot start a run
+# with the default budget. -- ends the options, for a task that starts with --.
+function _claude_overnight_options() {
+  emulate -L zsh
+  REPLY=20
+  while (($# > 0)); do
+    case $1 in
+      --max-budget-usd)
+        if (($# < 2)); then
+          print -ru2 -- 'claude_overnight: --max-budget-usd needs an amount'
+          return 64
+        fi
+        if [[ ! $2 =~ '^[0-9]+([.][0-9]+)?$' || $2 != *[1-9]* ]]; then
+          print -ru2 -- "claude_overnight: --max-budget-usd: '$2' is not" \
+            'a positive amount in US dollars'
+          return 64
+        fi
+        REPLY=$2
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      --*)
+        print -ru2 -- "claude_overnight: unknown option ${1%%[[:space:]]*}"
+        return 64
+        ;;
+      *) break ;;
+    esac
+  done
+  reply=("$@")
 }
 
 # The part of claude_overnight that runs in the tmux window. It ends in an
 # interactive shell in the repository, so that the report stays on screen.
 function _claude_overnight_run() {
   emulate -L zsh
-  local run_dir=$1 session_id=$2 base=$3 branch=$4
+  local run_dir=$1 session_id=$2 base=$3 branch=$4 budget=$5
 
   print -r -- "claude_overnight: Claude works on $branch." \
     'The report shows here when the run ends.'
-  print -r -- "Session $session_id, started $(date '+%F %T')."
+  print -r -- "Session $session_id, started $(date '+%F %T')," \
+    "budget $budget USD."
   print -r -- 'M-d closes this view, and the run continues. Ctrl-C does' \
     'nothing here. To stop the run: prefix + u, then ctrl-x on its row.'
 
@@ -250,6 +301,7 @@ function _claude_overnight_run() {
   local tty_state
   tty_state=$(stty -g 2>/dev/null) && stty -isig
   claude -p \
+    --max-budget-usd "$budget" \
     --permission-mode auto \
     --permission-prompts none \
     --session-id "$session_id" \
