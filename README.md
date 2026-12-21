@@ -237,7 +237,7 @@ Set `ZSH_DEBUG_INIT=1` to print which OS branch `init.zsh` takes. Set
 | [`vi_mode.zsh`](dot_config/zsh/src/vi_mode.zsh) | Settings for `zsh-vi-mode`. The plugin reads `ZVM_*` when `zinit.zsh` sources it, so this file must load before `zinit.zsh`. |
 | [`zinit.zsh`](dot_config/zsh/src/zinit.zsh) | Loads the plugins. `zsh-vi-mode` must stay first, then fzf-tab, syntax highlighting, autosuggestions and completions. |
 | [`gh.zsh`](dot_config/zsh/src/gh.zsh) | `ghpr` (an fzf PR picker), CI watchers and a command that creates draft PRs. |
-| [`claude.zsh`](dot_config/zsh/src/claude.zsh) | `claude_team`, `claude_memory` (shows Claude Code's auto-memory in fzf) and `claude_overnight`. `claude_overnight` starts a headless task in auto mode in a tmux session of its own, with every permission rule in force. `prefix + u` opens it in a popup. |
+| [`claude.zsh`](dot_config/zsh/src/claude.zsh) | `claude_team`, `claude_memory` (shows Claude Code's auto-memory in fzf) and `claude_overnight`. `claude_overnight` starts a headless task in auto mode in a tmux session of its own, with every permission rule in force. `prefix + u` opens it in a popup, where the top pane shows the progress. `claude_overnight_watch` shows the same progress in any terminal. |
 | [`pet.zsh`](dot_config/zsh/src/pet.zsh), [`navi.zsh`](dot_config/zsh/src/navi.zsh) | Snippet pickers on `Ctrl-O` and `Ctrl-G`. `Ctrl-S` is the tmux prefix, so zsh never receives it. |
 | [`tock.zsh`](dot_config/zsh/src/tock.zsh) | Time tracking with tock. See [`dot_config/tock/README.md`](dot_config/tock/README.md). |
 | [`wezterm.zsh`](dot_config/zsh/src/wezterm.zsh) | `wezterm_config` changes the WezTerm opacity and blur live. |

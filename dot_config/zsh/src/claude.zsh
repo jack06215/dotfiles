@@ -42,10 +42,12 @@ function claude_team() {
 # does not trust yet (see below). caffeinate keeps the Mac out of idle sleep
 # for the length of the run. A closed lid still puts a laptop to sleep.
 #
-# Each run keeps its task, system prompt, report and stderr in
-# $XDG_STATE_HOME/claude-overnight/<run>/. When the run ends, the window shows
-# the report and the new commits, a desktop notification goes out, and
-# `claude --resume <session id>` continues the same conversation.
+# While the run works, the top pane of its window shows the progress (see
+# claude_overnight_watch). Each run keeps its task, system prompt, session id,
+# report and stderr in $XDG_STATE_HOME/claude-overnight/<run>/. When the run
+# ends, the window shows the report and the new commits, a desktop
+# notification goes out, and `claude --resume <session id>` continues the
+# same conversation.
 function claude_overnight() {
   emulate -L zsh
 
@@ -146,6 +148,7 @@ function claude_overnight() {
 
   session_id=$(uuidgen) || return
   session_id=${(L)session_id}
+  print -r -- "$session_id" >"$run_dir/session-id"
 
   # Written in ASD-STE100 style, because Claude follows it with no person to
   # ask what a rule means. ste-lint.py from the asd-ste100 skill checks it.
@@ -203,6 +206,18 @@ EOF
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
 
+  # claude -p prints nothing until it ends, so the progress shows in a pane
+  # above the run, from claude_overnight_watch. The progress pane gets the
+  # focus, so that the keys you type reach it and not the run. Ctrl-C there
+  # closes only that pane. The run closes the progress pane when it ends, and
+  # the report then fills the window.
+  local watch_pane
+  watch_pane=$(tmux split-window -b -l 80% -P -F '#{pane_id}' \
+    -t "=$target:" -- zsh -c \
+    'source -- "$1" && shift && claude_overnight_watch "$@"' \
+    zsh "${functions_source[claude_overnight]}" "$session_id") &&
+    tmux set-option -p -t "$watch_pane" @overnight_watch 1
+
   print -r -- "claude_overnight: started in tmux session $target, on $branch"
   print -r -- "Run files: $run_dir"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
@@ -217,22 +232,58 @@ function _claude_overnight_run() {
   print -r -- "claude_overnight: Claude works on $branch." \
     'The report shows here when the run ends.'
   print -r -- "Session $session_id, started $(date '+%F %T')."
-  print -r -- 'M-d closes this view, and the run continues.' \
-    'Ctrl-C stops the run.'
+  print -r -- 'M-d closes this view, and the run continues. Ctrl-C does' \
+    'nothing here. To stop the run: prefix + u, then ctrl-x on its row.'
 
-  local -a keep_awake
-  if (($+commands[caffeinate])); then
-    keep_awake=(caffeinate -i)
-  fi
-
-  "${keep_awake[@]}" claude -p \
+  # A Ctrl-C that is meant for the progress pane can land here, and SIGINT
+  # stops claude and this shell before the report shows. stty -isig makes the
+  # terminal send no signal for Ctrl-C, Ctrl-\ or Ctrl-Z while claude runs.
+  # claude stays in the foreground process group of the terminal. A tool that
+  # claude starts can open the terminal, and in a background group it would
+  # stop.
+  #
+  # ctrl-x in the picker sends TERM to this shell only, and the trap passes
+  # it on to claude. wait, not a foreground command, lets the trap run while
+  # claude works. caffeinate -w follows claude by its pid, so that $! is
+  # claude itself. When you kill the session, tmux sends HUP to this shell,
+  # and the trap passes that on too.
+  local tty_state
+  tty_state=$(stty -g 2>/dev/null) && stty -isig
+  claude -p \
     --permission-mode auto \
     --permission-prompts none \
     --session-id "$session_id" \
     --name "overnight $branch" \
     --append-system-prompt "$(<"$run_dir/system-prompt.md")" \
-    <"$run_dir/task.md" >"$run_dir/report.md" 2>"$run_dir/stderr.log"
-  local rc=$?
+    <"$run_dir/task.md" >"$run_dir/report.md" 2>"$run_dir/stderr.log" &
+  local pid=$!
+  if (($+commands[caffeinate])); then
+    caffeinate -i -w "$pid" &!
+  fi
+  trap 'kill -TERM "$pid" 2>/dev/null' HUP TERM
+
+  # A trapped signal ends wait early, so wait again until claude is gone.
+  local rc
+  while :; do
+    wait "$pid"
+    rc=$?
+    kill -0 "$pid" 2>/dev/null || break
+  done
+  trap - HUP TERM
+
+  # The keys typed here during the run wait in the terminal, and the shell at
+  # the end would read them as a command line. With min 0 time 0, read
+  # returns at once when no key waits, so cat ends.
+  if [[ -n $tty_state ]]; then
+    stty -icanon min 0 time 0 && cat >/dev/null
+    stty "$tty_state"
+  fi
+
+  local pane
+  for pane in ${(f)"$(tmux list-panes -t "${TMUX_PANE:-}" \
+    -F '#{pane_id} #{@overnight_watch}' 2>/dev/null)"}; do
+    [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
+  done
 
   print
   cat -- "$run_dir/report.md"
@@ -258,6 +309,77 @@ function _claude_overnight_run() {
   notify "$message" 'Claude overnight' "${PWD:t} ($branch)" Glass
 
   exec zsh -i
+}
+
+# Follow an overnight run, one line for each step: the notes that Claude
+# writes, each tool call, and each call that a permission rule denied. It
+# reads the transcript that Claude Code writes under
+# $CLAUDE_CONFIG_DIR/projects/ while it works, from the start of the run.
+# Ctrl-C quits, and the run continues.
+#
+#   claude_overnight_watch                # the newest run
+#   claude_overnight_watch <session id>
+function claude_overnight_watch() {
+  emulate -L zsh
+
+  local session_id=$1
+  if [[ -z $session_id ]]; then
+    local state=${XDG_STATE_HOME:-$HOME/.local/state}/claude-overnight
+    local -a runs
+    runs=("$state"/*/session-id(N.On))
+    if ((!$#runs)); then
+      print -ru2 -- 'claude_overnight_watch: no run found'
+      return 1
+    fi
+    session_id=$(<"$runs[1]")
+  fi
+
+  print -r -- "claude_overnight_watch: $session_id." \
+    'Ctrl-C closes this view, and the run continues.'
+
+  local config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+  local -a files
+  until files=("$config"/projects/*/"$session_id".jsonl(N)); (($#files)); do
+    sleep 2
+  done
+
+  # One output line for each note, tool call or denial. fromjson? skips a line
+  # that Claude Code has not finished writing. A denial names only the id of
+  # its tool call, so .calls keeps the label of each call by id.
+  local program='
+    def clock: (.timestamp // "")[0:19]
+      | if . == "" then "     "
+        else . + "Z" | fromdateiso8601 | strflocaltime("%H:%M") end;
+    def line(n): tostring | gsub("\\s+"; " ") | .[0:n];
+    def grey: "\u001b[90m" + . + "\u001b[0m";
+    foreach (inputs | fromjson?) as $e ({calls: {}};
+      .out = []
+      | ($e | clock | grey) as $t
+      | if $e.type == "assistant" then
+          reduce ($e.message.content[]? | objects) as $c (.;
+            if $c.type == "text" then
+              .out += ["\($t) \($c.text | line(400))"]
+            elif $c.type == "tool_use" then
+              ($c.input.description // $c.input.command
+                // $c.input.file_path // $c.input.pattern // $c.name
+                | line(160)) as $l
+              | .calls[$c.id] = $l
+              | .out += ["\($t) \u001b[36m▸\u001b[0m \($l)"]
+            else . end)
+        elif $e.type == "user" then
+          reduce ($e.message.content[]? | objects
+            | select(.type == "tool_result")) as $r (.;
+            if ($r.content
+              | if type == "array" then map(.text? // "") | join(" ")
+                else tostring end
+              | test("Permission for this tool use was denied"))
+            then .out += ["\($t) \u001b[31m✗ denied:\u001b[0m "
+              + (.calls[$r.tool_use_id] // "a tool call")]
+            else . end)
+        else . end;
+      .out[])'
+
+  tail -n +1 -F -- "$files[1]" | jq -nrR --unbuffered "$program"
 }
 
 # Browse Claude Code's auto-memory across every project: pick with fzf, read in
