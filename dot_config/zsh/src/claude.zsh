@@ -49,10 +49,10 @@ function claude_team() {
 #
 # While the run works, the top pane of its window shows the progress (see
 # claude_overnight_watch). Each run keeps its task, system prompt, session id,
-# report and stderr in $XDG_STATE_HOME/claude-overnight/<run>/. When the run
-# ends, the window shows the report and the new commits, a desktop
-# notification goes out, and `claude --resume <session id>` continues the
-# same conversation.
+# JSON result, report and stderr in $XDG_STATE_HOME/claude-overnight/<run>/.
+# When the run ends, the window shows the report, the cost, the denied calls
+# and the new commits, a desktop notification goes out, and
+# `claude --resume <session id>` continues the same conversation.
 function claude_overnight() {
   emulate -L zsh
 
@@ -301,13 +301,14 @@ function _claude_overnight_run() {
   local tty_state
   tty_state=$(stty -g 2>/dev/null) && stty -isig
   claude -p \
+    --output-format json \
     --max-budget-usd "$budget" \
     --permission-mode auto \
     --permission-prompts none \
     --session-id "$session_id" \
     --name "overnight $branch" \
     --append-system-prompt "$(<"$run_dir/system-prompt.md")" \
-    <"$run_dir/task.md" >"$run_dir/report.md" 2>"$run_dir/stderr.log" &
+    <"$run_dir/task.md" >"$run_dir/result.json" 2>"$run_dir/stderr.log" &
   local pid=$!
   if (($+commands[caffeinate])); then
     caffeinate -i -w "$pid" &!
@@ -337,11 +338,34 @@ function _claude_overnight_run() {
     [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
   done
 
+  # Nobody knows what claude -p prints when it fails before its first turn,
+  # or if a later version changes the format. Output that is not a JSON
+  # object goes to report.md as it is, so that no text is lost.
+  local json=$run_dir/result.json report=$run_dir/report.md failure=''
+  local -i is_json=0
+  if jq -e 'type == "object"' "$json" >/dev/null 2>&1; then
+    is_json=1
+    jq -r '.result | strings' "$json" >"$report"
+    failure=$(jq -r 'select(.is_error == true) | .subtype // "error"' "$json")
+  else
+    cp -- "$json" "$report"
+  fi
+
   print
-  cat -- "$run_dir/report.md"
+  if [[ -s $report ]]; then
+    cat -- "$report"
+  elif ((is_json)); then
+    print -r -- 'The JSON result has no result text. See result.json.'
+  fi
   if [[ -s $run_dir/stderr.log ]]; then
     print -r -- $'\n--- stderr'
     cat -- "$run_dir/stderr.log"
+  fi
+  print -r -- $'\n--- run summary'
+  if ((is_json)); then
+    _claude_overnight_summary "$json" "$budget"
+  else
+    print -r -- 'claude printed no JSON result. report.md holds its output.'
   fi
   print -r -- $'\n--- commits since the start'
   git --no-pager log --oneline "$base..HEAD"
@@ -351,16 +375,63 @@ function _claude_overnight_run() {
   local commits message tmux_session
   commits=$(git rev-list --count "$base..HEAD")
   tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
-  if ((rc == 0)); then
+  if ((rc == 0)) && [[ -z $failure ]]; then
     message="Finished with $commits new commits."
     message+=" The report is in tmux session $tmux_session (M-s)."
   else
-    message="Stopped with exit code $rc after $commits new commits."
+    message="Stopped with exit code $rc${failure:+ ($failure)} after"
+    message+=" $commits new commits."
   fi
   source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
   notify "$message" 'Claude overnight' "${PWD:t} ($branch)" Glass
 
   exec zsh -i
+}
+
+# Print the result, cost, turns, time, models and denied calls from the JSON
+# result of claude -p.
+#
+# Arguments:
+#   The path of the JSON result.
+#   The budget in US dollars.
+#
+# Only a few of these fields were seen in real output, and the fields of a
+# permission_denials entry were never seen. A field that is missing or of an
+# unexpected type shows as "unknown", so that the report still shows.
+function _claude_overnight_summary() {
+  emulate -L zsh
+  jq -r --arg budget "$2" '
+    def pad2: tostring | if length < 2 then "0" + . else . end;
+    def dollars: (. * 100 | round) as $c
+      | "$\($c / 100 | floor).\($c % 100 | pad2)";
+    def clock: (. / 1000 | floor) as $s
+      | "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad2):\($s % 60
+        | pad2)";
+    def one_line: tostring | gsub("\\s+"; " ") | .[0:300];
+    def call:
+      if type != "object" then one_line
+      else (.tool_name // "unknown tool" | tostring) as $tool
+        | (.tool_input
+          | if type == "object" then
+              .command // .file_path // .notebook_path // .url // .pattern
+                // .query // (if length > 0 then tojson else null end)
+            else . end) as $input
+        | if $input == null then $tool
+          else "\($tool): \($input | one_line)" end
+      end;
+    "Result: \(.subtype // "unknown")"
+      + (if .is_error == true then " (an error)" else "" end),
+    "Cost: \(.total_cost_usd
+      | if type == "number" then dollars else "unknown" end)"
+      + " of the $\($budget) budget",
+    "Turns: \(.num_turns // "unknown")",
+    "Time: \(.duration_ms
+      | if type == "number" then clock else "unknown" end)",
+    "Models: \(.modelUsage
+      | if type == "object" and length > 0 then keys | join(", ")
+        else "unknown" end)",
+    (.permission_denials | if type == "array" then . else [] end
+      | "Denied calls: \(length)", (.[] | "  " + call))' "$1"
 }
 
 # Follow an overnight run, one line for each step: the notes that Claude
