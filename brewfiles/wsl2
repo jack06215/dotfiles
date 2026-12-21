@@ -1,5 +1,6 @@
 tap "atlassian/acli", trusted: true
 tap "hashicorp/tap", trusted: true
+tap "lightpanda-io/browser", trusted: true
 # Static analysis and lint tool, for (ba)sh scripts
 brew "shellcheck"
 # Static checker for GitHub Actions workflow files
@@ -182,5 +183,7 @@ brew "zsh"
 brew "atlassian/acli/acli", trusted: true
 # Terraform
 brew "hashicorp/tap/terraform", trusted: true
+# Headless browser for AI agents and automation
+brew "lightpanda-io/browser/lightpanda", trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
