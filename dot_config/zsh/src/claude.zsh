@@ -22,8 +22,8 @@ function claude_team() {
 }
 
 # Start a coding task that Claude Code works on while you are away. The run is
-# headless (claude -p) and in auto mode, in a new tmux window, and every
-# permission rule in settings.json stays in force.
+# headless (claude -p) and in auto mode, in a tmux session of its own, and
+# every permission rule in settings.json stays in force.
 #
 #   claude_overnight 'Add a --json flag to tk, with tests'
 #   claude_overnight              # fill in overnight-task.md in $EDITOR
@@ -190,18 +190,22 @@ EOF
     zsh "${functions_source[claude_overnight]}" "$run_dir" "$session_id"
     "$base" "$branch")
 
-  local target
-  if [[ -n $TMUX ]]; then
-    target=$(tmux new-window -d -P -F '#{session_name}:#{window_index}' \
-      -c "$root" -n overnight -- "${run[@]}") || return
-  else
-    target=overnight-$stamp
-    tmux new-session -d -s "$target" -c "$root" -- "${run[@]}" || return
-  fi
+  # The run gets a tmux session of its own, not a window in the current one.
+  # Started from an agent-hatch popup (prefix + y), a window would join that
+  # agent's session: it would die with that session, and keys that you type
+  # to leave the popup would reach the run. The @hatch_dedicated mark is the
+  # one that agent-hatch puts on its own sessions. Without it, Enter in the
+  # prefix + u picker moves your whole client to the session. With it, the
+  # picker opens the run in a popup, which M-d closes. detach-on-destroy on
+  # closes that popup when the session ends.
+  local target=overnight-$stamp
+  tmux new-session -d -s "$target" -c "$root" -- "${run[@]}" || return
+  tmux set-option -t "=$target:" @hatch_dedicated claude
+  tmux set-option -t "=$target:" detach-on-destroy on
 
-  print -r -- "claude_overnight: started in tmux $target, on $branch"
+  print -r -- "claude_overnight: started in tmux session $target, on $branch"
   print -r -- "Run files: $run_dir"
-  [[ -n $TMUX ]] || print -r -- "Watch: tmux attach -t $target"
+  print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
 }
 
 # The part of claude_overnight that runs in the tmux window. It ends in an
@@ -213,6 +217,8 @@ function _claude_overnight_run() {
   print -r -- "claude_overnight: Claude works on $branch." \
     'The report shows here when the run ends.'
   print -r -- "Session $session_id, started $(date '+%F %T')."
+  print -r -- 'M-d closes this view, and the run continues.' \
+    'Ctrl-C stops the run.'
 
   local -a keep_awake
   if (($+commands[caffeinate])); then
@@ -239,10 +245,12 @@ function _claude_overnight_run() {
   print -r -- $'\n--- continue the conversation'
   print -r -- "claude --resume $session_id"
 
-  local commits message
+  local commits message tmux_session
   commits=$(git rev-list --count "$base..HEAD")
+  tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
   if ((rc == 0)); then
-    message="Finished with $commits new commits. The report is in tmux."
+    message="Finished with $commits new commits."
+    message+=" The report is in tmux session $tmux_session (M-s)."
   else
     message="Stopped with exit code $rc after $commits new commits."
   fi
