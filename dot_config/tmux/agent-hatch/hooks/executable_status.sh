@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Record a coding agent's status on the tmux pane it runs in.
 #
-#   status.sh <agent> <state> [--quiet] [--if-waiting]
+#   status.sh <agent> <state> [--quiet] [--if-waiting] [--if-changed]
 #
-#   agent         claude, copilot, ... - the name the picker and the bar show
+#   agent         claude, copilot, agy, ... - the name the picker and the bar
+#                 show
 #   state         idle | busy | waiting | gone (gone forgets the pane)
 #   --quiet       no bell for this event; the agent rings its own
 #   --if-waiting  act only while the pane is waiting. "A tool ran" means a
@@ -11,6 +12,9 @@
 #                 and nothing at all otherwise: a subagent's tool finishing
 #                 after the turn ended must not turn a finished agent back
 #                 into a working one.
+#   --if-changed  act only when the state differs from the recorded one. For
+#                 an event that fires many times in one state, so that the
+#                 picker's age column still counts from the change.
 #
 # Each agent's own hooks call this, so the picker (prefix + u) and the status
 # bar segment need no code per agent. Which hook means which state:
@@ -27,8 +31,18 @@
 # its sessionStart never reaches this: a Copilot shows up at its first prompt,
 # not at launch. The hook stays configured for when that changes.
 #
+# agy (Antigravity CLI 1.5.31) has fewer events:
+#
+#   idle      SessionStart (--quiet), Stop
+#   busy      PreInvocation (--if-changed): it fires before every model call
+#   waiting   PreToolUse ask_question. No event marks a permission prompt,
+#             so an agy at one shows as busy.
+#   gone      no event. The record goes stale when agy exits (see `command`
+#             below), and the picker skips it.
+#
 # That config lives with each agent: the hooks block in
-# ~/.config/claude/settings.json and ~/.config/copilot/hooks/agent-hatch.json.
+# ~/.config/claude/settings.json, ~/.config/copilot/hooks/agent-hatch.json and
+# ~/.gemini/config/hooks.json.
 # Adding an agent (Gemini CLI: SessionStart, BeforeAgent, AfterTool,
 # Notification, AfterAgent, SessionEnd) takes the same mapping in its own hook
 # config, plus its name in @hatch_agents to put it in the prefix + y menu.
@@ -56,10 +70,12 @@ agent="${1:-}"
 state="${2:-}"
 quiet=''
 only_waiting=''
+only_changed=''
 for arg in "${@:3}"; do
   case "$arg" in
   --quiet) quiet=1 ;;
   --if-waiting) only_waiting=1 ;;
+  --if-changed) only_changed=1 ;;
   esac
 done
 
@@ -78,14 +94,14 @@ EOF
 
 [ -z "$only_waiting" ] || [ "$old_state" = waiting ] || exit 0
 
-# Claude sends session_id, Copilot sessionId. The first match is the top-level
-# key - it leads the payload - and a quoted key nested inside a string value
-# cannot match, since its quotes arrive escaped.
+# Claude sends session_id, Copilot sessionId, agy conversationId. The first
+# match is the top-level key - it leads the payload - and a quoted key nested
+# inside a string value cannot match, since its quotes arrive escaped.
 session=''
-re='"session_?[iI]d"[[:space:]]*:[[:space:]]*"([^"]+)"'
+re='"(session_?[iI]d|conversationId)"[[:space:]]*:[[:space:]]*"([^"]+)"'
 [ -t 0 ] || {
   payload="$(cat)"
-  [[ "$payload" =~ $re ]] && session="${BASH_REMATCH[1]}"
+  [[ "$payload" =~ $re ]] && session="${BASH_REMATCH[2]}"
 }
 
 if [ "$state" = gone ]; then
@@ -93,6 +109,10 @@ if [ "$state" = gone ]; then
     tmux set-option -pu -t "$pane" @hatch 2>/dev/null
   exit 0
 fi
+
+# Rewriting the same state would only reset its time.
+[ -z "$only_changed" ] || [ "$owner" != "$session" ] ||
+  [ "$state" != "$old_state" ] || exit 0
 
 if [ -z "$record" ] || [ "$owner" != "$session" ]; then
   # Claiming the pane. Only the agent in the pane's foreground may: the process

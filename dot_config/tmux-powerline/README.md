@@ -23,7 +23,7 @@ From left to right:
 | Segment | Shows |
 | --- | --- |
 | `mode_indicator` | `TMUX`, or `PREFIX` in red after you press the prefix, `COPY` in copy mode, `SUSPEND` when tmux-suspend is on. |
-| `tmux_session_info` | The session name. In an agent popup, it is `claude-…` or `copilot-…`. |
+| `tmux_session_info` | The session name. In an agent popup, it is `claude-…`, `copilot-…` or `agy-…`. |
 | `hostname` | The machine name. |
 | `vcs_status` (custom) | The git branch, the commits ahead and behind, and the staged, changed and untracked file counts. |
 | `tock` (custom) | The tock activity: project, description, elapsed time and the total for today. The elapsed time turns yellow after 90 minutes and red after 180 minutes (`…_TOCK_WARN_MINUTES` and `…_TOCK_STALE_MINUTES` in `config.sh`). With no activity, it shows a dim `󰅐 —`. |

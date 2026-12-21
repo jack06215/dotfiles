@@ -1,0 +1,51 @@
+{{- /*
+    agent-hatch's hooks for agy (Antigravity CLI): each one records this
+    session's status on its tmux pane, for the prefix + u picker and the
+    status bar tile. Which event means which state is in the header of
+    ~/.config/tmux/agent-hatch/hooks/status.sh; Claude Code's half is the hooks
+    block in ~/.config/claude/settings.json, Copilot's is
+    ~/.config/copilot/hooks/agent-hatch.json.
+
+    ~/.gemini/config/ is agy's global customization root, so its hooks.json
+    applies to every project. A project's .agents/hooks.json and each enabled
+    plugin's hooks are merged with it, keyed by the name at the top level.
+
+    Each command prints {}. agy parses a hook's stdout as a JSON object and
+    logs an error for anything else, while status.sh prints nothing, because
+    Claude Code adds some hooks' output to its conversation. Under PreToolUse
+    an object without "decision" means "allow", so that hook matches only
+    ask_question, which has no permission to grant.
+
+    agy has fewer events than Claude Code. PreInvocation fires before every
+    model call, not once per prompt, hence --if-changed. There is no event for
+    a permission prompt, so one shows as busy, and none for the end of a
+    session: once agy exits, its record no longer matches the pane's command
+    and the picker drops it.
+
+    Renders empty on Windows, which has no tmux to report to; chezmoi then
+    creates no file.
+*/ -}}
+{{- if ne .chezmoi.os "windows" -}}
+{{-   $hatch := printf "bash %s agy" (joinPath .chezmoi.homeDir ".config/tmux/agent-hatch/hooks/status.sh") -}}
+{
+  "agent-hatch": {
+    "SessionStart": [
+      { "type": "command", "command": {{ printf "%s idle --quiet; echo '{}'" $hatch | quote }}, "timeout": 5 }
+    ],
+    "PreInvocation": [
+      { "type": "command", "command": {{ printf "%s busy --if-changed; echo '{}'" $hatch | quote }}, "timeout": 5 }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          { "type": "command", "command": {{ printf "%s waiting; echo '{}'" $hatch | quote }}, "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": {{ printf "%s idle; echo '{}'" $hatch | quote }}, "timeout": 5 }
+    ]
+  }
+}
+{{ end -}}

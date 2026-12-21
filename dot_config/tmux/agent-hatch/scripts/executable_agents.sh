@@ -51,6 +51,7 @@ tmux list-panes -a -F $'#{pane_current_command}\t#{pane_id}\t#{@hatch_dedicated}
       if      (r[1] == "claude")  colour = "\033[38;5;173m"
       else if (r[1] == "copilot") colour = "\033[38;5;141m"
       else if (r[1] == "gemini")  colour = "\033[38;5;75m"
+      else if (r[1] == "agy")     colour = "\033[38;5;43m"
       else                        colour = "\033[0m"
       name = sprintf("%s%-7s\033[0m", colour, r[1])
 

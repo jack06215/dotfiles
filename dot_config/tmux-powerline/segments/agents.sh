@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# How many coding agents (Claude Code, Copilot CLI) are running, split by what
-# they want from you.
+# How many coding agents (Claude Code, Copilot CLI, agy) are running, split by
+# what they want from you.
 #
 #    󰚩 ●2 ●1 ●3
 #      │  │  └─ red    — working, leave it alone

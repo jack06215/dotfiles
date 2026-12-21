@@ -557,6 +557,7 @@ the same spot:
 ┌──── Launch agent ────┐
 │ Claude           (c) │
 │ Copilot          (o) │
+│ Agy              (a) │
 │ Resume           (r) │
 │──────────────────────│
 │ Picker           (u) │
@@ -591,11 +592,16 @@ hooks live with each agent and chezmoi deploys them:
 |---|---|
 | Claude Code | the `hooks` block in `dot_config/claude/settings.json.tmpl` |
 | Copilot CLI | `dot_config/private_copilot/hooks/agent-hatch.json.tmpl` |
+| agy (Antigravity CLI) | `dot_gemini/config/hooks.json.tmpl` |
 
 An agent reads its hooks when it starts, so one that was already running when
 they were installed shows up once you restart it. Copilot also shows up only
 after its **first prompt**: it loads hooks after its session has started, so
 the "session started" report never arrives.
+
+agy has no hook for a permission prompt, so an agy that waits for your
+permission shows as `working`, not `waiting`, and rings no bell. It does show
+`waiting` when it asks you a question, and `idle` when it finishes.
 
 <details>
 <summary>What "jump" actually does, and why sessions show up twice</summary>
@@ -741,7 +747,8 @@ set -g @hatch_sort            'status'          # or 'recent': newest activity f
 set -g @hatch_forward_bell    'on'              # highlight origin window on a bell
 ```
 
-None are set in your config, so you are on every default above.
+Your config sets only `@hatch_agents`, to `'claude copilot agy'`. Every other
+option is on its default above.
 
 `prefix + y` and `prefix + u` are free in this config — nothing else claims
 them — so there is no conflict to worry about. With a single agent in
@@ -749,8 +756,8 @@ them — so there is no conflict to worry about. With a single agent in
 skips the menu.
 
 **Requirements, all already met here:** tmux ≥ 3.3, `fzf`, and agents that run
-hooks — Claude Code, and Copilot CLI with its hooks directory
-(`$COPILOT_HOME/hooks/`).
+hooks — Claude Code, Copilot CLI with its hooks directory
+(`$COPILOT_HOME/hooks/`), and agy with `~/.gemini/config/hooks.json`.
 
 ---
 

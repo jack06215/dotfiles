@@ -15,7 +15,7 @@ daily actions do not use the prefix: they are on `Alt` keys.
 | `prefix`, then `?` | List the key bindings that have a note. |
 | `prefix`, then `r` | Load the config again. |
 | `prefix`, then `I` | Install the plugins. |
-| `prefix`, then `y` | Start Claude Code or Copilot CLI in a popup for the current directory. |
+| `prefix`, then `y` | Start Claude Code, Copilot CLI or agy (Antigravity CLI) in a popup for the current directory. |
 | `prefix`, then `u` | Select one of the running agents. |
 | `Alt-S` | Switch to another session. |
 | `Alt-P` | Paste from the system clipboard. |
