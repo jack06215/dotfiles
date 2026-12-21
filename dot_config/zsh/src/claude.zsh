@@ -26,7 +26,8 @@ function claude_team() {
 # permission rule in settings.json stays in force.
 #
 #   claude_overnight 'Add a --json flag to tk, with tests'
-#   claude_overnight              # no task given: write it in $EDITOR
+#   claude_overnight              # fill in overnight-task.md in $EDITOR
+#   claude_overnight "$(<task.md)"
 #
 # An interactive session stops at the first `ask` rule (git push, chmod, a
 # retry outside the sandbox) and waits there until you are back. With
@@ -110,21 +111,38 @@ function claude_overnight() {
   local stamp run_dir session_id
   stamp=$(date +%Y%m%d-%H%M%S)
   run_dir=${XDG_STATE_HOME:-$HOME/.local/state}/claude-overnight
-  run_dir+=/$stamp-${root:t}
   mkdir -p -- "$run_dir" || return
+  # No -p here: mkdir fails if a run started in the same second, so that this
+  # run cannot write over the files of the other one.
+  run_dir+=/$stamp-${root:t}
+  mkdir -- "$run_dir" || return
 
+  # With no task on the command line, the editor opens a copy of the template.
+  # Its HTML comments are notes for you, so they are removed before Claude
+  # reads the task. A task that is still the bare template counts as empty,
+  # so that quitting the editor without changes cancels the run.
   local task_file=$run_dir/task.md
+  local template=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/overnight-task.md
+  local task='' blank=''
   if (($# > 0)); then
-    print -r -- "$*" >"$task_file"
+    task=$*
   else
+    if [[ -r $template ]]; then
+      cp -- "$template" "$task_file" || return
+      blank=$(<"$template")
+      blank=${(S)blank//'<!--'*'-->'/}
+    fi
     ${=VISUAL:-${EDITOR:-nvim}} -- "$task_file"
+    [[ -f $task_file ]] && task=$(<"$task_file")
   fi
-  if [[ ! -f $task_file || $(<"$task_file") != *[^[:space:]]* ]]; then
+  task=${(S)task//'<!--'*'-->'/}
+  if [[ $task != *[^[:space:]]* || $task == "$blank" ]]; then
     print -ru2 -- 'claude_overnight: the task is empty; nothing started'
     rm -f -- "$task_file"
     rmdir -- "$run_dir"
     return 1
   fi
+  print -r -- "$task" >"$task_file"
 
   session_id=$(uuidgen) || return
   session_id=${(L)session_id}
