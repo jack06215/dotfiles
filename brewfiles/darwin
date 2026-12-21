@@ -341,8 +341,6 @@ brew "cockroachdb/tap/cockroach", trusted: true
 brew "hashicorp/tap/terraform", trusted: true
 # Command-line interface for 1Password
 cask "1password-cli"
-# AeroSpace is an i3-like tiling window manager for macOS
-cask "nikitabobko/tap/aerospace", trusted: true
 # Enable Windows-like alt-tab
 cask "alt-tab"
 # Google Antigravity's coding agent in the terminal (agy)

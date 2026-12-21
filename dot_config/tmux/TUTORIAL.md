@@ -868,7 +868,7 @@ shell **outside** tmux and run `cat -v`, then press the key:
 | nothing at all | A global hotkey app is eating it |
 
 If it is the third case, the culprit is whatever else is running: check GlazeWM's
-config first, then any other hotkey app (`AltTab`, AeroSpace, Karabiner,
+config first, then any other hotkey app (`AltTab`, Karabiner,
 Hammerspoon). Whichever app grabs the key wins — rebind it there, not in tmux.
 
 **tmux prints an error about `tpm/tpm` when it starts.**
