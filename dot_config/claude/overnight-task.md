@@ -29,7 +29,12 @@ docs to read first, links, and what you already tried. -->
 
 ## Done when
 
-<!-- Checks that prove the work is complete. Give the exact commands. -->
+<!-- Checks that prove the work is complete. Write one command on each line,
+in the form of the line below. The line starts at the left margin. It has a
+box, one command in backticks and the word "passes". When Claude stops,
+claude_overnight runs each command in zsh, from the repository root, with a
+time limit of 30 minutes. The window shows "pass" or "fail" for each command,
+and "not checked" for each other box. -->
 
 - [ ] `<command>` passes.
 
