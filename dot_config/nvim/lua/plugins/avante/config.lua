@@ -16,17 +16,20 @@ return {
     -- A build function must run the build itself: lazy.nvim calls it and
     -- ignores what it returns, so returning "make" never builds anything.
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
-      -- The release libs link glibc's libgcc_s and libstdc++, which Android
-      -- does not have, so dlopen fails on Termux. Compile them with cargo in a
-      -- lazy.nvim task, which runs in the background. `:AvanteBuild
-      -- source=true` blocks nvim until cargo is done.
+      -- macOS and Termux compile the libs with cargo in a lazy.nvim task,
+      -- which runs in the background. `:AvanteBuild source=true` blocks nvim
+      -- until cargo is done. macOS tracks main (see tag below), and no release
+      -- has main's avante_llm lib. The release libs link glibc's libgcc_s and
+      -- libstdc++, which Android does not have, so dlopen fails on Termux.
       --
-      -- This is `make luajit` without avante-html2md. Its html2md 0.2.17
-      -- dependency has an Android-only JNI module that does not compile with
-      -- the jni 0.22 that it requires. Only avante's fetch tool uses the
-      -- library, and that tool returns an error when it is missing. Each copy
-      -- removes the old file first, as the Makefile does, because a write into
-      -- a library that a running nvim has loaded can crash that nvim.
+      -- This is `make luajit`. On Termux it leaves out avante-html2md. Its
+      -- html2md 0.2.17 dependency has an Android-only JNI module that does not
+      -- compile with the jni 0.22 that it requires. Only avante's fetch tool
+      -- uses the library, and that tool returns an error when it is missing.
+      -- cargo names a macOS lib libavante_x.dylib, and nvim loads
+      -- lua/avante_x.so, so the copy renames it. Each copy removes the old
+      -- file first, as the Makefile does, because a write into a library that
+      -- a running nvim has loaded can crash that nvim.
       --
       -- A function, not a shell string, because lazy.nvim kills every process
       -- that it starts after git.timeout (120 s by default), and cargo on a
@@ -36,52 +39,55 @@ return {
       -- lazy.nvim uses for a string build, and it accepts its own timeout. It
       -- is internal to lazy.nvim, so the assert stops the build with a clear
       -- error if a lazy.nvim update removes it.
-      or vim.fn.has("android") == 1 and function(plugin)
-        local task = require("lazy.async").running()
-        assert(task and task.spawn, "avante build: lazy.nvim no longer runs build functions in a task")
-        local ok = task:spawn("sh", {
-          args = {
-            "-c",
-            table.concat({
-              "cargo build --release --no-default-features --features=luajit --workspace --exclude avante-html2md",
-              "rm -f lua/avante_html2md.so",
-              [[for f in target/release/libavante_*.so; do n=${f##*/lib}; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
-            }, " && "),
-          },
-          cwd = plugin.dir,
-          -- One hour (in ms), sized past a full build from an empty target/.
-          timeout = 60 * 60 * 1000,
-        })
-        -- Task:spawn reports a failed command only in the UI, not in a
-        -- headless `Lazy! restore`, so raise the error for both.
-        if not ok then
-          error("avante build: cargo build or the copy into lua/ failed")
+      or (vim.fn.has("android") == 1 or vim.fn.has("mac") == 1)
+        and function(plugin)
+          local android = vim.fn.has("android") == 1
+          local cmds = {
+            "cargo build --release --no-default-features --features=luajit --workspace"
+              .. (android and " --exclude avante-html2md" or ""),
+            [[for f in target/release/libavante_*.]]
+              .. (android and "so" or "dylib")
+              .. [[; do n=${f##*/lib}; n=${n%.*}.so; rm -f "lua/$n" && cp "$f" "lua/$n" || exit; done]],
+          }
+          if android then
+            table.insert(cmds, 2, "rm -f lua/avante_html2md.so")
+          end
+          local task = require("lazy.async").running()
+          assert(task and task.spawn, "avante build: lazy.nvim no longer runs build functions in a task")
+          local ok = task:spawn("sh", {
+            args = { "-c", table.concat(cmds, " && ") },
+            cwd = plugin.dir,
+            -- One hour (in ms), sized past a full build from an empty target/.
+            timeout = 60 * 60 * 1000,
+          })
+          -- Task:spawn reports a failed command only in the UI, not in a
+          -- headless `Lazy! restore`, so raise the error for both.
+          if not ok then
+            error("avante build: cargo build or the copy into lua/ failed")
+          end
         end
-      end
-      or {
-        -- Downloads the release libs. Not `make`, whatever upstream's README
-        -- says: the Makefile only compiles from source, which needs cargo.
-        -- `:AvanteBuild source=true` is that path.
-        ":AvanteBuild",
-        -- The v0.4.0 macOS release libs link libiconv from the CI's /nix/store,
-        -- so dlopen fails and avante reports "missing avante_templates". Point
-        -- them at the system libiconv and re-sign; a no-op once upstream fixes it.
-        vim.fn.has("mac") == 1
-            and [[for f in lua/avante_*.so; do old=$(otool -L "$f" | awk '/\/nix\/store\/.*libiconv/ {print $1}'); [ -z "$old" ] || { install_name_tool -change "$old" /usr/lib/libiconv.2.dylib "$f" && codesign --force -s - "$f"; }; done]]
-          or nil,
-      },
+      -- Downloads the release libs. Not `make`, whatever upstream's README
+      -- says: the Makefile only compiles from source, which needs cargo.
+      -- `:AvanteBuild source=true` is that path.
+      or ":AvanteBuild",
     event = "VeryLazy",
     version = false, -- Never set this value to "*"! Never!
     -- main loads a native avante_llm module that the v0.5.0 release libraries
     -- do not include, so :AvanteBuild cannot download it and every request
-    -- fails with "Failed to load avante_llm native module". Remove this pin
-    -- when a release after v0.5.0 ships avante_llm.
-    tag = "v0.5.0",
+    -- fails with "Failed to load avante_llm native module". macOS compiles
+    -- its libs, so it tracks main. On v0.5.0, an inline edit (:AvanteEdit)
+    -- through an ACP provider such as claude-code deletes the selection;
+    -- upstream fixed it in d8f04b9. Windows and Linux download release libs,
+    -- and avante_llm is not known to compile on Termux, so they stay on
+    -- v0.5.0. lazy.nvim ignores this tag on a fresh install and on
+    -- `:Lazy restore`, which check out the lazy-lock.json commit. Remove the
+    -- pin when a release after v0.5.0 ships avante_llm.
+    tag = vim.fn.has("mac") == 0 and "v0.5.0" or nil,
     ---@module 'avante'
     ---@type AvanteSetupOpts
     opts = {
       mode = "agentic",
-      provider = "copilot",
+      provider = "claude-code",
       providers = {
         copilot = {
           model = "claude-opus-5.5",

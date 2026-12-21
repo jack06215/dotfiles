@@ -284,6 +284,8 @@ brew "rbenv"
 brew "rclone"
 # Search tool like grep and The Silver Searcher
 brew "ripgrep"
+# Safe, concurrent, practical language
+brew "rust"
 # Login and retrieve AWS temporary credentials using a SAML IDP
 brew "saml2aws"
 # Intuitive find & replace CLI

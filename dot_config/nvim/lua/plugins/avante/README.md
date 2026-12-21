@@ -1,22 +1,22 @@
 # avante
 
 [yetone/avante.nvim](https://github.com/yetone/avante.nvim) is an AI side panel
-in the style of Cursor. It uses GitHub Copilot (`provider = "copilot"`) in
-agentic mode.
+in the style of Cursor. It runs Claude Code (`provider = "claude-code"`) in
+agentic mode. See [Claude Code](#claude-code).
 
 ## Setup
 
-1. Run `:Avante copilot login` one time. avante shows a GitHub device code and
+1. Sign in with `claude` in a terminal one time. For Copilot, also run
+   `:Avante copilot login` one time. avante shows a GitHub device code and
    saves its own credentials in `~/.local/share/nvim/avante/copilot/`, so it
    needs no API key. It does not read the tokens of copilot.lua or copilot.vim.
-2. Run `:Lazy sync`. The build step runs `:AvanteBuild`, which downloads the
-   release libraries. On macOS, it also points those libraries at the system
-   `libiconv`, because the release links a `/nix/store` path. On Termux, the
-   build step compiles the libraries with cargo (the `rust` package), because
-   the release libraries need glibc. The first build takes a long time, and
-   avante shows `missing avante_templates` until it is done. The Termux build
-   leaves out `avante_html2md`, which does not compile on Android, so the
-   agent's `fetch` tool does not work there.
+2. Run `:Lazy sync`. On Windows and Linux, the build step runs `:AvanteBuild`,
+   which downloads the release libraries. On macOS and Termux, the build step
+   compiles the libraries with cargo (`rust` in the Brewfile and in the Termux
+   package list). The first build takes a long time, and avante shows
+   `missing avante_templates` until it is done. The Termux build leaves out
+   `avante_html2md`, which does not compile on Android, so the agent's `fetch`
+   tool does not work there. See [Versions](#versions).
 3. Press `<leader>aa` to open the panel. Press `<leader>a?` to select a model.
    The list comes from your Copilot plan. Set `providers.copilot.model` in
    [`config.lua`](config.lua) to one of those IDs.
@@ -27,19 +27,36 @@ Put project instructions in `avante.md` at the repository root.
 
 | Provider | Model |
 | --- | --- |
-| Copilot (default) | `claude-opus-5.5`, for the chat and for edits. |
+| Claude Code (default) | The model of your Claude Code settings. Press `<leader>aM` to change it. |
+| Copilot | `claude-opus-5.5`, for the chat and for edits. |
 | Ollama | `qwen3.6:35b`, with a context of 20000 tokens. |
 
 Ollama shows in the model list (`<leader>a?`) only when a server answers at
 `http://127.0.0.1:11434`. The list then has all the models of that server,
 and the 20000-token context applies to each of them.
 
+## Versions
+
+macOS uses the `main` branch. The other platforms use the `v0.5.0` tag.
+
+- `main` needs the `avante_llm` library, and no release has it, so only a
+  cargo build makes it. Windows and Linux download the release libraries, and
+  `avante_llm` is not known to compile on Android.
+- On `v0.5.0`, `<leader>ae` with Claude Code removes the selected lines.
+  `main` has the fix (upstream commit `d8f04b9`). On those platforms, change
+  to Copilot before an inline edit, or press `u` to undo.
+- [`lazy-lock.json`](/dot_config/nvim/lazy-lock.json) has the `main` commit of macOS.
+  `:Lazy restore` and a first install ignore the tag and check out that
+  commit on all platforms. `:Lazy update` then goes back to `v0.5.0`.
+- Remove the pin in [`config.lua`](config.lua) when a release after `v0.5.0`
+  has `avante_llm`.
+
 ## Claude Code
 
-`:AvanteSwitchProvider claude-code` makes the panel run your installed Claude
-Code, through the Agent Client Protocol (ACP). Claude Code uses its own
-sign-in, so sign in with `claude` in a terminal first. Add `--save` to keep
-the choice after a restart.
+The panel runs your installed Claude Code, through the Agent Client Protocol
+(ACP). Claude Code uses its own sign-in, so sign in with `claude` in a
+terminal first. `:AvanteSwitchProvider copilot` changes to Copilot. Add
+`--save` to keep the choice after a restart.
 
 - `setup.sh` installs the adapter, `@agentclientprotocol/claude-agent-acp`,
   with the other global npm packages.
@@ -52,6 +69,9 @@ the choice after a restart.
   `<leader>aM` to change the model.
 
 ## Settings
+
+The agent settings (ignored files, tools, MCP) apply to Copilot and Ollama.
+Claude Code uses its own tools, permissions and MCP servers.
 
 - Inline suggestions are off, because avante with Copilot sends too many API
   requests.

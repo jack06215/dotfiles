@@ -36,6 +36,7 @@ return function(selector)
 
   Snacks.picker.pick(vim.tbl_deep_extend("force", {
     source = "select",
+    search = selector.default_query,
     finder = finder,
     format = Snacks.picker.format.ui_select({ format_item = function(item) return item.title end }),
     title = selector.title,

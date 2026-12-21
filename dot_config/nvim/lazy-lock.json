@@ -5,7 +5,7 @@
   "LazyVim": { "branch": "main", "commit": "855de2264b7522ee0946c75127acc2ddca674e1b" },
   "SchemaStore.nvim": { "branch": "main", "commit": "1d0f91de33e3c508cd872129332704a4201d262c" },
   "actions-preview.nvim": { "branch": "master", "commit": "0ac9c2aa3cfc8c885321c0862b50b6b1c3392405" },
-  "avante.nvim": { "branch": "main", "commit": "6b0c359ff11ecb464a877273851888b3c5e99d57" },
+  "avante.nvim": { "branch": "main", "commit": "8645fb0679b794bdbf95004dc2ad6c69d650d02d" },
   "blink-cmp-avante": { "branch": "master", "commit": "4f494c6e124acbe31a8f5d58effa0c14aa38a6d5" },
   "blink-cmp-dictionary": { "branch": "master", "commit": "898a958cece34da20524d04ebc032a92a9565643" },
   "blink-cmp-im": { "branch": "main", "commit": "1e1056b7e0bbf65555caa5d3450d5f84c8e69885" },
