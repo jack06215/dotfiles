@@ -28,6 +28,11 @@ function claude_team() {
 #   claude_overnight 'Add a --json flag to tk, with tests'
 #   claude_overnight              # fill in overnight-task.md in $EDITOR
 #   claude_overnight "$(<task.md)"
+#   claude_overnight --max-budget-usd 5 'Fix the typo in README.md'
+#
+# claude -p stops the run when its cost gets to the budget: 20 US dollars, or
+# the amount of --max-budget-usd. Without a cap, a run that loops spends money
+# all night and nobody sees it.
 #
 # An interactive session stops at the first `ask` rule (git push, chmod, a
 # retry outside the sandbox) and waits there until you are back. With
@@ -44,12 +49,21 @@ function claude_team() {
 #
 # While the run works, the top pane of its window shows the progress (see
 # claude_overnight_watch). Each run keeps its task, system prompt, session id,
-# report and stderr in $XDG_STATE_HOME/claude-overnight/<run>/. When the run
-# ends, the window shows the report and the new commits, a desktop
+# JSON result, report, stderr and check logs in
+# $XDG_STATE_HOME/claude-overnight/<run>/. When the run ends, the window shows
+# the report, the cost and the denied calls. Then it runs the commands of the
+# "Done when" section of the task, shows pass or fail for each (see
+# _claude_overnight_checks), and shows the new commits. A desktop
 # notification goes out, and `claude --resume <session id>` continues the
 # same conversation.
 function claude_overnight() {
   emulate -L zsh
+
+  local REPLY
+  local -a reply
+  _claude_overnight_options "$@" || return
+  local budget=$REPLY
+  set -- "${reply[@]}"
 
   local cmd
   for cmd in claude tmux jq uuidgen; do
@@ -191,7 +205,7 @@ EOF
   # and then sources this file again (it only defines functions).
   local -a run=(zsh -c 'source -- "$1" && shift && _claude_overnight_run "$@"'
     zsh "${functions_source[claude_overnight]}" "$run_dir" "$session_id"
-    "$base" "$branch")
+    "$base" "$branch" "$budget")
 
   # The run gets a tmux session of its own, not a window in the current one.
   # Started from an agent-hatch popup (prefix + y), a window would join that
@@ -218,57 +232,133 @@ EOF
     zsh "${functions_source[claude_overnight]}" "$session_id") &&
     tmux set-option -p -t "$watch_pane" @overnight_watch 1
 
-  print -r -- "claude_overnight: started in tmux session $target, on $branch"
+  print -r -- "claude_overnight: started in tmux session $target, on $branch," \
+    "with a budget of $budget USD"
   print -r -- "Run files: $run_dir"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
+}
+
+# The options of claude_overnight. Sets REPLY to the budget in US dollars and
+# reply to the words of the task. Returns 64 for an option that is not valid.
+#
+# A word that starts with -- and is not an option is refused, not read as the
+# start of the task, so that a typo such as --max-budget 5 cannot start a run
+# with the default budget. -- ends the options, for a task that starts with --.
+function _claude_overnight_options() {
+  emulate -L zsh
+  REPLY=20
+  while (($# > 0)); do
+    case $1 in
+      --max-budget-usd)
+        if (($# < 2)); then
+          print -ru2 -- 'claude_overnight: --max-budget-usd needs an amount'
+          return 64
+        fi
+        if [[ ! $2 =~ '^[0-9]+([.][0-9]+)?$' || $2 != *[1-9]* ]]; then
+          print -ru2 -- "claude_overnight: --max-budget-usd: '$2' is not" \
+            'a positive amount in US dollars'
+          return 64
+        fi
+        REPLY=$2
+        shift 2
+        ;;
+      --)
+        shift
+        break
+        ;;
+      --*)
+        print -ru2 -- "claude_overnight: unknown option ${1%%[[:space:]]*}"
+        return 64
+        ;;
+      *) break ;;
+    esac
+  done
+  reply=("$@")
 }
 
 # The part of claude_overnight that runs in the tmux window. It ends in an
 # interactive shell in the repository, so that the report stays on screen.
 function _claude_overnight_run() {
   emulate -L zsh
-  local run_dir=$1 session_id=$2 base=$3 branch=$4
+  local run_dir=$1 session_id=$2 base=$3 branch=$4 budget=$5
 
   print -r -- "claude_overnight: Claude works on $branch." \
     'The report shows here when the run ends.'
-  print -r -- "Session $session_id, started $(date '+%F %T')."
+  print -r -- "Session $session_id, started $(date '+%F %T')," \
+    "budget $budget USD."
   print -r -- 'M-d closes this view, and the run continues. Ctrl-C does' \
     'nothing here. To stop the run: prefix + u, then ctrl-x on its row.'
 
   # A Ctrl-C that is meant for the progress pane can land here, and SIGINT
   # stops claude and this shell before the report shows. stty -isig makes the
-  # terminal send no signal for Ctrl-C, Ctrl-\ or Ctrl-Z while claude runs.
-  # claude stays in the foreground process group of the terminal. A tool that
-  # claude starts can open the terminal, and in a background group it would
-  # stop.
+  # terminal send no signal for Ctrl-C, Ctrl-\ or Ctrl-Z while claude and the
+  # checks run. claude stays in the foreground process group of the terminal.
+  # A tool that claude starts can open the terminal, and in a background group
+  # it would stop.
   #
   # ctrl-x in the picker sends TERM to this shell only, and the trap passes
   # it on to claude. wait, not a foreground command, lets the trap run while
-  # claude works. caffeinate -w follows claude by its pid, so that $! is
-  # claude itself. When you kill the session, tmux sends HUP to this shell,
-  # and the trap passes that on too.
+  # claude works (see _claude_overnight_wait). When you kill the session, tmux
+  # sends HUP to this shell, and the trap passes that on too. After a stop,
+  # the checks of the "Done when" section do not run.
   local tty_state
   tty_state=$(stty -g 2>/dev/null) && stty -isig
   claude -p \
+    --output-format json \
+    --max-budget-usd "$budget" \
     --permission-mode auto \
     --permission-prompts none \
     --session-id "$session_id" \
     --name "overnight $branch" \
     --append-system-prompt "$(<"$run_dir/system-prompt.md")" \
-    <"$run_dir/task.md" >"$run_dir/report.md" 2>"$run_dir/stderr.log" &
-  local pid=$!
-  if (($+commands[caffeinate])); then
-    caffeinate -i -w "$pid" &!
-  fi
-  trap 'kill -TERM "$pid" 2>/dev/null' HUP TERM
+    <"$run_dir/task.md" >"$run_dir/result.json" 2>"$run_dir/stderr.log" &
+  local job=$!
+  local -i stopped=0 rc
+  trap 'stopped=1; kill -TERM "$job" 2>/dev/null' HUP TERM
+  _claude_overnight_wait "$job"
+  rc=$?
+  trap 'stopped=1' HUP TERM
 
-  # A trapped signal ends wait early, so wait again until claude is gone.
-  local rc
-  while :; do
-    wait "$pid"
-    rc=$?
-    kill -0 "$pid" 2>/dev/null || break
+  local pane
+  for pane in ${(f)"$(tmux list-panes -t "${TMUX_PANE:-}" \
+    -F '#{pane_id} #{@overnight_watch}' 2>/dev/null)"}; do
+    [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
   done
+
+  # The output of claude -p was not checked for a run that the budget stops,
+  # or for a run that fails before its first turn (Claude Code 2.1.353).
+  # Output that is not a JSON object goes to report.md as it is, so that no
+  # text is lost.
+  local json=$run_dir/result.json report=$run_dir/report.md failure=''
+  local -i is_json=0
+  if jq -e 'type == "object"' "$json" >/dev/null 2>&1; then
+    is_json=1
+    jq -r '.result | strings' "$json" >"$report"
+    failure=$(jq -r 'select(.is_error == true) | .subtype // "error"' "$json")
+  else
+    cp -- "$json" "$report"
+  fi
+
+  print
+  if [[ -s $report ]]; then
+    cat -- "$report"
+  elif ((is_json)); then
+    print -r -- 'The JSON result has no result text. See result.json.'
+  fi
+  if [[ -s $run_dir/stderr.log ]]; then
+    print -r -- $'\n--- stderr'
+    cat -- "$run_dir/stderr.log"
+  fi
+  print -r -- $'\n--- run summary'
+  if ((is_json)); then
+    _claude_overnight_summary "$json" "$budget"
+  else
+    print -r -- 'claude printed no JSON result. report.md holds its output.'
+  fi
+
+  local -a reply
+  _claude_overnight_checks "$run_dir" "$stopped"
+  local -i passed=$reply[1] checks=$reply[2]
   trap - HUP TERM
 
   # The keys typed here during the run wait in the terminal, and the shell at
@@ -279,36 +369,196 @@ function _claude_overnight_run() {
     stty "$tty_state"
   fi
 
-  local pane
-  for pane in ${(f)"$(tmux list-panes -t "${TMUX_PANE:-}" \
-    -F '#{pane_id} #{@overnight_watch}' 2>/dev/null)"}; do
-    [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
-  done
-
-  print
-  cat -- "$run_dir/report.md"
-  if [[ -s $run_dir/stderr.log ]]; then
-    print -r -- $'\n--- stderr'
-    cat -- "$run_dir/stderr.log"
-  fi
   print -r -- $'\n--- commits since the start'
   git --no-pager log --oneline "$base..HEAD"
   print -r -- $'\n--- continue the conversation'
   print -r -- "claude --resume $session_id"
 
-  local commits message tmux_session
+  local commits message tmux_session ending=''
   commits=$(git rev-list --count "$base..HEAD")
   tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
-  if ((rc == 0)); then
+  if ((rc == 0)) && [[ -z $failure ]]; then
     message="Finished with $commits new commits."
-    message+=" The report is in tmux session $tmux_session (M-s)."
+    ending=" The report is in tmux session $tmux_session (M-s)."
   else
-    message="Stopped with exit code $rc after $commits new commits."
+    message="Stopped with exit code $rc${failure:+ ($failure)} after"
+    message+=" $commits new commits."
   fi
+  if ((checks > 0)); then
+    message+=" $passed of $checks checks passed."
+  fi
+  message+=$ending
   source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
   notify "$message" 'Claude overnight' "${PWD:t} ($branch)" Glass
 
   exec zsh -i
+}
+
+# Print the result, cost, turns, time, models and denied calls from the JSON
+# result of claude -p.
+#
+# Arguments:
+#   The path of the JSON result.
+#   The budget in US dollars.
+#
+# Only a few of these fields were seen in real output, and the fields of a
+# permission_denials entry were never seen. A field that is missing or of an
+# unexpected type shows as "unknown", so that the report still shows.
+function _claude_overnight_summary() {
+  emulate -L zsh
+  jq -r --arg budget "$2" '
+    def pad2: tostring | if length < 2 then "0" + . else . end;
+    def dollars: (. * 100 | round) as $c
+      | "$\($c / 100 | floor).\($c % 100 | pad2)";
+    def clock: (. / 1000 | floor) as $s
+      | "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad2):\($s % 60
+        | pad2)";
+    def one_line: tostring | gsub("\\s+"; " ") | .[0:300];
+    def call:
+      if type != "object" then one_line
+      else (.tool_name // "unknown tool" | tostring) as $tool
+        | (.tool_input
+          | if type == "object" then
+              .command // .file_path // .notebook_path // .url // .pattern
+                // .query // (if length > 0 then tojson else null end)
+            else . end) as $input
+        | if $input == null then $tool
+          else "\($tool): \($input | one_line)" end
+      end;
+    "Result: \(.subtype // "unknown")"
+      + (if .is_error == true then " (an error)" else "" end),
+    "Cost: \(.total_cost_usd
+      | if type == "number" then dollars else "unknown" end)"
+      + " of the $\($budget) budget",
+    "Turns: \(.num_turns // "unknown")",
+    "Time: \(.duration_ms
+      | if type == "number" then clock else "unknown" end)",
+    "Models: \(.modelUsage
+      | if type == "object" and length > 0 then keys | join(", ")
+        else "unknown" end)",
+    (.permission_denials | if type == "array" then . else [] end
+      | "Denied calls: \(length)", (.[] | "  " + call))' "$1"
+}
+
+# Wait until the background job with the pid $1 ends, and keep the Mac out of
+# idle sleep until then. Returns the exit status of the job.
+#
+# A trapped signal ends wait early, so wait again until the job is gone. The
+# trap of the caller sends TERM to this pid, so that the pid must be the
+# command itself, and not a subshell that does not pass TERM on.
+function _claude_overnight_wait() {
+  emulate -L zsh
+  local -i rc
+  if (($+commands[caffeinate])); then
+    caffeinate -i -w "$1" &!
+  fi
+  while :; do
+    wait "$1"
+    rc=$?
+    kill -0 "$1" 2>/dev/null || return rc
+  done
+}
+
+# Run each command of the "Done when" section of the task, and show pass or
+# fail for each. Sets reply to the number of commands that passed and the
+# number of commands.
+#
+# Arguments:
+#   The run folder. The commands come from task.md in this folder, which the
+#   sandbox does not let Claude change. Claude can change a task file in the
+#   repository, and with it the checks.
+#   1 if the run was stopped, so that no command runs. Otherwise 0.
+#
+# Each command runs from the repository root in a new zsh process, with its
+# output in checks/<n>.log. The time limit of 30 minutes (1800 seconds) stops
+# a command that hangs, so that the notification still goes out. ctrl-x in
+# the picker, or the end of the tmux session, stops the command that runs and
+# the commands after it do not run.
+function _claude_overnight_checks() {
+  emulate -L zsh
+  local run_dir=$1
+  local -i stopped=$2 passed=0 total=0
+  reply=(0 0)
+
+  local -a items
+  items=(${(f)"$(_claude_overnight_done_when "$run_dir/task.md")"})
+  ((${#items} > 0)) || return 0
+
+  local -a limit=()
+  local note=''
+  if (($+commands[timeout])); then
+    limit=(timeout 1800)
+  elif (($+commands[gtimeout])); then
+    limit=(gtimeout 1800)
+  else
+    note=' (no time limit: timeout not found)'
+  fi
+  print -r -- $'\n--- checks of "Done when"'"$note"
+  mkdir -p -- "$run_dir/checks" || return
+
+  local item cmd why job=''
+  local -i check_rc
+  trap 'stopped=1; kill -TERM "$job" 2>/dev/null' HUP TERM
+  for item in "${items[@]}"; do
+    cmd=${item#*$'\t'}
+    if [[ $item != run$'\t'* ]]; then
+      printf '%-12s %s\n' 'not checked' "$cmd"
+      continue
+    fi
+    total+=1
+    if ((stopped)); then
+      printf '%-12s %s\n' 'not run' "$cmd"
+      continue
+    fi
+    "${limit[@]}" zsh -c "$cmd" </dev/null >"$run_dir/checks/$total.log" 2>&1 &
+    job=$!
+    _claude_overnight_wait "$job"
+    check_rc=$?
+    if ((check_rc == 0)); then
+      passed+=1
+      printf '%-12s %s\n' pass "$cmd"
+      continue
+    fi
+    if ((stopped)); then
+      why='stopped'
+    elif ((check_rc == 124 && ${#limit} > 0)); then
+      why='time limit'
+    else
+      why="exit code $check_rc"
+    fi
+    printf '%-12s %s  (%s, checks/%d.log)\n' fail "$cmd" "$why" "$total"
+  done
+  reply=("$passed" "$total")
+}
+
+# Print the boxes of the "Done when" section of the task file $1, one line
+# for each: "run", a tab and the command for a command line, or "skip", a tab
+# and the text after the box for any other box.
+#
+# The section starts at the line "## Done when" and ends at the next line
+# that starts with "## ". A command line starts at the left margin, with a
+# box, one command in backticks and the word "passes":
+#
+#   - [ ] `zsh -n a.zsh` passes.
+#
+# The form is strict, so that a line such as - [ ] `report.md` holds the text
+# does not run report.md.
+function _claude_overnight_done_when() {
+  emulate -L zsh
+  local line
+  local -i in_section=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    if ((!in_section)); then
+      [[ $line =~ '^## Done when[[:space:]]*$' ]] && in_section=1
+      continue
+    fi
+    [[ $line == '## '* ]] && break
+    if [[ $line =~ '^- \[[ xX]\] `([^`]+)` passes\.?[[:space:]]*$' ]]; then
+      print -r -- "run"$'\t'"$match[1]"
+    elif [[ $line =~ '^[[:space:]]*- \[[ xX]\] ' ]]; then
+      print -r -- "skip"$'\t'"${line#*\] }"
+    fi
+  done <"$1"
 }
 
 # Follow an overnight run, one line for each step: the notes that Claude
