@@ -221,11 +221,11 @@ function upgrade_homebrew_packages() {
   brew update || note_failure 'brew update'
 
   # ~/Brewfile is rendered from Brewfile.tmpl, which picks the manifest under
-  # brewfiles/ matching this OS: taps + formulae + casks on macOS, taps +
-  # formulae on Linux. It also carries the Homebrew 6.0 tap-trust state, and
-  # `brew bundle install` applies that trust before it loads any entry and
-  # installs taps ahead of what lives in them — which is why there is no longer
-  # a separate tap/trust pass. Regenerate a manifest with generate-brewfile.sh;
+  # brewfiles/ matching this OS: taps, formulae and casks. On Linux, only the
+  # casks that have a Linux build. It also carries the Homebrew 6.0 tap-trust
+  # state, and `brew bundle install` applies that trust before it loads any
+  # entry and installs taps ahead of what lives in them — which is why there is
+  # no longer a separate tap/trust pass. Regenerate a manifest with generate-brewfile.sh;
   # see docs/homebrew-export-packages.md.
   #
   # Reported rather than fatal. Bundle hands every formula and cask to a single

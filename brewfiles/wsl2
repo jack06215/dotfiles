@@ -182,3 +182,5 @@ brew "zsh"
 brew "atlassian/acli/acli", trusted: true
 # Terraform
 brew "hashicorp/tap/terraform", trusted: true
+# Terminal interface for Antigravity agents
+cask "antigravity-cli"

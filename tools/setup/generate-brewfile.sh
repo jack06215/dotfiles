@@ -85,13 +85,10 @@ function dump_brewfile() {
   # shellcheck disable=SC2064
   trap "rm -f '${tmpfile}'" EXIT
 
-  local -a dump_args=(--formula --tap)
-  if [[ "$(uname -s)" == 'Darwin' ]]; then
-    dump_args+=(--cask)
-  fi
-
+  # --cask on Linux too: Homebrew on Linux installs a cask that has a Linux
+  # build (antigravity-cli), and without the flag the dump drops it.
   env -u TMUX brew bundle dump \
-    "${dump_args[@]}" \
+    --formula --tap --cask \
     --file="${tmpfile}" \
     --force
   drop_version_managers "${tmpfile}"
