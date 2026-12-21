@@ -325,9 +325,10 @@ function _claude_overnight_run() {
     [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
   done
 
-  # Nobody knows what claude -p prints when it fails before its first turn,
-  # or if a later version changes the format. Output that is not a JSON
-  # object goes to report.md as it is, so that no text is lost.
+  # The output of claude -p was not checked for a run that the budget stops,
+  # or for a run that fails before its first turn (Claude Code 2.1.353).
+  # Output that is not a JSON object goes to report.md as it is, so that no
+  # text is lost.
   local json=$run_dir/result.json report=$run_dir/report.md failure=''
   local -i is_json=0
   if jq -e 'type == "object"' "$json" >/dev/null 2>&1; then
