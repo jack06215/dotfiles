@@ -1,0 +1,150 @@
+---
+name: factory-plan
+description: Turn a spec into a plan of small steps that claude_factory can run overnight. Proposes the phases, the branch and the commands, waits for approval, then writes the steps and validates the plan. Use when the user wants to plan a spec for claude_factory, asks for a factory plan or an overnight plan, or runs /factory-plan. It never starts the run.
+argument-hint: <path of the spec>
+---
+
+# Factory plan
+
+Spec: $ARGUMENTS
+
+Turn a spec into a plan that `claude_factory validate` accepts. Work in a
+session in the repo that the plan changes, while the user is there.
+
+Two rules hold in every step:
+
+- **Never start a run.** Do not run `claude_factory run` or
+  `claude_factory_run`. The user starts the night from a terminal.
+- **Do not do the work of the plan.** Change no file of the repo and create no
+  branch. The driver creates the branch.
+
+## The claude_factory command
+
+`claude_factory` is a zsh function, which the Bash tool does not load. Load it
+in the same call as each command:
+
+```sh
+source "${ZDOTDIR:-$HOME/.config/zsh}/src/pycli.zsh" && claude_factory format
+```
+
+The steps below write only `claude_factory <command>`. If the function does not
+exist, or the command fails to start, show the error to the user and stop. Do
+not write a plan from memory.
+
+## Step 1: Read the spec and the format
+
+1. Read the whole spec. With no path, look for `documents/*-grillme/*-spec.md`
+   in the repo. If there is more than one, ask which one.
+1. If the spec is a draft, has open **⚑ review** items, or leaves a decision
+   open that changes the steps, name each one and ask the user. A worker has
+   nobody to ask. For a spec that needs many answers, propose
+   `/factory-interview`.
+1. Run `claude_factory format`, and read all of it. It is the only source of
+   the plan format. If it disagrees with this skill, it wins.
+
+## Step 2: Find the commands and the conventions
+
+Read `AGENTS.md`, `CLAUDE.md`, the README, the makefile, the `BUILD` files and
+the CI config, and find:
+
+- **`checkpoint`:** the commands that check the area of the change. They run
+  after each group of steps but the last.
+- **`final_checkpoint`:** the whole suite and the linters of the repo.
+- **`lint`:** for each file type that the plan changes, the command that lints
+  one file.
+- **The conventions** for the branch name and the commit subject.
+
+Run each command that only checks, to see that it exists and passes on the
+current tree. Do not put a command that is red now in the plan: at the
+checkpoint, an agent would repair code that the plan does not own, or the run
+would halt. Name each red command in Step 3. The user repairs it before the
+night, or approves the plan without it. If a command cannot run in the sandbox,
+say so in Step 3. The driver runs it outside the sandbox.
+
+Then read the code that the spec changes, and an example of each pattern that
+the steps must follow. Do not plan a file that you did not look for.
+
+## Step 3: Propose the outline, and wait
+
+Show the user:
+
+1. **The phases**, in order: for each one, what the user can do after it, the
+   titles of its steps and the files that it touches. The tree is green after
+   each phase.
+1. **The branch name**, which is not the default branch.
+1. **The commands**, with the file that each one comes from, and the result
+   when you ran it.
+1. **The plan name**, short and in kebab case.
+1. **What the run cannot do**, such as a step that needs a login, a secret or a
+   person. Leave it out of the steps, and tell the user when to do it.
+
+Then end your turn and wait for the approval. The user can reorder, merge,
+split, add or remove phases, and change each name and command. After a change,
+show the outline again. Do not write the steps, or any part of `plan.md`,
+before the user approves the outline, the branch and the commands. A question
+from the user is not an approval.
+
+A first plan has about five steps. If the spec needs many more, propose one plan
+for each part.
+
+## Step 4: Write the plan
+
+The plan is
+`${XDG_STATE_HOME:-$HOME/.local/state}/claude-factory/<repo key>/<plan>/plan.md`.
+The repo key is the top-level path of the repo, with each character that is not
+an ASCII letter or digit changed to `-`:
+
+```sh
+git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g'
+```
+
+If the folder has a `progress.jsonl`, the plan already ran. Do not change it.
+Ask the user for another plan name. If it has only a `plan.md`, ask before you
+replace it.
+
+Write the file with the Write tool, in the format of `claude_factory format`.
+Copy the ticket of the spec into `ticket`. In each step:
+
+- **Write for a worker that sees only this step.** Put in the names, the
+  signatures, the values, the error cases and the decisions of the spec that it
+  needs. "As in the spec" is not enough.
+- **List every file that the step writes**, also a test, a `BUILD` file, an
+  index, a lock file or a generated file. The driver refuses a change outside
+  the lists.
+- **Check the files of the step only**, with commands that fail when the work
+  is not done.
+- **Give a commit subject** in the convention of the repo.
+
+## Step 5: Validate the plan
+
+```sh
+claude_factory validate <path of plan.md>
+```
+
+Repair each fault that it prints in `plan.md`, and run it again, until it prints
+`no fault`. Repair the cause. Do not drop a file, a check or a requirement to
+make a fault go away. If a repair changes the approved phases, branch or
+commands, ask the user again.
+
+- `validate` writes `plan.json` beside the plan when there is no fault. A
+  `plan.json` that exists wins. If you change the steps after that, and the user
+  did not edit `plan.json`, delete it and run `validate` again.
+- `plan.json cannot be written` means that the plan has no fault, but the
+  sandbox does not let Bash write to the state folder. Say so, and give the user
+  the same command for a terminal, where it writes `plan.json`.
+
+Then compare the plan with the spec: each requirement has a step, or the user
+knows that it has none.
+
+## Step 6: Hand over
+
+Give the user the path of the plan, the number of phases and steps, the branch,
+and each requirement that the plan leaves out. End with the command that starts
+the night, for a terminal in the repo:
+
+```sh
+claude_factory_run <plan>
+```
+
+The tree must be clean before the start. Do not run the command, also when the
+user approves the plan.
