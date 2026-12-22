@@ -721,8 +721,10 @@ function claude_factory_run() {
   print -r -- "claude_factory_run: started in tmux session $target"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.' \
     'The row shows only while an agent works.'
-  print -r -- "At any time: tmux attach -t =$target, or" \
-    "tmux kill-session -t =$target to stop the run."
+  # No = before the names: zsh reads a word such as =name as the path of a
+  # command. tmux does not attach from inside tmux, where M-s works.
+  print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
+  print -r -- "To stop the run: tmux kill-session -t $target"
 }
 
 # The part of claude_factory_run that runs in the tmux window, from the
