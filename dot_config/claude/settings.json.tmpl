@@ -430,11 +430,17 @@
            this every uv command fails here and retries unsandboxed. The path
            is the cache-dir that dot_config/uv/uv.toml.tmpl pins.
            The monkeytype-review skill's analyze.py appends each pasted result
-           to results.yml under $XDG_DATA_HOME/monkeytype */}}
+           to results.yml under $XDG_DATA_HOME/monkeytype.
+           The factory-plan skill writes a plan under
+           $XDG_STATE_HOME/claude-factory, and claude_factory validate writes
+           plan.json beside it. The company machine does not get this access. */}}
     "filesystem": {
       "allowWrite": [
         {{ joinPath .xdg.cacheHome "uv" | quote }},
         {{ joinPath .xdg.dataHome "monkeytype" | quote }}
+        {{- if not .myComputer.isCompanyMachine }},
+        {{ joinPath .xdg.stateHome "claude-factory" | quote }}
+        {{- end }}
       ]
     },
     "network": {
