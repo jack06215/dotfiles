@@ -314,6 +314,8 @@ brew "tmux"
 brew "tock"
 # Display directories as trees (with optional color/HTML output)
 brew "tree"
+# Parser generator tool
+brew "tree-sitter-cli"
 # Terminal UI OS (Terminal Multiplexer)
 brew "tuios"
 # Validating, recursive, caching DNS resolver

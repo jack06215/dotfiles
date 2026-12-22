@@ -163,6 +163,8 @@ brew "tesseract"
 brew "tmux"
 # Powerful time tracking tool for the command-line
 brew "tock"
+# Parser generator tool
+brew "tree-sitter-cli"
 # Terminal UI OS (Terminal Multiplexer)
 brew "tuios"
 # Extremely fast Python package installer and resolver, written in Rust
