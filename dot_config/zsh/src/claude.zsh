@@ -794,23 +794,27 @@ function _claude_factory_run() {
 # Arguments:
 #   The exit code of `claude_factory run`.
 #   The number of new commits.
-#   The name of the tmux session.
+#   The name of the tmux session, or nothing after a kill-session, which
+#   leaves no window to point to.
 function _claude_factory_run_message() {
   emulate -L zsh
   local -i rc=$1
   local commits=$2 tmux_session=$3
+  local message shown='The report is'
   case $rc in
-    0) print -rn -- "Completed with $commits new commits." ;;
+    0) message="Completed with $commits new commits." ;;
     1)
-      print -r -- 'The run did not start.' \
-        "The reason is in tmux session $tmux_session (M-s)."
-      return
+      message='The run did not start.'
+      shown='The reason is'
       ;;
-    3) print -rn -- "Halted after $commits new commits." ;;
-    4) print -rn -- "Stopped after $commits new commits." ;;
-    *) print -rn -- "Ended with exit code $rc after $commits new commits." ;;
+    3) message="Halted after $commits new commits." ;;
+    4) message="Stopped after $commits new commits." ;;
+    *) message="Ended with exit code $rc after $commits new commits." ;;
   esac
-  print -r -- " The report is in tmux session $tmux_session (M-s)."
+  if [[ -n $tmux_session ]]; then
+    message+=" $shown in tmux session $tmux_session (M-s)."
+  fi
+  print -r -- "$message"
 }
 
 # Browse Claude Code's auto-memory across every project: pick with fzf, read in
