@@ -55,9 +55,11 @@ the CI config, and find:
 - **The conventions** for the branch name and the commit subject.
 
 Run each command that only checks, to see that it exists and passes on the
-current tree. A command that is red before the run halts the run. If a command
-cannot run in the sandbox, say so in Step 3. The driver runs it outside the
-sandbox.
+current tree. Do not put a command that is red now in the plan: at the
+checkpoint, an agent would repair code that the plan does not own, or the run
+would halt. Name each red command in Step 3. The user repairs it before the
+night, or approves the plan without it. If a command cannot run in the sandbox,
+say so in Step 3. The driver runs it outside the sandbox.
 
 Then read the code that the spec changes, and an example of each pattern that
 the steps must follow. Do not plan a file that you did not look for.
