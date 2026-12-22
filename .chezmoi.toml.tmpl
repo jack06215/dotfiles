@@ -171,6 +171,7 @@ sourceDir = {{ .chezmoi.sourceDir | quote }}
     configHome = {{ env "XDG_CONFIG_HOME" | default (joinPath .chezmoi.homeDir ".config") | quote }}
     dataHome = {{ env "XDG_DATA_HOME" | default (joinPath .chezmoi.homeDir ".local/share") | quote }}
     cacheHome = {{ env "XDG_CACHE_HOME" | default (joinPath .chezmoi.homeDir ".cache") | quote }}
+    stateHome = {{ env "XDG_STATE_HOME" | default (joinPath .chezmoi.homeDir ".local/state") | quote }}
 [template]
     options = ["missingkey=error"]
 {{ if eq .chezmoi.os "windows" }}
