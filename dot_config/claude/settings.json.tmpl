@@ -368,9 +368,7 @@
       "Bash(dangerouslyDisableSandbox:true)",
       {{- /* outward-facing, or throws away uncommitted work. Most of these
              prompt anyway; an ask rule also holds in auto mode and against a
-             broader allow added later. git push and gh pr create have no rule
-             here, so that a session in auto mode can open a PR while nobody is
-             there to answer. The deny rules still block a force push */}}
+             broader allow added later */}}
       "Bash(chezmoi apply *)",
       "Bash(chezmoi update *)",
       "Bash(chmod *)",
@@ -382,6 +380,13 @@
       "Bash(git checkout .)",
       "Bash(git restore *)",
       "Bash(git stash drop*)",
+{{- if .myComputer.isCompanyMachine }}
+      {{- /* Only on the company machine. On the others, a session in auto mode
+             can push and open a PR while nobody is there to answer, and the
+             deny rules still block a force push */}}
+      "Bash(gh * create *)",
+      "Bash(git push *)",
+{{- end }}
       {{- /* gh api is a GET until one of these makes it a write; -f also
              catches --field and --raw-field */}}
       "Bash(gh api *--input*)",
