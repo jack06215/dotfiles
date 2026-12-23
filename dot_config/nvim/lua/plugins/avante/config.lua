@@ -90,7 +90,12 @@ return {
       provider = "claude-code",
       providers = {
         copilot = {
-          model = "claude-opus-5.5",
+          model = "claude-opus-5.6",
+          -- avante accepts this but does not send it for Claude models: v0.5.0
+          -- removes it from models that are not GPT or o-series, and on main
+          -- the rig library refuses every option on Copilot's chat route.
+          -- Claude models then run at Copilot's default effort.
+          extra_request_body = { reasoning_effort = "xhigh" },
         },
         ollama = {
           model = "qwen3.6:35b",

@@ -28,7 +28,7 @@ Put project instructions in `avante.md` at the repository root.
 | Provider | Model |
 | --- | --- |
 | Claude Code (default) | The model of your Claude Code settings. Press `<leader>aM` to change it. |
-| Copilot | `claude-opus-5.5`, for the chat and for edits. |
+| Copilot | `claude-opus-5.6`, for the chat and for edits. avante does not send the `xhigh` effort in `config.lua` to Copilot for Claude models. |
 | Ollama | `qwen3.6:35b`, with a context of 20000 tokens. |
 
 Ollama shows in the model list (`<leader>a?`) only when a server answers at
