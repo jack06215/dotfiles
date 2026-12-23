@@ -373,15 +373,20 @@
       "Bash(chezmoi update *)",
       "Bash(chmod *)",
       "Bash(gh * comment *)",
-      "Bash(gh * create *)",
       "Bash(gh * merge *)",
       "Bash(gh * review *)",
       "Bash(gh workflow run *)",
       "Bash(git checkout -- *)",
       "Bash(git checkout .)",
-      "Bash(git push *)",
       "Bash(git restore *)",
       "Bash(git stash drop*)",
+{{- if .myComputer.isCompanyMachine }}
+      {{- /* Only on the company machine. On the others, a session in auto mode
+             can push and open a PR while nobody is there to answer, and the
+             deny rules still block a force push */}}
+      "Bash(gh * create *)",
+      "Bash(git push *)",
+{{- end }}
       {{- /* gh api is a GET until one of these makes it a write; -f also
              catches --field and --raw-field */}}
       "Bash(gh api *--input*)",
