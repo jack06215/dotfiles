@@ -1,0 +1,24 @@
+{{- /*
+Registers `atuin mcp` with Claude Code as a user-scope MCP server, so agents can
+search shell history and captured threads in every project. Claude Code keeps
+user-scope servers in $CLAUDE_CONFIG_DIR/.claude.json, a file it also writes its
+own state to, so chezmoi can't own it. atuin's setup command adds the entry
+there with the full path to atuin, and replaces it when that path changes.
+
+The path below is in the rendered script, so chezmoi runs it again when atuin
+moves. A chezmoi apply that doesn't start from zsh has no CLAUDE_CONFIG_DIR,
+and atuin would then write to ~/.claude.json, which Claude Code doesn't read
+here, so the script sets the same default as dot_zshenv.tmpl.
+
+[mcp] in atuin's config.toml turns off the server's feedback tool, and the
+permissions in dot_config/claude/settings.json.tmpl allow the read tools.
+*/ -}}
+{{- $atuin := lookPath "atuin" -}}
+{{- if and $atuin (lookPath "claude") (ne .chezmoi.os "windows") -}}
+#!/bin/bash
+set -euo pipefail
+
+# atuin: {{ $atuin }}
+export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/claude}"
+{{ $atuin | quote }} setup --only --mcp --agents claude-code
+{{- end }}

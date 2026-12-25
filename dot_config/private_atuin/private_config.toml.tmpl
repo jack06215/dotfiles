@@ -354,6 +354,14 @@ enabled = true
 ## in "global" outside a git repository, or when the repository has no threads.
 filter_mode = "workspace"
 
+[mcp]
+## `atuin mcp` serves history and threads to agents (registered by
+## .chezmoiscripts/run_onchange_after_atuin-mcp.sh). Its feedback tool sends
+## text that the agent writes to hub.atuin.sh, with the Hub token, and atuin
+## does not filter that text. It defaults to on when signed in with auto_sync,
+## so it is off here on every machine.
+feedback = false
+
 # [theme]
 ## Color theme to use for rendering in the terminal.
 ## There are some built-in themes, including the base theme ("default"),

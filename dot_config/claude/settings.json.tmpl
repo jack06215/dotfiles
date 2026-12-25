@@ -260,7 +260,12 @@
       "mcp__claude_ai_Atlassian__get*",
       "mcp__claude_ai_Atlassian__search*",
       "mcp__claude_ai_Slack__slack_read_*",
-      "mcp__claude_ai_Slack__slack_search_*"
+      "mcp__claude_ai_Slack__slack_search_*",
+      {{- /* atuin's MCP server; its one write tool is denied below */}}
+      "mcp__atuin__atuin_history",
+      "mcp__atuin__atuin_output",
+      "mcp__atuin__atuin_output_search",
+      "mcp__atuin__atuin_threads_*"
     ],
     "deny": [
       {{- /* git: no history rewrites, hook bypasses or bulk staging */}}
@@ -360,7 +365,10 @@
       "Read(~/.gnupg/**)",
       "Read(~/.kube/config)",
       "Read(~/.netrc)",
-      "Read(~/.ssh/**)"
+      "Read(~/.ssh/**)",
+      {{- /* sends text the agent writes to hub.atuin.sh; [mcp] feedback =
+             false in atuin's config also hides it */}}
+      "mcp__atuin__atuin_submit_feedback"
     ],
     "ask": [
       {{- /* every unsandboxed retry prompts, even for a command an allow rule
