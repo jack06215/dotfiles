@@ -92,10 +92,11 @@ function running_vim_does_not_cancel() {
 check 'the space comes back' \
   shows "['feat(x): ', 0]" $'feat(x):\n\n# a comment' '[getline(1), &modified]'
 check 'insert mode starts after a prefix' insert_mode_only_after_a_prefix
-# Only spellbadword() with no text, which reads the buffer, wants a capital.
+# Only spellbadword() with no text, which reads the buffer, wants a capital. It
+# starts at the cursor, and vim runs the script with the cursor on line 0.
 check 'feat is not a spelling error' \
-  shows "[1, ['', ''], ['', '']]" $'feat(x): add\n\n# a comment' \
-  "[&spell, spellbadword(), spellbadword('feat(x): add')]"
+  shows "[1, 0, ['', '']]" $'feat(x): add\n\n# a comment' \
+  '[&spell, cursor(1, 1), spellbadword()]'
 
 check 'prefix, :q' cancels "$prefix" quit
 check 'prefix, :q!' cancels "$prefix" 'quit!'
