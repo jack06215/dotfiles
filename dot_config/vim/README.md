@@ -336,14 +336,16 @@ When you quit without a save, vim cancels the commit if the message:
 - is only a type prefix, such as `feat(x):`, or
 - has unsaved changes.
 
-`:q` on a full message that git wrote, such as for a merge, accepts it. `:cq`
-always cancels, so use it after a save. In a buffer that `:Git commit` opens
-inside a running vim, vim cancels nothing.
+`:q` on a full message that git wrote, such as for a merge or a squash, accepts
+it. `:cq` always cancels, so use it after a save. In a buffer that `:Git commit`
+opens inside a running vim, vim cancels nothing.
 
 vim stores the message on each save and on each cancel, so the text is not lost
-when a hook refuses the commit. The texts are in `$XDG_STATE_HOME/vim/commit/`,
-one file for each repo, which only the user can read. A linked worktree has its
-own file. A message that is only a type prefix does not replace the last text.
+when a hook refuses the commit. It stores what git would commit: no comment
+lines and no diff. The texts are in `$XDG_STATE_HOME/vim/commit/`, one file for
+each repo, which only the user can read. A linked worktree has its own file. A
+message that is only a type prefix does not replace the last text. When the
+terminal closes before a save, the text is only in vim's swap file.
 
 ## Tests of the commit buffer
 

@@ -21,7 +21,9 @@ let s:types = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test',
 " The number of the last line of the message part, or 0 when line 1 is a
 " comment.
 function! commitmsg#last_line() abort
-  return s:last_line(getline(1, '$'), &commentstring[0])
+  let l:comment = &commentstring[0]
+  let l:first = indexof(getline(1, '$'), {_, line -> line[0] ==# l:comment})
+  return l:first < 0 ? line('$') : l:first
 endfunction
 
 function! commitmsg#is_prefix(text) abort
@@ -109,11 +111,6 @@ function! commitmsg#tab() abort
   return ''
 endfunction
 
-function! s:last_line(lines, comment) abort
-  let l:first = indexof(a:lines, {_, line -> line[0] ==# a:comment})
-  return l:first < 0 ? len(a:lines) : l:first
-endfunction
-
 function! s:full_path(file) abort
   return resolve(fnamemodify(a:file, ':p'))
 endfunction
@@ -150,38 +147,31 @@ function! s:on_leave(buffer) abort
   " QuitPre and this event.
   let l:modified = s:modified
   call s:remember(a:buffer)
-  if l:modified || s:modified || !s:has_message()
+  if l:modified || s:modified || empty(s:message(s:lines, s:comment))
     call s:store(a:buffer, s:lines, s:comment)
     cquit
   endif
 endfunction
 
-function! s:has_message() abort
-  if s:last_line(s:lines, s:comment) == 0
-    return s:has_text_below_comment()
-  endif
-  return !empty(s:message(s:lines, s:comment))
-endfunction
-
-" The message part, with no empty lines at its end. The list is empty when the
-" part has no text, or is only a type prefix.
+" The text that git takes from the buffer: no comment lines, nothing from the
+" scissors line on, and no needless empty lines. The list is empty when there is
+" no text, or only a type prefix. This is not the message part, because in the
+" message of a squash, the texts of the commits are between comments.
 function! s:message(lines, comment) abort
-  let l:last = s:last_line(a:lines, a:comment)
-  while l:last > 0 && a:lines[l:last - 1] !~# '\S'
-    let l:last -= 1
-  endwhile
-  let l:message = slice(a:lines, 0, l:last)
-  let l:text = filter(copy(l:message), 'v:val =~# "\\S"')
-  return len(l:text) == 1 && commitmsg#is_prefix(l:text[0]) ? [] : l:message
-endfunction
-
-" The message of a squash starts with a comment line, and the texts of the
-" commits are below it. The diff below the scissors line is not a text.
-function! s:has_text_below_comment() abort
-  let l:scissors = match(s:lines, '^. -\{24,} >8 -\{24,}$')
-  let l:lines = l:scissors < 0 ? s:lines : s:lines[: l:scissors]
-  let l:IsText = {_, line -> line =~# '\S' && line[0] !=# s:comment}
-  return indexof(l:lines, l:IsText) >= 0
+  let l:message = []
+  let l:gap = v:false
+  for l:line in a:lines
+    if l:line =~# '^. -\{24,} >8 -\{24,}$'
+      break
+    elseif l:line !~# '\S'
+      let l:gap = !empty(l:message)
+    elseif l:line[0] !=# a:comment
+      call extend(l:message, l:gap ? ['', l:line] : [l:line])
+      let l:gap = v:false
+    endif
+  endfor
+  let l:only_prefix = len(l:message) == 1 && commitmsg#is_prefix(l:message[0])
+  return l:only_prefix ? [] : l:message
 endfunction
 
 " An error here must not stop s:on_leave(), because git makes the commit when

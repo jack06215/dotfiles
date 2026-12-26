@@ -7,6 +7,12 @@
 
 typeset -r prefix=$'feat(x): \n\n# a comment'
 typeset -r full=$'Merge branch \'a\'\n\n# a comment'
+typeset -r empty_with_diff='
+# a comment
+# ------------------------ >8 ------------------------
+# Do not modify or remove the line above.
+diff --git a/a.txt b/a.txt
++two'
 typeset -r edit="call setline(1, 'feat(x): add')"
 
 # new_message <text>
@@ -106,6 +112,10 @@ check 'full, :cq' cancels "$full" cquit
 # git writes a comment on line 1 here, so the message part has no lines.
 check 'squash, :q' \
   accepts $'# This is a combination of 2 commits.\n\nfeat: one' quit
+check 'squash with no text, :q' \
+  cancels $'# This is a combination of 2 commits.\n\n# a comment' quit
+# The diff of commit.verbose has no comment character, but it is not a message.
+check 'empty with a diff, :q' cancels "$empty_with_diff" quit
 check 'saved, edit, :q!' \
   saves "$prefix" "$edit" write "call setline(1, 'feat(x): more')" 'quit!'
 check 'another comment character' cancels $'feat(x): \n\n; a comment' quit

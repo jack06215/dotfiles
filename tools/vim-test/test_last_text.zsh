@@ -7,6 +7,21 @@
 typeset -r text=$'feat(x): add a\n\nThe body.'
 typeset -r empty=$'\n# a comment'
 typeset -r in_git=.git/COMMIT_EDITMSG
+# What git writes for a squash of two commits, with commit.verbose.
+typeset -r squash='# This is a combination of 2 commits.
+# This is the 1st commit message:
+
+feat: one
+
+# This is the commit message #2:
+
+feat: two
+
+# Please enter the commit message for your changes.
+# ------------------------ >8 ------------------------
+# Do not modify or remove the line above.
+diff --git a/a.txt b/a.txt
++two'
 
 # Commands of vim. $see adds the position of the cursor and the lines of the
 # buffer to the file $SEEN.
@@ -92,6 +107,16 @@ function prefix_replaces_nothing() {
   finds_text "$repo" "$in_git"
 }
 
+# squash_comes_back <expected> <command>...
+# The commands end vim in the message of a squash. The key then brings back the
+# text that git takes from it: no comments, and no diff.
+function squash_comes_back() {
+  local repo
+  case_repo || return
+  open_message "$repo" "$in_git" "$squash" "${(@)argv[2,-1]}"
+  sees $'1,1\n'"$1"$'\n'"$empty" "$repo" "$in_git" "$empty" "$press" "$see"
+}
+
 # The name of the git folder has a symbolic link here, and git prints it
 # without one.
 function outside_file_finds_it() {
@@ -133,6 +158,13 @@ check 'a text comes back after :cq' comes_back_after cquit
 check 'the text goes above a prefix' goes_above_a_prefix
 check 'one undo takes the text out' one_undo_takes_it_out
 check 'a bare prefix replaces nothing' prefix_replaces_nothing
+check 'a squash text comes back' \
+  squash_comes_back $'feat: one\n\nfeat: two' wq
+check 'a cancelled squash text comes back' \
+  squash_comes_back $'feat: one\n\nfeat: two' cquit
+check 'a line above a squash text comes back with it' \
+  squash_comes_back $'feat: both\n\nfeat: one\n\nfeat: two' \
+  'call append(0, "feat: both")' wq
 check 'a file outside the git folder finds the text' outside_file_finds_it
 check 'another repo has its own text' another_repo_has_its_own
 check 'only the user can read the text' only_the_user_can_read_it
