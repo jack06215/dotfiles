@@ -1,6 +1,7 @@
 " vim: set ft=vim :
-" What may go to Claude: not the text of a file that can hold a secret, and
-" nothing from a repo where the user turned the AI off.
+" The help of Claude: what may go to it, and the job that asks it. The text of a
+" file that can hold a secret stays here, and so does everything from a repo
+" where the user turned the AI off.
 
 " The Read(...) rules under permissions.deny in
 " dot_config/claude/settings.json.tmpl, which keep Claude Code from the same
@@ -45,6 +46,9 @@ let s:name_prefixes = {
       \ 'copy to ': '',
       \ }
 
+" The job of Claude that is not over, or an empty dictionary.
+let s:run = {}
+
 function! vimai#secret_patterns() abort
   return copy(s:secret_patterns)
 endfunction
@@ -87,6 +91,61 @@ function! vimai#is_enabled(folder) abort
         \ .. ' config --type=bool --get vim-ai.enabled')
   " A warning of the shell or of git comes before the value.
   return v:shell_error ? v:shell_error == 1 : get(l:output, -1, '') ==# 'true'
+endfunction
+
+" If no job runs. Each AI key calls this first, because the key of the running
+" job stops that job.
+function! vimai#is_free(key) abort
+  if empty(s:run)
+    return v:true
+  endif
+  if s:run.key ==# a:key
+    call s:end_run()
+    echo 'Claude is stopped'
+  else
+    echo 'Claude is still working'
+  endif
+  return v:false
+endfunction
+
+" Ask Claude in the background. a:OnText gets the answer as a list of lines.
+" When there is no answer, a message tells why. Claude gets no tools, so that a
+" text in a:input cannot make it act.
+function! vimai#start(key, task, rules, input, OnText) abort
+  let l:command = ['claude', '-p', a:task, '--model', 'sonnet',
+        \ '--effort', 'low', '--safe-mode', '--no-session-persistence',
+        \ '--strict-mcp-config', '--output-format', 'json',
+        \ '--system-prompt', a:rules, '--tools', '']
+  let l:run = {'key': a:key, 'OnText': a:OnText, 'file': tempname(),
+        \ 'output': '', 'errors': '', 'is_closed': v:false}
+  try
+    " With a pipe, vim stops until Claude reads a large input.
+    call writefile(a:input, l:run.file)
+    let l:run.job = job_start(l:command, {
+          \ 'in_io': 'file',
+          \ 'in_name': l:run.file,
+          \ 'out_mode': 'raw',
+          \ 'err_mode': 'raw',
+          \ 'out_cb': function('s:on_text', [l:run, 'output']),
+          \ 'err_cb': function('s:on_text', [l:run, 'errors']),
+          \ 'close_cb': function('s:on_close', [l:run]),
+          \ 'exit_cb': function('s:on_exit', [l:run]),
+          \ })
+    if job_status(l:run.job) ==# 'fail'
+      throw 'vim cannot start the job'
+    endif
+  catch
+    call delete(l:run.file)
+    call s:show_failure(substitute(v:exception, '^Vim\%((\a\+)\)\?:', '', ''))
+    return
+  endtry
+  let l:timeout = get(g:, 'vimai_timeout', 60000)
+  let l:run.timer = timer_start(l:timeout,
+        \ function('s:on_timeout', [l:timeout]))
+  let s:run = l:run
+  " A later redraw would remove the message.
+  redraw
+  echo 'Claude is writing...'
 endfunction
 
 " One regular expression for all patterns. It also matches a path below a file
@@ -154,4 +213,91 @@ function! s:part_names(part) abort
   " With no prefixes, a name in a folder a or b looks as if it had one. The
   " first line tells the difference.
   return l:header ==# 'a/' .. l:names[0] .. ' b/' .. l:names[-1] ? l:names : []
+endfunction
+
+" Stop the job if it still runs. Its later callbacks find that s:run is not
+" theirs, and do nothing.
+function! s:end_run() abort
+  let l:run = s:run
+  let s:run = {}
+  call timer_stop(l:run.timer)
+  call job_stop(l:run.job)
+  call delete(l:run.file)
+endfunction
+
+function! s:on_text(run, stream, channel, text) abort
+  let a:run[a:stream] ..= a:text
+endfunction
+
+function! s:on_close(run, channel) abort
+  let a:run.is_closed = v:true
+  call s:finish(a:run)
+endfunction
+
+function! s:on_exit(run, job, code) abort
+  let a:run.code = a:code
+  call s:finish(a:run)
+endfunction
+
+function! s:on_timeout(timeout, timer) abort
+  call s:end_run()
+  let l:seconds = substitute(string(a:timeout / 1000.0), '\.0$', '', '')
+  echohl WarningMsg
+  echomsg 'Claude did not answer in' l:seconds 'seconds'
+  echohl None
+endfunction
+
+" Give the answer to the user of the job, or tell why there is none. The end of
+" the output and the exit code can come in any order, and this needs both.
+function! s:finish(run) abort
+  if a:run isnot s:run || !a:run.is_closed || !has_key(a:run, 'code')
+    return
+  endif
+  call s:end_run()
+  " Remove `Claude is writing...`. In the other modes, the name of the mode or a
+  " command that the user types is in its place.
+  if mode() ==# 'n'
+    echo ''
+  endif
+
+  let l:answer = s:decode(a:run.output)
+  let l:text = get(l:answer, 'result')
+  let l:has_text = type(l:text) == v:t_string
+  let l:lines = l:has_text ? s:trimmed_lines(l:text) : []
+  if get(l:answer, 'is_error') is v:true && !empty(l:lines)
+    call s:show_failure(l:lines[0])
+  elseif a:run.code != 0
+    call s:show_failure(get(s:trimmed_lines(a:run.errors), 0,
+          \ 'ended with exit code ' .. a:run.code))
+  elseif !l:has_text
+    call s:show_failure('the answer is not JSON')
+  elseif empty(l:lines)
+    call s:show_failure('the answer is empty')
+  else
+    call a:run.OnText(l:lines)
+  endif
+endfunction
+
+" The JSON object in the text, or an empty dictionary when there is none.
+function! s:decode(text) abort
+  try
+    let l:value = json_decode(a:text)
+  catch
+    return {}
+  endtry
+  return type(l:value) == v:t_dict ? l:value : {}
+endfunction
+
+" The lines of the text, with no empty lines at both ends.
+function! s:trimmed_lines(text) abort
+  let l:lines = split(a:text, "\n", 1)
+  let l:first = match(l:lines, '\S')
+  let l:last = match(reverse(copy(l:lines)), '\S')
+  return l:first < 0 ? [] : l:lines[l:first : -1 - l:last]
+endfunction
+
+function! s:show_failure(text) abort
+  echohl WarningMsg
+  echomsg 'Claude:' a:text
+  echohl None
 endfunction
