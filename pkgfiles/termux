@@ -116,6 +116,7 @@ termux-services
 tmux
 tree
 tur-repo
+uuid-utils
 uv
 vim
 wget
