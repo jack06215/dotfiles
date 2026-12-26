@@ -114,6 +114,10 @@ let g:lsp_settings_servers_dir = s:data . '/vim-lsp-settings/servers'
 let g:asyncomplete_auto_popup = 1
 let g:asyncomplete_popup_delay = 100
 
+" vim-which-key - without this, the menu also shows the mappings that start with
+" the same letter but without the leader, such as gc in the group <leader>g.
+let g:which_key_ignore_outside_mappings = 1
+
 " --- Plugins ----------------------------------------------------------------
 " plug.vim is vendored at $MYVIMDIR/autoload/plug.vim and tracked in the
 " dotfiles repo, so a fresh machine needs no network and no bootstrap step.
@@ -151,6 +155,10 @@ if filereadable(expand('<sfile>:p:h') . '/autoload/plug.vim')
 
   " Writing.
   Plug 'junegunn/goyo.vim'
+
+  " The menu that <leader> alone opens. Its content is in the section "Leader
+  " menu" at the end of this file.
+  Plug 'liuchengxu/vim-which-key'
 
   " LSP. Pure vimscript over +job/+channel - this vim is -python3 -lua, so
   " anything with an embedded interpreter is not an option.
@@ -511,3 +519,112 @@ augroup END
 
 nnoremap <silent> <leader>mp :<C-u>call <SID>Format(1, line('$'))<CR>
 xnoremap <silent> <leader>mp :<C-u>call <SID>Format(line("'<"), line("'>"))<CR>
+
+" --- Leader menu ------------------------------------------------------------
+" <leader> alone opens a menu of the keys that work after it, when 'timeoutlen'
+" is over. A key that is typed faster does not open it.
+"
+" The names, by what follows <leader>. A key with no name here is not in the
+" menu, so give each new <leader> key a name, also one that exists only in some
+" buffers. tools/vim-test/test_menu.zsh finds a key that has none.
+let g:vimrc_leader_names = {
+      \ '/':  'Grep',
+      \ ':':  'Command history',
+      \ 'F':  'Find git files',
+      \ 'Y':  'Yank to line end, to clipboard',
+      \ 'ca': 'Code action',
+      \ 'cr': 'Rename symbol',
+      \ 'fb': 'Buffers',
+      \ 'ff': 'Find files',
+      \ 'fg': 'Grep',
+      \ 'gb': 'Blame',
+      \ 'gd': 'Diff',
+      \ 'gl': 'Log',
+      \ 'gm': 'Last commit text',
+      \ 'gs': 'Status',
+      \ 'mp': 'Format',
+      \ 'qq': 'Quit all',
+      \ 'sb': 'Search in buffer',
+      \ 'ur': 'Clear search, redraw',
+      \ 'w+': 'Taller',
+      \ 'w<': 'Narrower',
+      \ 'w>': 'Wider',
+      \ 'wd': 'Close window',
+      \ 'wm': 'Toggle zoom',
+      \ 'y':  'Yank to clipboard',
+      \ 'z':  'Goyo',
+      \ }
+
+" <leader>w gives the next key to <C-w>, so these keys work with no mapping of
+" their own, and maparg() does not find them. They are here so that the menu
+" shows the usual ones. The menu ignores the other <C-w> keys, which work only
+" when <leader>w is typed fast.
+let s:window_names = {
+      \ 'w=': 'Equal sizes',
+      \ 'wh': 'Go left',
+      \ 'wj': 'Go down',
+      \ 'wk': 'Go up',
+      \ 'wl': 'Go right',
+      \ 'wo': 'Only this window',
+      \ 'wp': 'Previous window',
+      \ 'wq': 'Quit window',
+      \ 'ws': 'Split below',
+      \ 'wv': 'Split right',
+      \ 'ww': 'Next window',
+      \ }
+
+let s:leader_groups = {
+      \ 'a': 'AI',
+      \ 'c': 'Code',
+      \ 'f': 'File/Find',
+      \ 'g': 'Git',
+      \ 'm': 'Format',
+      \ 'q': 'Quit/Session',
+      \ 's': 'Search',
+      \ 'u': 'UI',
+      \ 'w': 'Windows',
+      \ }
+
+" Not `:WhichKey '<Space>'`: that makes its own list of the mappings, in which
+" the key <leader>w replaces the group w. It also shows a name whose key does
+" not exist in this buffer. So this makes the list at each press, from the keys
+" that are mapped now, and gives it to the plugin.
+function! s:LeaderMenu(visual) abort
+  let l:mode = a:visual ? 'x' : 'n'
+  let l:names = filter(copy(g:vimrc_leader_names), {keys, _ ->
+        \ !empty(maparg('<Space>' .. substitute(keys, '<', '<lt>', 'g'), l:mode))})
+  if !empty(maparg('<Space>w', l:mode))
+    call extend(l:names, s:window_names)
+  endif
+
+  " The menu types the whole key again, with its count, so it always does what
+  " the key does. A recording has the keys from the first time already, and 't'
+  " would add them once more.
+  let l:prefix = (v:count ? v:count : '') .. "\<Space>"
+  let l:flags = empty(reg_recording()) ? 't' : ''
+  let l:menu = {}
+  for [l:keys, l:name] in items(l:names)
+    let l:item = [function('feedkeys', [l:prefix .. l:keys, l:flags]), l:name]
+    if len(l:keys) == 1
+      let l:menu[l:keys] = l:item
+      continue
+    endif
+    let l:group = l:keys[0]
+    if !has_key(l:menu, l:group)
+      let l:menu[l:group] = {'name': '+' .. get(s:leader_groups, l:group, l:group)}
+    endif
+    let l:menu[l:group][l:keys[1:]] = l:item
+  endfor
+  call which_key#start(a:visual, 1, l:menu)
+endfunction
+
+" Without the plugin, <leader> alone stays <Nop>, so a new machine gives no
+" error before :PlugInstall. The folder tells it, because no plugin is loaded
+" yet at this point.
+if isdirectory(get(get(get(g:, 'plugs', {}), 'vim-which-key', {}), 'dir', ''))
+  nnoremap <silent> <leader> <Cmd>call <SID>LeaderMenu(0)<CR>
+  " This one ends visual mode first, because the plugin gets the selection back
+  " with `gv`, and in visual mode `gv` changes to the selection before this one.
+  " The <Esc> also takes the count, with which the plugin loses the selection.
+  xnoremap <silent> <leader> <Esc><Cmd>call <SID>LeaderMenu(1)<CR>
+endif

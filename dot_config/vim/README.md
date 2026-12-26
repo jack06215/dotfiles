@@ -85,11 +85,12 @@ wrong.
 | `junegunn/fzf` + `fzf.vim` | `:Files`/`:Rg`/`:GFiles`/`:History`. |
 | `tpope/vim-fugitive` | In-buffer git — blame, diff, staging while editing. |
 | `junegunn/goyo.vim` | Writing mode. Same plugin and dimensions as nvim. |
+| `liuchengxu/vim-which-key` | The menu of the leader keys, on <kbd>Space</kbd> alone. The vim equivalent to which-key.nvim. |
 | `prabirshrestha/vim-lsp` + `asyncomplete` + `asyncomplete-lsp` + `mattn/vim-lsp-settings` | LSP and completion in pure vimscript over `+job`/`+channel`. |
 
 Deliberately **not** included: a colorscheme plugin (vim ships `retrobox`, a
-gruvbox port, so the nvim theme matches at zero cost), git gutter signs,
-which-key, and hardtime.
+gruvbox port, so the nvim theme matches at zero cost), git gutter signs, and
+hardtime.
 
 The fzf **binary** comes from brew, so the vimrc adds
 `/opt/homebrew/opt/fzf` to the runtimepath as a local `Plug` rather than
@@ -111,6 +112,17 @@ cloning `junegunn/fzf` with `fzf#install()`.
 
 Leader is <kbd>Space</kbd>. Where nvim has the same action, the key matches
 nvim, so muscle memory carries over in both directions.
+
+<kbd>Space</kbd> alone opens a menu of the leader keys after half a second
+(`timeoutlen`), in normal and in visual mode. A key that you type faster runs
+with no menu. The menu shows only the keys that work in this buffer and in this
+mode, so <kbd>Space</kbd> <kbd>c</kbd> is there only with a language server. In
+the menu, <kbd>Backspace</kbd> goes back from a group, and <kbd>Esc</kbd> closes
+it.
+
+A new leader key needs a name in the table `g:vimrc_leader_names` of the
+`vimrc`. Without a name, it works, but the menu does not show it, and
+`zsh tools/vim-test/run.zsh menu` fails.
 
 ### Files and search
 
@@ -151,7 +163,8 @@ the quickfix list, and `:Gdiffsplit` opens windows.
 <kbd>Space</kbd> <kbd>w</kbd> is the window prefix, as in nvim, where which-key
 proxies it to <kbd>Ctrl</kbd>+<kbd>w</kbd>. Any <kbd>Ctrl</kbd>+<kbd>w</kbd>
 command works after it: <kbd>Space</kbd> <kbd>w</kbd><kbd>v</kbd> splits,
-<kbd>Space</kbd> <kbd>w</kbd><kbd>o</kbd> keeps only this window, and so on.
+<kbd>Space</kbd> <kbd>w</kbd><kbd>o</kbd> keeps only this window, and so on. The
+menu shows the usual ones, and ignores the others.
 These are the ones where nvim does something different:
 
 | Key | Action |
