@@ -18,6 +18,10 @@ let s:modified = v:false
 let s:types = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test',
       \ 'build', 'ci', 'chore', 'revert']
 
+" The line that commit.verbose puts above the diff. git takes nothing from this
+" line on.
+let s:scissors = '^. -\{24,} >8 -\{24,}$'
+
 " The number of the last line of the message part, or 0 when line 1 is a
 " comment.
 function! commitmsg#last_line() abort
@@ -28,6 +32,43 @@ endfunction
 
 function! commitmsg#is_prefix(text) abort
   return a:text =~# '^\w\+\%((.*)\)\?!\?:\s*$'
+endfunction
+
+" The text that git takes from the buffer. The list is empty when there is no
+" text, or only a type prefix.
+function! commitmsg#message(buffer) abort
+  return s:message(getbufline(a:buffer, 1, '$'), s:comment_of(a:buffer))
+endfunction
+
+" The lines above the scissors line, or all lines when there is none.
+function! commitmsg#above_diff(buffer) abort
+  let l:lines = getbufline(a:buffer, 1, '$')
+  let l:scissors = match(l:lines, s:scissors)
+  return l:scissors < 0 ? l:lines : slice(l:lines, 0, l:scissors)
+endfunction
+
+" Put the lines in the place of all text above the scissors line, and keep the
+" comments. The text is not only the message part, because in the message of a
+" squash, git would commit the texts between the comments too.
+function! commitmsg#replace(buffer, lines) abort
+  let l:old = commitmsg#above_diff(a:buffer)
+  let l:comment = s:comment_of(a:buffer)
+  let l:new = a:lines + ['']
+        \ + filter(copy(l:old), {_, line -> line[0] ==# l:comment})
+  call s:start_undo_step(a:buffer)
+  call appendbufline(a:buffer, 0, l:new)
+  if !empty(l:old)
+    call deletebufline(a:buffer, len(l:new) + 1, len(l:new) + len(l:old))
+  endif
+  call s:go_to_start(a:buffer)
+endfunction
+
+" Put the lines above line 1, and delete nothing.
+function! commitmsg#insert(buffer, lines) abort
+  let l:is_free = empty(get(getbufline(a:buffer, 1), 0, ''))
+  call s:start_undo_step(a:buffer)
+  call appendbufline(a:buffer, 0, l:is_free ? a:lines : a:lines + [''])
+  call s:go_to_start(a:buffer)
 endfunction
 
 " git removes the space at the end of `feat(x): ` before it opens the editor.
@@ -81,9 +122,7 @@ function! commitmsg#restore() abort
     echo 'No earlier commit text'
     return
   endif
-  " One append(), so that one `u` takes it out.
-  call append(0, empty(getline(1)) ? l:text : l:text + [''])
-  call cursor(1, 1)
+  call commitmsg#insert(bufnr('%'), l:text)
 endfunction
 
 " The keys for Tab in insert mode. On line 1, it opens the list of the types or
@@ -111,6 +150,24 @@ function! commitmsg#tab() abort
   return ''
 endfunction
 
+function! s:comment_of(buffer) abort
+  return getbufvar(a:buffer, '&commentstring')[0]
+endfunction
+
+" Make the next change of the buffer an undo step of its own, and not a part of
+" what the user typed last. vim starts a new step when 'undolevels' is set, also
+" to the same value. The global value does this only for the current buffer, so
+" set the local one.
+function! s:start_undo_step(buffer) abort
+  call setbufvar(a:buffer, '&undolevels', getbufvar(a:buffer, '&l:undolevels'))
+endfunction
+
+function! s:go_to_start(buffer) abort
+  if a:buffer == bufnr('%')
+    call cursor(1, 1)
+  endif
+endfunction
+
 function! s:full_path(file) abort
   return resolve(fnamemodify(a:file, ':p'))
 endfunction
@@ -127,7 +184,7 @@ endfunction
 function! s:remember(buffer) abort
   if bufloaded(a:buffer)
     let s:lines = getbufline(a:buffer, 1, '$')
-    let s:comment = getbufvar(a:buffer, '&commentstring')[0]
+    let s:comment = s:comment_of(a:buffer)
     let s:modified = getbufvar(a:buffer, '&modified')
   endif
 endfunction
@@ -161,7 +218,7 @@ function! s:message(lines, comment) abort
   let l:message = []
   let l:gap = v:false
   for l:line in a:lines
-    if l:line =~# '^. -\{24,} >8 -\{24,}$'
+    if l:line =~# s:scissors
       break
     elseif l:line !~# '\S'
       let l:gap = !empty(l:message)
