@@ -526,6 +526,13 @@ xnoremap <silent> <leader>mp :<C-u>call <SID>Format(line("'<"), line("'>"))<CR>
 " then read that file at each start.
 let g:vimai_available =
       \ executable('claude') && has('job') && has('popupwin')
+" The key for a commit message is in after/ftplugin/gitcommit.vim.
+if g:vimai_available
+  xnoremap <silent> <leader>ae
+        \ :<C-u>call vimai#rewrite(line("'<"), line("'>"))<CR>
+  xnoremap <silent> <leader>aa
+        \ :<C-u>call vimai#ask(line("'<"), line("'>"))<CR>
+endif
 
 " --- Leader menu ------------------------------------------------------------
 " <leader> alone opens a menu of the keys that work after it, when 'timeoutlen'
@@ -539,7 +546,9 @@ let g:vimrc_leader_names = {
       \ ':':  'Command history',
       \ 'F':  'Find git files',
       \ 'Y':  'Yank to line end, to clipboard',
+      \ 'aa': 'Ask about the lines',
       \ 'ac': 'Write the commit message',
+      \ 'ae': 'Change the lines',
       \ 'ca': 'Code action',
       \ 'cr': 'Rename symbol',
       \ 'fb': 'Buffers',
