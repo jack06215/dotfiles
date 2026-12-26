@@ -18,6 +18,7 @@ Plugins are managed with [vim-plug](https://github.com/junegunn/vim-plug).
 | `vimrc` | The whole config. |
 | `autoload/plug.vim` | vim-plug itself, vendored and tracked in git. |
 | `after/ftplugin/gitcommit.vim` | Commit-message tuning, layered on vim's bundled `gitcommit` ftplugin. |
+| `autoload/commitmsg.vim` | The logic of the commit buffer: the cancel on quit, the last commit text and the <kbd>Tab</kbd> completion. vim reads it only for a commit message. |
 
 Plugins install to `$XDG_DATA_HOME/vim/plugged`, which is **not** under
 `runtimepath` — vim-plug manages rtp itself and overlapping the two breaks it.
@@ -253,7 +254,8 @@ back to the server — see [Formatting](#formatting).
 Completion popup: <kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> to walk it,
 <kbd>Enter</kbd> to accept. Both fall through to their normal meaning when no
 popup is open, so <kbd>Enter</kbd> still just breaks a line while writing prose.
-Completion is switched off entirely in commit buffers.
+In commit buffers, no popup opens while you type. There, <kbd>Tab</kbd> on the
+first line opens one — see [In a commit message](#in-a-commit-message).
 
 Diagnostics are deliberately quiet: signs in the gutter and an echo on the
 cursor line, but **no virtual text**. The sign column is off globally and
@@ -289,34 +291,70 @@ zsh is deliberately absent: shfmt's zsh mode rewrites `"$#"` to `"$"`.
 ## What routes here
 
 `EDITOR` and `VISUAL` are exported from `dot_zshenv.tmpl`. Before that they
-were never set anywhere, so each of these fell through to a bare, unconfigured
+were never set anywhere, so most of these fell through to a bare, unconfigured
 `vi`:
 
 | Call site | What it does |
 | --- | --- |
 | `zsh/src/git.zsh` → `gcm` | Commit message, pre-filled `type(scope): ` with the staged diff below. |
+| `git commit` | Commit message, with the staged diff below. |
+| `lazygit/config.yml.tmpl` → <kbd>c</kbd> | Commit message, pre-filled `type(scope): ` with the staged diff below. |
+| lazygit's own <kbd>C</kbd> | The same as `git commit`. |
 | `zsh/src/git.zsh` → rebase resolver | Opens a conflicted file mid-rebase. |
 | `git/config.tmpl` → `git edit-unmerged` | Opens every unmerged file at once. |
 | `zsh/src/ls.zsh` → `ls_fzf_open` | `${EDITOR:-vi}` on the picked file. |
 | `zsh/src/alias.zsh` → `zshrc_edit` | Edits `$ZDOTDIR/.zshrc`. |
 | `SUDO_EDITOR` | `sudoedit`. |
 
+For `git commit` and lazygit, the diff comes from `commit.verbose` in the
+[git config](/dot_config/git/config.tmpl). It is below the scissors line, so git
+removes it from the message, and vim shows it in colour. `gcm` writes its diff
+as comments instead.
+
 ### In a commit message
 
-The buffer opens with the cursor at the end of `gcm`'s pre-filled
-`type(scope): `, already in insert mode. A plain `git commit` (empty first
-line) opens in normal mode at the top instead.
+With `gcm` and lazygit's <kbd>c</kbd>, the buffer opens with the cursor at the
+end of the pre-filled `type(scope): `, already in insert mode. A plain
+`git commit` (empty first line) opens in normal mode at the top instead.
 
 | Key | Action |
 | --- | --- |
-| `:wq!` | Commit. |
-| `:cq!` | Discard — exits non-zero, which is how `gcm` detects the abort. |
+| `:wq` | Commit. |
+| `:cq` | Cancel the commit, also after a save. vim exits non-zero, which is how git and `gcm` detect it. |
+| <kbd>Space</kbd> <kbd>g</kbd><kbd>m</kbd> | Put the last commit text of this repo above the message. One <kbd>u</kbd> takes it out. |
+| <kbd>Tab</kbd> | (insert) On the first line, complete the type, and the scope inside the brackets. The scopes come from the last 500 commits. |
 | <kbd>]</kbd><kbd>s</kbd> / <kbd>[</kbd><kbd>s</kbd> | Next/previous misspelling. |
 | <kbd>z</kbd><kbd>=</kbd> | Spelling suggestions. |
 | <kbd>z</kbd><kbd>g</kbd> | Add word to the dictionary. |
 
 Colour columns sit at 51 and 73 — the 50-char subject limit and the 72-char
 body wrap.
+
+When you quit without a save, vim cancels the commit if the message:
+
+- is empty,
+- is only a type prefix, such as `feat(x):`, or
+- has unsaved changes.
+
+`:q` on a full message that git wrote, such as for a merge, accepts it. `:cq`
+always cancels, so use it after a save. In a buffer that `:Git commit` opens
+inside a running vim, vim cancels nothing.
+
+vim stores the message on each save and on each cancel, so the text is not lost
+when a hook refuses the commit. The texts are in `$XDG_STATE_HOME/vim/commit/`,
+one file for each repo, which only the user can read. A linked worktree has its
+own file. A message that is only a type prefix does not replace the last text.
+
+## Tests of the commit buffer
+
+```sh
+zsh tools/vim-test/run.zsh         # all test files
+zsh tools/vim-test/run.zsh cancel  # only test_cancel.zsh
+```
+
+Run them from the root of the repo. They use the vim config of the checkout, not
+the installed copy. They need no network, and make their commits in temporary
+repos.
 
 ## Startup cost
 
