@@ -27,6 +27,11 @@ setlocal noundofile
 " something has already called into that autoload file.
 let b:asyncomplete_enable = 0
 
+" The last commit text, also of a commit that was cancelled or that a hook
+" refused.
+nnoremap <buffer> <leader>gm <Cmd>call commitmsg#restore()<CR>
+
+call commitmsg#store_on_save()
 call commitmsg#cancel_without_save()
 " Before the cursor goes to the end of line 1, so that it lands after the space.
 call commitmsg#restore_space()
