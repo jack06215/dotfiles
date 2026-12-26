@@ -264,9 +264,9 @@ function answer_opens_a_popup() {
 
 # Line 41 is wrapped and has 4 rows, and the popup has 21. At the end, it shows
 # only 20, because one row more needs the whole line 41, and it keeps its size.
-# A mapping of the user must not change the keys. The clipboard gets its text
-# back at the end. It does not work in each sandbox, and without it, only the
-# unnamed register tells about the copy.
+# A mapping of the user must not change the keys. The register c takes the place
+# of the clipboard, which can have something that the user needs. Then no
+# register does, as in a vim with no clipboard, and pbcopy gets the text.
 function popup_moves_copies_closes() {
   local repo answer
   answer=$(print -rl -- {1..40} "${(l:300::x:)}" {42..60} end)
@@ -293,20 +293,12 @@ function popup_moves_copies_closes() {
     call Look(repeat("\<C-d>", 9))
     call Write("height", [popup_getpos(popup_list()[0]).height - s:height])
 
-    let s:clipboard = has("clipboard") ? getreginfo("+") : {}
-    try
-      let s:works = has("clipboard") && setreg("+", "before") == 0
-            \ && getreg("+") ==# "before"
-      call Press("y")
-      call Write("unnamed", getreg("\"", 1, 1))
-      if has("clipboard")
-        call Write("clipboard", s:works ? getreg("+", 1, 1) : ["none"])
-      endif
-    finally
-      if has("clipboard")
-        call setreg("+", s:clipboard)
-      endif
-    endtry
+    let g:vimai_register = "c"
+    call Press("y")
+    call Write("unnamed", getreg("\"", 1, 1))
+    call Write("clipboard", getreg("c", 1, 1))
+    let g:vimai_register = ""
+    call Press("y")
 
     call Press("q")
     let s:counts = [len(popup_list())]
@@ -320,13 +312,10 @@ function popup_moves_copies_closes() {
     42-61 42-61 41-58 1-21 1-21)" "$(<"$repo.moves")" \
     && same 0 "$(<"$repo.height")" \
     && same "$answer" "$(<"$repo.unnamed")" \
+    && same "$answer" "$(<"$repo.clipboard")" \
+    && same "$answer" "$(<"$repo.pbcopy")" \
     && same $'0\n1\n0' "$(<"$repo.closed")" \
-    && same "$text" "$(<"$repo.after")" || return
-  if [[ ! -e $repo.clipboard ]]; then
-    same "$answer" "$(<"$repo.pbcopy")"
-  elif [[ "$(<"$repo.clipboard")" != none ]]; then
-    same "$answer" "$(<"$repo.clipboard")"
-  fi
+    && same "$text" "$(<"$repo.after")"
 }
 
 # This is not <Esc>, because feedkeys() makes vim wait for a key after it here.

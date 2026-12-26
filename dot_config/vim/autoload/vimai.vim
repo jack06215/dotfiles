@@ -653,10 +653,12 @@ function! s:scroll_up(id, count) abort
 endfunction
 
 " Copy the lines to the unnamed register and to the clipboard. The vimrc uses
-" the same two ways to the clipboard.
+" the same two ways to the clipboard. A test sets g:vimai_register, so that the
+" clipboard of the user stays as it is.
 function! s:copy(lines) abort
-  if has('clipboard')
-    call setreg('+', a:lines, 'V')
+  let l:register = get(g:, 'vimai_register', has('clipboard') ? '+' : '')
+  if !empty(l:register)
+    call setreg(l:register, a:lines, 'V')
   elseif executable('pbcopy')
     call system('pbcopy', join(a:lines, "\n") .. "\n")
   endif
