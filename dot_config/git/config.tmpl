@@ -87,6 +87,9 @@
 [branch]
   sort = -committerdate
 [commit]
+  # Put the diff below the scissors line of the message. It is not a comment, so
+  # vim's git syntax colors it, and git removes it from the message.
+  verbose = true
   # Per machine (.myComputer.gitSign, from .chezmoidata/lookups.toml): signing
   # needs the GPG key imported into $GNUPGHOME, which not every machine has.
 {{- $gpgsign := true }}
