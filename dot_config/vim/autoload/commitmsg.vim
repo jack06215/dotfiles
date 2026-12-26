@@ -63,12 +63,15 @@ function! commitmsg#replace(buffer, lines) abort
   call s:go_to_start(a:buffer)
 endfunction
 
-" Put the lines above line 1, and delete nothing.
+" Put the lines above line 1, and delete nothing. In insert mode, the cursor
+" stays in the text that the user types.
 function! commitmsg#insert(buffer, lines) abort
   let l:is_free = empty(get(getbufline(a:buffer, 1), 0, ''))
   call s:start_undo_step(a:buffer)
   call appendbufline(a:buffer, 0, l:is_free ? a:lines : a:lines + [''])
-  call s:go_to_start(a:buffer)
+  if !s:is_typing()
+    call s:go_to_start(a:buffer)
+  endif
 endfunction
 
 " git removes the space at the end of `feat(x): ` before it opens the editor.
@@ -162,10 +165,16 @@ function! s:start_undo_step(buffer) abort
   call setbufvar(a:buffer, '&undolevels', getbufvar(a:buffer, '&l:undolevels'))
 endfunction
 
+" Put the cursor at the start of line 1. In insert mode, it goes to the end, so
+" that the next keys do not land in front of the type.
 function! s:go_to_start(buffer) abort
   if a:buffer == bufnr('%')
-    call cursor(1, 1)
+    call cursor(1, s:is_typing() ? col([1, '$']) : 1)
   endif
+endfunction
+
+function! s:is_typing() abort
+  return mode() =~# '^[iR]'
 endfunction
 
 function! s:full_path(file) abort

@@ -228,6 +228,44 @@ function typed_text_stays() {
   closed_message_gets_no_draft "$repo"
 }
 
+# In insert mode, the next keys must go on in the text of the user, and not in
+# front of the draft. When the user typed nothing yet, that text is the subject.
+# feedkeys() with `!` stays in insert mode until the timer types <Esc>, and vim
+# ends when its input ends, so the input stays open.
+function typing_goes_on() {
+  local repo typed after undone rest=$'\n\n'$comments$'\n'$below
+  case_repo || return
+  answers "$draft"
+  for typed after undone in \
+    'typed' "fix(git): ${draft#feat: }"$'\n\nfix(git): typed more' \
+    'fix(git): typed more' \
+    '' "fix(git): add two more${draft#*two}" 'fix(git): '; do
+    start_case "$repo" "
+      function! TypeMore(timer) abort
+        silent let l:is_free = vimai#is_free('-')
+        if l:is_free
+          call timer_stop(a:timer)
+          call feedkeys(\" more\\<Esc>\", 't')
+        endif
+      endfunction
+      call vimai#draft()
+      call timer_start(50, 'TypeMore', {'repeat': 200})
+      call feedkeys('A$typed', 'xt!')
+      call Save('after')
+      normal! u
+      call Save('undone')"
+    print -r -- "fix(git): $rest" >"$repo/$in_git" || return
+    (
+      cd -- "$repo" || return
+      CASE=$repo.vim SEEN=$repo FAKE_WAIT=0.3 \
+        vim --not-a-term -S "$scratch/draft.vim" "$in_git" \
+        < <(sleep 10) >/dev/null 2>"$scratch/vim.err"
+    )
+    end_case "$repo" && same "$after$rest" "$(<"$repo.after")" \
+      && same "$undone$rest" "$(<"$repo.undone")" || return
+  done
+}
+
 # closed_message_gets_no_draft <repo>
 # Tells if the text of the buffer that takes the place of the message stays.
 function closed_message_gets_no_draft() {
@@ -434,6 +472,7 @@ check 'the draft replaces the message' draft_replaces_the_message
 check 'one undo brings the message back' one_undo_brings_it_back
 check 'a type from lazygit stays' type_stays
 check 'text typed during the job stays' typed_text_stays
+check 'typing goes on when the draft comes' typing_goes_on
 check 'a squash keeps no old text' squash_keeps_no_old_text
 check 'gcm gets the staged diff' gcm_gets_the_staged_diff
 check 'nothing staged starts no job' nothing_staged_starts_no_job
