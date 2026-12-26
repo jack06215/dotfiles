@@ -180,6 +180,7 @@ Files for repository maintenance:
 | [`pkgfiles/termux`](pkgfiles/termux) | The package manifest (Termux). |
 | [`tools/termux-docker/`](tools/termux-docker/) | A Dockerfile that builds the Termux setup as an image for a PC. |
 | [`tools/setup/`](tools/setup/), [`MODULE.bazel`](MODULE.bazel) | Bazel targets for `bazel run` only. They regenerate the brewfiles, the VS Code extension list (macOS, WSL2) and the PowerToys config (Windows). |
+| [`tools/vim-test/`](tools/vim-test/) | Tests of the vim commit buffer, and of the git and lazygit config behind it. `zsh tools/vim-test/run.zsh` runs them all. See [`dot_config/vim/README.md`](dot_config/vim/README.md). |
 | [`skills/`](skills/) | Claude Code skills. [`dot_config/claude/skills/`](dot_config/claude/skills/) links each skill into `~/.config/claude/skills`, so edits take effect without `chezmoi apply`. `claude-demo-night` is linked only on Termux. |
 
 ## Shell (zsh)
