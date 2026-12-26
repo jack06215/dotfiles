@@ -30,6 +30,9 @@ let b:asyncomplete_enable = 0
 " The last commit text, also of a commit that was cancelled or that a hook
 " refused.
 nnoremap <buffer> <leader>gm <Cmd>call commitmsg#restore()<CR>
+" The types and the scopes on line 1. This is not an <expr> mapping, because vim
+" does not let one call complete().
+inoremap <buffer> <silent> <Tab> <C-r>=commitmsg#tab()<CR>
 
 call commitmsg#store_on_save()
 call commitmsg#cancel_without_save()

@@ -13,6 +13,11 @@ let s:lines = []
 let s:comment = '#'
 let s:modified = v:false
 
+" The types of _GIT_COMMIT_TYPES in dot_config/zsh/src/git.zsh, which `gcm`
+" offers. Keep the two lists the same.
+let s:types = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test',
+      \ 'build', 'ci', 'chore', 'revert']
+
 " The number of the last line of the message part, or 0 when line 1 is a
 " comment.
 function! commitmsg#last_line() abort
@@ -77,6 +82,31 @@ function! commitmsg#restore() abort
   " One append(), so that one `u` takes it out.
   call append(0, empty(getline(1)) ? l:text : l:text + [''])
   call cursor(1, 1)
+endfunction
+
+" The keys for Tab in insert mode. On line 1, it opens the list of the types or
+" of the scopes. In all other places, it does the same as the mapping in vimrc.
+function! commitmsg#tab() abort
+  if pumvisible()
+    return "\<C-n>"
+  endif
+  let l:before = strpart(getline('.'), 0, col('.') - 1)
+  if line('.') == 1 && l:before =~# '^\w*$'
+    let l:start = 0
+    let l:words = s:types
+  elseif line('.') == 1 && l:before =~# '^\w\+([^)]*$'
+    let l:start = stridx(l:before, '(') + 1
+    let l:words = s:scopes()
+  else
+    return "\<Tab>"
+  endif
+  let l:typed = strpart(l:before, l:start)
+  let l:found = filter(copy(l:words), {_, word -> stridx(word, l:typed) == 0})
+  if empty(l:found)
+    return "\<Tab>"
+  endif
+  call complete(l:start + 1, l:found)
+  return ''
 endfunction
 
 function! s:last_line(lines, comment) abort
@@ -197,4 +227,30 @@ function! s:git_dir(buffer) abort
   let l:output = systemlist('git rev-parse --absolute-git-dir')
   " A warning of the shell or of git comes before the path.
   return v:shell_error ? '' : resolve(get(l:output, -1, ''))
+endfunction
+
+" The scopes of the last commits. The most used one is first, and for the same
+" count, the one that was used last. There are none when git fails.
+function! s:scopes() abort
+  if exists('b:commitmsg_scopes')
+    return b:commitmsg_scopes
+  endif
+  let l:subjects = systemlist('git log -500 --format=%s')
+  let l:counts = {}
+  let l:scopes = []
+  for l:subject in v:shell_error ? [] : l:subjects
+    let l:scope = matchstr(l:subject, '^\w\+(\zs[^)]\+\ze)!\?:')
+    if empty(l:scope)
+      continue
+    endif
+    if !has_key(l:counts, l:scope)
+      let l:counts[l:scope] = 0
+      call add(l:scopes, l:scope)
+    endif
+    let l:counts[l:scope] += 1
+  endfor
+  " git prints the last commit first, and sort() keeps the order of equal items.
+  let b:commitmsg_scopes =
+        \ sort(l:scopes, {a, b -> l:counts[b] - l:counts[a]})
+  return b:commitmsg_scopes
 endfunction
