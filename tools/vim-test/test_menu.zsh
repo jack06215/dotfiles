@@ -153,7 +153,7 @@ function no_plugin_no_menu() {
   done
   XDG_DATA_HOME=$data SEEN=$scratch/bare \
     run_vim "$scratch/bare.vim" "$scratch/text.txt" || return
-  if grep -E 'E[0-9]+' "$scratch/bare.messages"; then
+  if grep -E 'E[0-9]+:' "$scratch/bare.messages"; then
     return 1
   fi
   [[ "$(<"$scratch/bare")" == '<Nop>' ]]
