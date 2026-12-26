@@ -2,13 +2,21 @@
 " Additions on top of vim's bundled gitcommit ftplugin, which already covers
 " textwidth=72, formatoptions+=tl and nomodeline.
 "
-" The buffer this mostly sees is the one `gcm` builds in git.zsh: line 1
-" pre-filled as `type(scope): `, then a `# :wq! to commit` / `# :cq! to
-" discard commit` banner and the staged diff, every line comment-prefixed.
+" The buffer comes from one of these:
+" - `gcm` in git.zsh: line 1 pre-filled as `type(scope): `, then a `# :wq! to
+"   commit` / `# :cq! to discard commit` banner and the staged diff, every line
+"   comment-prefixed.
+" - `git commit` and lazygit: the message, git's comments, and then the diff
+"   below the scissors line. That diff is not comment-prefixed.
+"
+" The logic is in autoload/commitmsg.vim.
 
 " 51 marks the 50-char subject limit, 73 the 72-char body wrap.
 setlocal colorcolumn=51,73
 setlocal spell spelllang=en_us
+" The default wants a capital letter at the start of a sentence, which marks the
+" `feat` of each subject as an error.
+setlocal spellcapcheck=
 " The diff block below the banner is dense enough without listchars on it.
 setlocal nolist
 " Throwaway buffers in a mktemp dir - no reason to accrue undo history.
@@ -18,6 +26,10 @@ setlocal noundofile
 " exists('*...') guard on an autoload function, which can never be true until
 " something has already called into that autoload file.
 let b:asyncomplete_enable = 0
+
+call commitmsg#cancel_without_save()
+" Before the cursor goes to the end of line 1, so that it lands after the space.
+call commitmsg#restore_space()
 
 " Land at the end of gcm's prefix and start typing. Guarded on the trailing
 " colon so a plain `git commit` (empty line 1) still opens in normal mode at
