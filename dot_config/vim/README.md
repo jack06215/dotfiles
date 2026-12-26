@@ -335,15 +335,17 @@ Nothing goes to Claude before you press one of these keys. Then vim sends:
 
 The text of a secret file, such as `.env`, stays here. A draft has only its
 name. The other two keys refuse the file, and also its part of a git diff or of
-a commit message. The list of these files is a copy of the `Read(...)` deny
-rules in the [Claude settings](/dot_config/claude/settings.json.tmpl), and a
-test compares them.
+a commit message. They do not work in the git status window
+(<kbd>Space</kbd> <kbd>g</kbd><kbd>s</kbd>), which can show such a diff too. The
+list of these files is a copy of the `Read(...)` deny rules in the
+[Claude settings](/dot_config/claude/settings.json.tmpl), and a test compares
+them.
 
 vim looks only at the names of files, so it does not find:
 
 - a password inside a normal file,
 - the text of a secret file in another buffer, such as the output of a plain
-  `diff -u` or the status window of fugitive.
+  `diff -u`.
 
 Claude has no tools there, so it can only answer. The session is not stored on
 this machine.

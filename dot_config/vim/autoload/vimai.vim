@@ -487,6 +487,12 @@ endfunction
 " If these lines of the current buffer may go to Claude. A message tells why
 " not.
 function! s:may_send(first, last) abort
+  " The status window of fugitive can show the diff of a secret file, with no
+  " `diff --git` line that s:touches_secret_part() could find.
+  if &filetype ==# 'fugitive'
+    echo 'The git status can show a secret file, so nothing goes to Claude'
+    return v:false
+  endif
   let l:file = expand('%:p')
   if vimai#is_secret(l:file) || vimai#is_secret(resolve(l:file))
         \ || s:touches_secret_part(a:first, a:last)

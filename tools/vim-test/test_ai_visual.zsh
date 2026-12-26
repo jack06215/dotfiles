@@ -405,6 +405,29 @@ function secret_diff_starts_no_job() {
   done
 }
 
+# The status window of fugitive shows the diff of a file with no `diff --git`
+# line. .env is only in the index, because the sandbox of Claude Code refuses to
+# read such a file. The last selection also has lines with no secret. Try()
+# presses <CR> after the key, which would open a file here.
+function status_window_starts_no_job() {
+  local repo blob keys
+  local reason='The git status can show a secret file, so nothing goes to Claude'
+  case_repo \
+    && blob=$(print -r -- KEY=hunter2 | git -C "$repo" hash-object -w --stdin) \
+    && git -C "$repo" update-index --add --cacheinfo "100644,$blob,.env" \
+    || return
+  for keys in V Vk ggV; do
+    starts_no_job "$repo" "$reason" notes.txt "$keys" '
+      Git
+      call search("^A \\.env$")
+      normal =
+      nnoremap <buffer> <CR> <Nop>
+      if &filetype !=# "fugitive" || !search("^+KEY=hunter2$")
+        throw "The status window does not show the diff"
+      endif' || return
+  done
+}
+
 # The folder of the file decides, also for a new one. For a commit message and a
 # buffer with no file, the current folder decides.
 function switched_off_repo_starts_no_job() {
@@ -473,5 +496,6 @@ check 'the popup moves, copies and closes' popup_moves_copies_closes
 check 'an empty question starts no job' empty_question_starts_no_job
 check 'a secret file starts no job' secret_file_starts_no_job
 check 'the diff of a secret file starts no job' secret_diff_starts_no_job
+check 'the git status window starts no job' status_window_starts_no_job
 check 'a switched-off repo starts no job' switched_off_repo_starts_no_job
 check 'a failure leaves the lines' failure_leaves_the_lines
