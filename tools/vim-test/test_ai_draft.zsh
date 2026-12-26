@@ -321,14 +321,17 @@ function nothing_staged_starts_no_job() {
   starts_no_job "$repo" 'Nothing is staged' "$repo.message" $'hint\n\n# a'
 }
 
+# The last message is that of `:Git commit` in a vim that is in another folder.
 function switched_off_repo_starts_no_job() {
-  local repo
-  case_repo || return
+  local repo other
+  case_repo && other=$repo && case_repo || return
   print -r -- $'[vim-ai]\n\tenabled = false' >>"$repo/.git/config"
   starts_no_job "$repo" 'AI is off in this repo' "$in_git" \
     $'hint\n\n'"$below" \
     && starts_no_job "$repo" 'AI is off in this repo' "$repo.message" \
-      $'hint\n\n# a'
+      $'hint\n\n# a' \
+    && starts_no_job "$other" 'AI is off in this repo' "$repo/$in_git" \
+      $'hint\n\n'"$below"
 }
 
 # The secret file is only in the index, because the sandbox of Claude Code

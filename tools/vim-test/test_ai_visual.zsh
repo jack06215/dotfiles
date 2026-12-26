@@ -442,7 +442,28 @@ function switched_off_repo_starts_no_job() {
     && starts_a_job "$repo" "$off/COMMIT_EDITMSG" V || return
   print -r -- 'feat: x' >"$repo/COMMIT_EDITMSG"
   starts_no_job "$off" "$switched_off" "$repo/COMMIT_EDITMSG" V '' \
-    && starts_no_job "$off" "$switched_off" "$repo/notes.txt" V enew
+    && starts_no_job "$off" "$switched_off" "$repo/notes.txt" V enew || return
+  other_ways_to_a_switched_off_repo "$repo" "$off"
+}
+
+# other_ways_to_a_switched_off_repo <repo> <switched-off repo>
+# The text is from the second repo, but neither its path nor the current folder
+# tells so. fugitive writes the output of git to a temporary folder, where <CR>
+# would open a commit. git gives GIT_DIR to the editor in a linked worktree.
+function other_ways_to_a_switched_off_repo() {
+  local view
+  for view in 'Git log --oneline' 'Git show HEAD' 'Git blame'; do
+    starts_no_job "$2" "$switched_off" a.txt V "
+      $view
+      if expand('%:p') =~# '^$2' || getline(1) ==# 'one'
+        throw 'This is not the output of git'
+      endif
+      nnoremap <buffer> <CR> <Nop>" || return
+  done
+  ln -s -- "$2/notes.txt" "$1/link.txt" || return
+  starts_no_job "$1" "$switched_off" link.txt V '' \
+    && GIT_DIR=$1/.git \
+      starts_no_job "$1" "$switched_off" "$2/notes.txt" V ''
 }
 
 # leaves_the_lines <repo> <message>

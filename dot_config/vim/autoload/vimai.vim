@@ -109,12 +109,15 @@ function! vimai#safe_diff(lines) abort
   return l:safe
 endfunction
 
-" If the AI is on in the repo of the folder. git ends with 1 when there is no
-" value. With each other error, the AI is off, because a value that git cannot
-" read can be a wish to turn it off.
+" If the AI is on in the repo of the folder, or of the current folder for ''. git
+" ends with 1 when there is no value. With each other error, the AI is off,
+" because a value that git cannot read can be a wish to turn it off.
 function! vimai#is_enabled(folder) abort
-  let l:output = systemlist('git -C ' .. shellescape(a:folder)
-        \ .. ' config --type=bool --get vim-ai.enabled')
+  " In a linked worktree, git gives GIT_DIR to its editor. With it, git reads the
+  " config of that repo for each folder.
+  let l:git = empty(a:folder) ? 'git'
+        \ : 'env -u GIT_DIR git -C ' .. shellescape(a:folder)
+  let l:output = systemlist(l:git .. ' config --type=bool --get vim-ai.enabled')
   " A warning of the shell or of git comes before the value.
   return v:shell_error ? v:shell_error == 1 : get(l:output, -1, '') ==# 'true'
 endfunction
@@ -179,9 +182,7 @@ function! vimai#draft() abort
   if !vimai#is_free('ac')
     return
   endif
-  " git starts the editor in the repo, but the file of `gcm` is in a temporary
-  " folder.
-  if !vimai#is_enabled('')
+  if !s:is_on_here(v:true)
     echo 'AI is off in this repo'
     return
   endif
@@ -499,12 +500,33 @@ function! s:may_send(first, last) abort
     echo 'This file can hold a secret, so nothing goes to Claude'
     return v:false
   endif
-  " A commit message is not always in the folder of its repo, but vim is.
-  if !vimai#is_enabled(&filetype ==# 'gitcommit' ? '' : s:folder_of(l:file))
+  if !s:is_on_here(&filetype ==# 'gitcommit')
     echo 'AI is off in this repo'
     return v:false
   endif
   return v:true
+endfunction
+
+" If the AI is on in each repo that the text of the current buffer can be from.
+" b:git_dir is the repo of a buffer that fugitive opened. It is the only trace
+" for the output of git, which is in a temporary file.
+function! s:is_on_here(is_message) abort
+  let l:file = expand('%:p')
+  let l:folder = s:folder_of(l:file)
+  if !a:is_message
+    let l:folders = [l:folder, s:folder_of(resolve(l:file))]
+  else
+    " git starts the editor in the repo, but the file of `gcm` is in a temporary
+    " folder. The file of git is in its own folder, and `:Git commit` opens it
+    " in a vim that can be in another repo.
+    let l:folders = filereadable(l:folder .. '/HEAD') ? ['', l:folder] : ['']
+  endif
+  let l:git_dir = get(b:, 'git_dir', '')
+  if !empty(l:git_dir)
+    call add(l:folders, l:git_dir)
+  endif
+  return indexof(uniq(l:folders),
+        \ {_, folder -> !vimai#is_enabled(folder)}) < 0
 endfunction
 
 " If one of the lines is in a part of a diff that must stay here. In the message
