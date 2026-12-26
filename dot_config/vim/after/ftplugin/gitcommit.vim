@@ -9,7 +9,8 @@
 " - `git commit` and lazygit: the message, git's comments, and then the diff
 "   below the scissors line. That diff is not comment-prefixed.
 "
-" The logic is in autoload/commitmsg.vim.
+" The logic is in autoload/commitmsg.vim, and that of the draft in
+" autoload/vimai.vim.
 
 " 51 marks the 50-char subject limit, 73 the 72-char body wrap.
 setlocal colorcolumn=51,73
@@ -30,6 +31,10 @@ let b:asyncomplete_enable = 0
 " The last commit text, also of a commit that was cancelled or that a hook
 " refused.
 nnoremap <buffer> <leader>gm <Cmd>call commitmsg#restore()<CR>
+" A draft from Claude for the staged diff.
+if get(g:, 'vimai_available', 0)
+  nnoremap <buffer> <leader>ac <Cmd>call vimai#draft()<CR>
+endif
 " The types and the scopes on line 1. This is not an <expr> mapping, because vim
 " does not let one call complete().
 inoremap <buffer> <silent> <Tab> <C-r>=commitmsg#tab()<CR>

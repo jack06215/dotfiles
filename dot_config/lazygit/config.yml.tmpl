@@ -33,7 +33,7 @@ customCommands:
   - key: "c"
     # yamllint disable rule:line-length
     command: >-
-      bash -c 'git diff --cached | pbcopy; git commit --edit -F <(printf "%s\n\n# :wq to commit, :q! to cancel\n" "{{ .Form.Type }}{{if .Form.Scope}}({{ .Form.Scope }}){{end}}: ")'
+      bash -c 'git diff --cached | pbcopy; git commit --edit -F <(printf "%s\n\n# :wq to commit, :q! to cancel\n# <Space>ac for a draft from Claude\n" "{{ .Form.Type }}{{if .Form.Scope}}({{ .Form.Scope }}){{end}}: ")'
     # yamllint enable rule:line-length
     description: "conventional commit"
     context: "files"

@@ -19,6 +19,7 @@ Plugins are managed with [vim-plug](https://github.com/junegunn/vim-plug).
 | `autoload/plug.vim` | vim-plug itself, vendored and tracked in git. |
 | `after/ftplugin/gitcommit.vim` | Commit-message tuning, layered on vim's bundled `gitcommit` ftplugin. |
 | `autoload/commitmsg.vim` | The logic of the commit buffer: the cancel on quit, the last commit text and the <kbd>Tab</kbd> completion. vim reads it only for a commit message. |
+| `autoload/vimai.vim` | The logic of the AI keys: what may go to Claude, the job that asks it, and what happens with the answer. vim reads it only when you press an AI key. |
 
 Plugins install to `$XDG_DATA_HOME/vim/plugged`, which is **not** under
 `runtimepath` — vim-plug manages rtp itself and overlapping the two breaks it.
@@ -85,11 +86,12 @@ wrong.
 | `junegunn/fzf` + `fzf.vim` | `:Files`/`:Rg`/`:GFiles`/`:History`. |
 | `tpope/vim-fugitive` | In-buffer git — blame, diff, staging while editing. |
 | `junegunn/goyo.vim` | Writing mode. Same plugin and dimensions as nvim. |
+| `liuchengxu/vim-which-key` | The menu of the leader keys, on <kbd>Space</kbd> alone. The vim equivalent to which-key.nvim. |
 | `prabirshrestha/vim-lsp` + `asyncomplete` + `asyncomplete-lsp` + `mattn/vim-lsp-settings` | LSP and completion in pure vimscript over `+job`/`+channel`. |
 
 Deliberately **not** included: a colorscheme plugin (vim ships `retrobox`, a
-gruvbox port, so the nvim theme matches at zero cost), git gutter signs,
-which-key, and hardtime.
+gruvbox port, so the nvim theme matches at zero cost), git gutter signs, and
+hardtime.
 
 The fzf **binary** comes from brew, so the vimrc adds
 `/opt/homebrew/opt/fzf` to the runtimepath as a local `Plug` rather than
@@ -111,6 +113,17 @@ cloning `junegunn/fzf` with `fzf#install()`.
 
 Leader is <kbd>Space</kbd>. Where nvim has the same action, the key matches
 nvim, so muscle memory carries over in both directions.
+
+<kbd>Space</kbd> alone opens a menu of the leader keys after half a second
+(`timeoutlen`), in normal and in visual mode. A key that you type faster runs
+with no menu. The menu shows only the keys that work in this buffer and in this
+mode, so <kbd>Space</kbd> <kbd>c</kbd> is there only with a language server. In
+the menu, <kbd>Backspace</kbd> goes back from a group, and <kbd>Esc</kbd> closes
+it.
+
+A new leader key needs a name in the table `g:vimrc_leader_names` of the
+`vimrc`. Without a name, it works, but the menu does not show it, and
+`zsh tools/vim-test/run.zsh menu` fails.
 
 ### Files and search
 
@@ -151,7 +164,8 @@ the quickfix list, and `:Gdiffsplit` opens windows.
 <kbd>Space</kbd> <kbd>w</kbd> is the window prefix, as in nvim, where which-key
 proxies it to <kbd>Ctrl</kbd>+<kbd>w</kbd>. Any <kbd>Ctrl</kbd>+<kbd>w</kbd>
 command works after it: <kbd>Space</kbd> <kbd>w</kbd><kbd>v</kbd> splits,
-<kbd>Space</kbd> <kbd>w</kbd><kbd>o</kbd> keeps only this window, and so on.
+<kbd>Space</kbd> <kbd>w</kbd><kbd>o</kbd> keeps only this window, and so on. The
+menu shows the usual ones, and ignores the others.
 These are the ones where nvim does something different:
 
 | Key | Action |
@@ -288,6 +302,57 @@ and its error is echoed. That's why this isn't done with `'formatprg'`: when a
 
 zsh is deliberately absent: shfmt's zsh mode rewrites `"$#"` to `"$"`.
 
+### AI (Claude)
+
+| Key | Mode | Where | Action |
+| --- | --- | --- | --- |
+| <kbd>Space</kbd> <kbd>a</kbd><kbd>c</kbd> | normal | In a commit message | Write the message for the diff of the commit. |
+| <kbd>Space</kbd> <kbd>a</kbd><kbd>e</kbd> | visual | In each buffer that you can change | Ask for a change, and rewrite the selected lines. |
+| <kbd>Space</kbd> <kbd>a</kbd><kbd>a</kbd> | visual | In each buffer | Ask a question about the selected lines. The answer opens in a popup. |
+
+The keys exist only when `claude` is installed. The job runs in the background,
+one at a time. The same key stops it, and it ends after 60 seconds.
+
+One <kbd>u</kbd> brings the old text back. A text that changed during the job is
+not replaced: the draft goes above it, and the rewritten lines open in a popup.
+
+A draft keeps the type and scope that are already on line 1. In a squash, it
+replaces the texts of all the commits.
+
+In the popup, <kbd>j</kbd> and <kbd>k</kbd> scroll by one line, and
+<kbd>Ctrl</kbd>+<kbd>d</kbd> and <kbd>Ctrl</kbd>+<kbd>u</kbd> by half a page.
+<kbd>y</kbd> copies the whole answer to the clipboard. <kbd>q</kbd> or
+<kbd>Esc</kbd> closes the popup.
+
+### What goes to Claude
+
+Nothing goes to Claude before you press one of these keys. Then vim sends:
+
+- **For a draft:** the diff, up to 200 KB, the message so far, and the last 20
+  commit subjects.
+- **For the other two keys:** the selected lines, the type of the file, and your
+  request.
+
+The text of a secret file, such as `.env`, stays here. A draft has only its
+name. The other two keys refuse the file, and also its part of a git diff or of
+a commit message. They do not work in the git status window
+(<kbd>Space</kbd> <kbd>g</kbd><kbd>s</kbd>), which can show such a diff too. The
+list of these files is a copy of the `Read(...)` deny rules in the
+[Claude settings](/dot_config/claude/settings.json.tmpl), and a test compares
+them.
+
+vim looks only at the names of files, so it does not find:
+
+- a password inside a normal file,
+- the text of a secret file in another buffer, such as the output of a plain
+  `diff -u`.
+
+Claude has no tools there, so it can only answer. The session is not stored on
+this machine.
+
+To turn the keys off in a repo, run `git config vim-ai.enabled false` in it. The
+keys then only show a message.
+
 ## What routes here
 
 `EDITOR` and `VISUAL` are exported from `dot_zshenv.tmpl`. Before that they
@@ -322,6 +387,7 @@ end of the pre-filled `type(scope): `, already in insert mode. A plain
 | `:wq` | Commit. |
 | `:cq` | Cancel the commit, also after a save. vim exits non-zero, which is how git and `gcm` detect it. |
 | <kbd>Space</kbd> <kbd>g</kbd><kbd>m</kbd> | Put the last commit text of this repo above the message. One <kbd>u</kbd> takes it out. |
+| <kbd>Space</kbd> <kbd>a</kbd><kbd>c</kbd> | Let Claude write the message — see [AI (Claude)](#ai-claude). |
 | <kbd>Tab</kbd> | (insert) On the first line, complete the type, and the scope inside the brackets. The scopes come from the last 500 commits. |
 | <kbd>]</kbd><kbd>s</kbd> / <kbd>[</kbd><kbd>s</kbd> | Next/previous misspelling. |
 | <kbd>z</kbd><kbd>=</kbd> | Spelling suggestions. |
