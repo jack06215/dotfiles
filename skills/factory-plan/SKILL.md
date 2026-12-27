@@ -1,24 +1,26 @@
 ---
 name: factory-plan
-description: Turn a spec into a plan of small steps that claude_factory can run overnight. Proposes the phases, the branch, the pull request and the commands, waits for approval, then writes the steps and validates the plan. Use when the user wants to plan a spec for claude_factory, asks for a factory plan or an overnight plan, or runs /factory-plan. It never starts the run.
-argument-hint: <path of the spec>
+description: Turn a spec into a plan of small steps that claude_factory can run overnight. Proposes the phases, the branch, the pull request and the commands, waits for approval, then writes the steps and validates the plan. Also works after a run. It compares the result with the spec, and turns what is still open into new steps for the next run. Use when the user wants to plan a spec for claude_factory, asks for a factory plan or an overnight plan, comes back after a run, asks what a run left open or wants to close its gaps, or runs /factory-plan <path of the spec> or /factory-plan <plan>. It never starts a run.
+argument-hint: <path of a spec, or name of a plan that ran>
 ---
 
 # Factory plan
 
-Spec: $ARGUMENTS
+Input: $ARGUMENTS
 
 Turn a spec into a plan that `claude_factory validate` accepts. Work in a
-session in the repo that the plan changes, while the user is there.
+session in the repo that the plan changes, while the user is there. There are
+two ways: make a new plan from a spec, or close the gaps of a plan that ran.
 
-Two rules hold in every step:
+Two rules hold in both ways, in every step:
 
 - **Never start a run.** Do not run `claude_factory run`, `claude_factory queue`
   or `claude_factory_run`. The user starts the night from a terminal.
 - **Do not do the work of the plan.** Change no file of the repo and create no
   branch. The driver creates the branch. Write no code and no tests, also not in
   a copy outside the repo. You can read the code, and run commands that only
-  check.
+  check. There is one exception: after a run, you can change the spec, but only
+  as the user approved.
 
 ## The claude_factory command
 
@@ -32,6 +34,23 @@ source "${ZDOTDIR:-$HOME/.config/zsh}/src/pycli.zsh" && claude_factory format
 The steps below write only `claude_factory <command>`. If the function does not
 exist, or the command fails to start, show the error to the user and stop. Do
 not write a plan from memory.
+
+## Choose the way
+
+Decide from the input, before you do anything else. "Step 4: Write the plan"
+says where the folder of a plan is.
+
+- **The path of a spec, or no input:** make a new plan. Follow Step 1 to Step 6.
+- **A plan that ran:** the input is the name of a plan, or the path of its
+  `plan.md`, and its folder has a `progress.jsonl` or a folder `runs`. Follow
+  [the way after a run](references/after-a-run.md) instead of Step 1 to Step 6.
+  It names the steps below that it needs. Before you write a step for the plan,
+  run `claude_factory format`, and read all of it.
+- **A plan that never ran:** the input is the name of a plan, or the path of its
+  `plan.md`, and its folder has only a `plan.md`, with or without a `plan.json`.
+  Say that it never ran, and ask the user what to do with it. Do not replace it.
+- **Neither a file nor a plan:** say so, and ask the user what they mean. Do not
+  guess.
 
 ## Step 1: Read the spec and the format
 
@@ -122,9 +141,11 @@ an ASCII letter or digit changed to `-`:
 git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g'
 ```
 
-If the folder has a `progress.jsonl`, the plan already ran. Do not change it.
-Ask the user for another plan name. If it has only a `plan.md`, ask before you
-replace it.
+A new plan never replaces a plan that ran. If the folder has a `progress.jsonl`
+or a folder `runs`, that plan ran. Ask the user for another plan name, or
+whether they want to close the gaps of that plan. To close them, follow
+[the way after a run](references/after-a-run.md). If the folder has only a
+`plan.md`, with or without a `plan.json`, ask before you replace it.
 
 Write the file with the Write tool, in the format of `claude_factory format`.
 Copy the ticket of the spec into `ticket`, and the approved title and line about
@@ -198,6 +219,9 @@ claude_factory_run <plan> <plan> <plan>
 
 On the company machine, the pull requests need `--draft-pr` at the end of the
 command. Elsewhere, `--no-draft-pr` turns them off for one night.
+
+Also tell the user to type `/factory-plan <plan>` after the run. It compares the
+result with the spec, and plans what is still open.
 
 The tree must be clean before the start. Do not run the command, also when the
 user approves the plan.
