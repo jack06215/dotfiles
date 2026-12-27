@@ -660,10 +660,15 @@ function claude_overnight_watch() {
 # branch, and also the trust and the working tree. So a run that it refuses
 # shows the reason in the window and in the notification.
 #
-# With one plan, the top pane of the window shows `claude_factory status
-# --follow`. A queue has no such pane, because it prints the progress of each
-# plan itself. When the run ends, the window shows the report of the driver and
-# the new commits, and a desktop notification gives the result.
+# The window has three named panes, for one plan and for a queue:
+#
+#   Progress    where each plan stands, from `claude_factory watch`
+#   Live        what the agent or the check does now, from `watch --live`
+#   Event log   the lines of the driver
+#
+# Ctrl-C closes Progress or Live, and the run continues. When the run ends, both
+# close, and the Event log shows the report of the driver and the new commits. A
+# desktop notification gives the result.
 #
 # The prefix + u picker lists a pane only while an agent has a record on it, so
 # the run has no row while the driver runs checks between two agents.
@@ -737,23 +742,23 @@ function claude_factory_run() {
   run_cmd=$(pycli_cmdline claude_factory "$subcommand" "${plans[@]}" \
     "${flags[@]}" "$@") || return
 
+  # Live cuts each line at the width of its pane. A session that nobody has
+  # opened has only 80 columns, so it gets the size of your tmux window.
+  local -a size
+  size=(${=$(tmux display-message -p '#{client_width} #{client_height}' \
+    2>/dev/null)})
+  ((${#size} == 2)) || size=(200 50)
+
   local lib=${functions_source[claude_factory_run]}
-  tmux new-session -d -s "$target" -c "$root" -- \
+  local log_pane
+  log_pane=$(tmux new-session -d -s "$target" -c "$root" \
+    -x "${size[1]}" -y "${size[2]}" \
+    -P -F '#{pane_id}' -- \
     zsh -c 'source -- "$1" && shift && _claude_factory_run "$@"' \
-    zsh "$lib" "$label" "$run_cmd" "$result_file" || return
+    zsh "$lib" "$label" "$run_cmd" "$result_file") || return
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
-
-  if ((${#plans} == 1)); then
-    # The progress pane has the focus, so that a Ctrl-C there does not reach
-    # the run. The run closes the pane by its @overnight_watch mark.
-    status_cmd=$(pycli_cmdline claude_factory status "${plans[1]}" --follow)
-    local watch_pane
-    watch_pane=$(tmux split-window -b -l 80% -P -F '#{pane_id}' \
-      -t "=$target:" -c "$root" -- zsh -c 'print -r -- "$1"; eval "$2"' \
-      zsh 'Ctrl-C closes this view, and the run continues.' "$status_cmd") &&
-      tmux set-option -p -t "$watch_pane" @overnight_watch 1
-  fi
+  _claude_factory_views "$log_pane" "$root" "${plans[@]}"
 
   print -r -- "claude_factory_run: started $label in tmux session $target"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.' \
@@ -762,6 +767,49 @@ function claude_factory_run() {
   # command. tmux does not attach from inside tmux, where M-s works.
   print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
   print -r -- "To stop the run: tmux kill-session -t $target"
+}
+
+# Opens the panes Progress and Live above the pane of the driver, and gives each
+# of the three a name. The run does not need them, so an error here stops
+# nothing.
+#
+# Arguments:
+#   The pane of the driver.
+#   The root of the repository.
+#   The plans.
+function _claude_factory_views() {
+  emulate -L zsh
+  local log_pane=$1 root=$2
+  shift 2
+
+  tmux set-option -w -t "$log_pane" pane-border-status top
+  tmux set-option -w -t "$log_pane" pane-border-format ' #{pane_title} '
+  tmux select-pane -t "$log_pane" -T 'Event log'
+  # A view that fails stays open with its error. The shell at the end of the run
+  # closes as usual.
+  tmux set-option -w -t "$log_pane" remain-on-exit failed
+  tmux set-option -p -t "$log_pane" remain-on-exit off
+
+  # Live comes last, so that it has the focus: a Ctrl-C there does not reach the
+  # run, and its earlier lines are the ones to scroll to.
+  local title view_cmd pane=$log_pane
+  local -a flags split
+  for title in Progress Live; do
+    if [[ $title == Progress ]]; then
+      flags=() split=(-v -b -l 80%)
+    else
+      flags=(--live) split=(-h -l 55%)
+    fi
+    view_cmd=$(pycli_cmdline claude_factory watch "$@" "${flags[@]}") || return
+    # The view ends with 130 after a Ctrl-C. Without the trap, the signal ends
+    # this shell too, which counts as a failure.
+    pane=$(tmux split-window "${split[@]}" -P -F '#{pane_id}' -t "$pane" \
+      -c "$root" -- zsh -c 'trap : INT; eval "$1"; rc=$?
+        ((rc == 130)) || exit $rc' zsh "$view_cmd") || return
+    tmux select-pane -t "$pane" -T "$title"
+    # The run closes the pane by this mark.
+    tmux set-option -p -t "$pane" @overnight_watch 1
+  done
 }
 
 # The part of claude_factory_run that runs in the tmux window, from the
@@ -782,9 +830,10 @@ function _claude_factory_run() {
   known=(${(f)"$(git rev-parse HEAD --branches 2>/dev/null)"})
 
   print -r -- "claude_factory_run: $label, started $(date '+%F %T')."
-  print -r -- 'M-d closes this view, and the run continues. Ctrl-C does' \
-    'nothing here. To stop the run: prefix + u, then ctrl-x on its row, which' \
-    'shows only while an agent works. tmux kill-session stops it at any time.'
+  print -r -- 'M-d closes this view, and the run continues. Ctrl-C closes' \
+    'only Progress or Live, and does nothing here. To stop the run:' \
+    'prefix + u, then ctrl-x on its row, which shows only while an agent' \
+    'works. tmux kill-session stops it at any time.'
 
   # See _claude_overnight_run for stty and the trap. The & goes inside the
   # eval, so that $! is the driver and not a subshell, which would not pass

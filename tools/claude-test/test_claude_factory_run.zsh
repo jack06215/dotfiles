@@ -81,6 +81,14 @@ if [[ $subcommand == status ]]; then
   echo 'stub status'
   exit 0
 fi
+if [[ $subcommand == watch ]]; then
+  echo 'stub watch'
+  # A Ctrl-C in a terminal goes to the view and to the shell that started it.
+  if [[ $STUB_WATCH_RC == 130 ]]; then
+    kill -INT "$PPID"
+  fi
+  exit "$STUB_WATCH_RC"
+fi
 
 if [[ $STUB_RC == 2 ]]; then
   echo 'claude_factory: error: unrecognized arguments' >&2
@@ -154,16 +162,34 @@ function pycli_cmdline() {
     "${(j: :)${(q)@[2,-1]}}"
 }
 
-# tmux.log gets each argument on a line. new-session.cmd and split-window.cmd
-# hold the words after --, so that a test can run them. STUB_SESSION is the
-# name of the session. It is empty for a session that is gone.
+# tmux.log gets each argument on a line. The words after -- go to pane-0.cmd for
+# the first pane of the session, and to pane-1.cmd and pane-2.cmd for the panes
+# that split it, so that a test can run them. The id of a pane is its number
+# after a %.
+#
+# STUB_SESSION is the name of the session. It is empty for a session that is
+# gone. STUB_SIZE is the width and the height of the client. It is empty when
+# no client is there. STUB_PANES is the list of the panes. STUB_SPLIT_RC is the
+# exit code of a split.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
+  local -a panes
   case $1 in
     new-session|split-window)
-      print -rN -- "${(@)argv[${argv[(i)--]}+1,-1]}" >"$STUB_DIR/$1.cmd"
+      [[ $1 == split-window && $STUB_SPLIT_RC != 0 ]] && return $STUB_SPLIT_RC
+      panes=("$STUB_DIR"/pane-*.cmd(N))
+      print -rN -- "${(@)argv[${argv[(i)--]}+1,-1]}" \
+        >"$STUB_DIR/pane-${#panes}.cmd"
+      print -r -- "%${#panes}"
       ;;
-    display-message) print -r -- "$STUB_SESSION" ;;
+    display-message)
+      if [[ $* == *client_width* ]]; then
+        print -r -- "${STUB_SIZE:- }"
+      else
+        print -r -- "$STUB_SESSION"
+      fi
+      ;;
+    list-panes) print -r -- "$STUB_PANES" ;;
   esac
   return 0
 }
@@ -195,6 +221,7 @@ function new_case() {
   dir=$scratch/cases/$1
   mkdir -p -- "$dir"
   export STUB_DIR=$dir STUB_RC=0 STUB_WAIT='' STUB_BRANCH='' STUB_SESSION='' \
+    STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -212,16 +239,23 @@ function launch() {
 # a new shell without the functions of this script.
 function open_window() {
   local -a words
-  words=("${(@0)$(<"$dir/new-session.cmd")}")
+  words=("${(@0)$(<"$dir/pane-0.cmd")}")
   (cd -- "$scratch_repo" && "${(@)words[1,-2]}") \
     </dev/null >"$dir/window.log" 2>&1
 }
 
-# open_progress_pane: the same for the words of `tmux split-window`.
-function open_progress_pane() {
+# open_view <1 or 2>: the same for a pane that splits the window. watch.args
+# then holds only what this view gave to claude_factory.
+function open_view() {
   local -a words
-  words=("${(@0)$(<"$dir/split-window.cmd")}")
+  words=("${(@0)$(<"$dir/pane-$1.cmd")}")
+  rm -f -- "$dir/watch.args"
   "${(@)words[1,-2]}" </dev/null >"$dir/watch.log" 2>&1
+}
+
+# lacks_lines <file> <line>...: these lines do not follow each other in it.
+function lacks_lines() {
+  [[ -r $1 ]] && ! has_lines "$@"
 }
 
 # run_window <run or queue> [<signal>]: runs _claude_factory_run as the tmux
@@ -277,7 +311,7 @@ assert 'no tmux command ran' [ ! -e "$dir/tmux.log" ]
 print -r -- $'\n# Launch: one plan'
 
 new_case launch
-STUB_WAIT=1
+STUB_WAIT=1 STUB_SIZE='196 54'
 zmodload zsh/datetime
 float start=$EPOCHREALTIME
 launch "$scratch_repo/sub" my-plan --run-usd 60 --stop-at 06:30
@@ -290,16 +324,37 @@ assert 'it reads the plan from the repository root' \
   is_lines "$dir/status.cwd" "$scratch_repo"
 assert 'it does not show the status' lacks "$dir/launch.log" 'stub status'
 assert 'the driver does not run in the foreground' [ ! -e "$dir/run.args" ]
-assert 'the session starts in the repository root' \
-  has_lines "$dir/tmux.log" -c "$scratch_repo" --
+assert 'the session starts in the repository root, as large as the client' \
+  has_lines "$dir/tmux.log" -c "$scratch_repo" -x 196 -y 54
 assert 'the session name is factory-<YYYYMMDD-HHMMSS>' \
   eval '[[ $session == factory-[0-9](#c8)-[0-9](#c6) ]]'
 assert 'the session gets the @hatch_dedicated mark' has_lines \
   "$dir/tmux.log" set-option -t "=$session:" @hatch_dedicated claude
 assert 'the session gets detach-on-destroy' has_lines \
   "$dir/tmux.log" set-option -t "=$session:" detach-on-destroy on
-assert 'the progress pane gets the @overnight_watch mark' has_lines \
-  "$dir/tmux.log" @overnight_watch 1
+assert 'Progress opens above the pane of the driver' has_lines \
+  "$dir/tmux.log" split-window -v -b -l 80% -P -F '#{pane_id}' -t %0
+assert 'Live opens on the right of Progress' has_lines \
+  "$dir/tmux.log" split-window -h -l 55% -P -F '#{pane_id}' -t %1
+assert 'the borders show the names of the panes' \
+  has_lines "$dir/tmux.log" -t %0 pane-border-format ' #{pane_title} '
+assert 'the borders are visible' \
+  has_lines "$dir/tmux.log" -t %0 pane-border-status top
+typeset pane title
+for pane title in %0 'Event log' %1 Progress %2 Live; do
+  assert "the name of pane $pane is $title" \
+    has_lines "$dir/tmux.log" select-pane -t "$pane" -T "$title"
+done
+for pane in %1 %2; do
+  assert "the run closes pane $pane at its end" \
+    has_lines "$dir/tmux.log" set-option -p -t "$pane" @overnight_watch 1
+done
+assert 'the run does not close its own pane' \
+  lacks_lines "$dir/tmux.log" -t %0 @overnight_watch 1
+assert 'a view that fails stays open' \
+  has_lines "$dir/tmux.log" set-option -w -t %0 remain-on-exit failed
+assert 'the shell at the end does not stay open' \
+  has_lines "$dir/tmux.log" set-option -p -t %0 remain-on-exit off
 assert 'the text names the plan' \
   has "$dir/launch.log" "started my-plan in tmux session $session"
 
@@ -315,10 +370,20 @@ assert 'the driver runs in the repository root' \
 assert 'the notification gives the result line of the driver' \
   has "$dir/notify.log" "$STUB_RESULT"
 assert 'the result file is gone' [ ! -e "$TMPDIR/$session.result" ]
-open_progress_pane
-assert 'the progress pane follows the status of the plan' \
-  has_lines "$dir/status.args" status my-plan --follow
-assert 'the progress pane shows the status' has "$dir/watch.log" 'stub status'
+open_view 1
+assert 'Progress watches the plan' is_lines "$dir/watch.args" watch my-plan
+assert 'Progress shows the view' has "$dir/watch.log" 'stub watch'
+open_view 2
+assert 'Live watches the plan as it happens' \
+  is_lines "$dir/watch.args" watch my-plan --live
+STUB_WATCH_RC=130
+open_view 1
+rc=$?
+assert 'a view that ends with a Ctrl-C is no failure' [ $rc -eq 0 ]
+STUB_WATCH_RC=2
+open_view 1
+rc=$?
+assert 'a view that fails gives its exit code' [ $rc -eq 2 ]
 
 # printed <word>: runs the `tmux <word> ...` command that the launcher printed,
 # as if the user typed it. The stub tmux records what it gets.
@@ -341,7 +406,14 @@ assert 'the launcher succeeds' [ $rc -eq 0 ]
 assert 'the launcher reads each plan, and a path becomes absolute' \
   is_lines "$dir/status.args" status plan-a \
   status "$scratch_repo/sub/my plan" status plan-c
-assert 'no progress pane opens' [ ! -e "$dir/split-window.cmd" ]
+assert 'without a client, the window is not as small as the default' \
+  has_lines "$dir/tmux.log" -x 200 -y 50
+open_view 1
+assert 'Progress watches each plan, in their order' \
+  is_lines "$dir/watch.args" watch plan-a "$scratch_repo/sub/my plan" plan-c
+open_view 2
+assert 'Live watches each plan, in their order' is_lines "$dir/watch.args" \
+  watch plan-a "$scratch_repo/sub/my plan" plan-c --live
 assert 'the text says how many plans start' \
   has "$dir/launch.log" "started 3 plans in tmux session $session"
 open_window
@@ -351,6 +423,16 @@ assert 'the window starts a queue with the plans in their order' \
 assert 'no single run starts' [ ! -e "$dir/run.args" ]
 assert 'the subtitle says how many plans ran' \
   has "$dir/notify.log" 'repo (3 plans)'
+
+print -r -- $'\n# Launch: a window that cannot be split'
+
+new_case no-split
+STUB_SPLIT_RC=1
+launch "$scratch_repo" my-plan
+rc=$?
+assert 'the launcher succeeds without the views' [ $rc -eq 0 ]
+open_window
+assert 'the driver runs' has_lines "$dir/run.args" run my-plan
 
 print -r -- $'\n# Launch: a company machine'
 
@@ -370,21 +452,24 @@ launch "$scratch_repo" "$odd" --run-usd '1 "2" $3'
 open_window
 assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
   --result-file "$TMPDIR/$session.result" --draft-pr --run-usd '1 "2" $3'
-open_progress_pane
-assert 'the progress pane gets them unchanged' \
-  has_lines "$dir/status.args" status "$odd" --follow
+open_view 2
+assert 'a view gets them unchanged' \
+  is_lines "$dir/watch.args" watch "$odd" --live
 assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
 
 print -r -- $'\n# Run: a driver that gives a result'
 
 new_case result
-STUB_RC=3 STUB_SESSION=factory-1
+STUB_RC=3 STUB_SESSION=factory-1 STUB_PANES=$'%0 \n%1 1\n%2 1'
 STUB_RESULT='Halted: step 1.2 stayed red. 1 commit, $8.50. 3 things need you.'
 run_window run
 assert 'the notification gives the result line and the tmux session' \
   has_lines "$dir/notify.log" \
   "$STUB_RESULT See tmux session factory-1 (M-s)." \
   'Claude factory' 'repo (my-plan)'
+assert 'Progress closes' has_lines "$dir/tmux.log" kill-pane -t %1
+assert 'Live closes' has_lines "$dir/tmux.log" kill-pane -t %2
+assert 'the Event log stays' lacks_lines "$dir/tmux.log" kill-pane -t %0
 assert 'the window shows the report' has "$dir/window.log" 'stub report'
 assert 'the window shows the commit' has "$dir/window.log" 'stub step commit'
 assert 'a shell opens in the repository' has "$dir/shell.cwd" "$scratch_repo"
