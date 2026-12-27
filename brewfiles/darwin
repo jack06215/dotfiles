@@ -371,6 +371,8 @@ cask "karabiner-elements"
 cask "libreoffice"
 # Shows the next meeting in the menu bar
 cask "meetingbar"
+# Intercept, modify, replay, save HTTP/S traffic
+cask "mitmproxy"
 # Plugin for AWS CLI to start and end sessions that connect to managed instances
 cask "session-manager-plugin"
 # Command-line client for connecting to Snowflake
