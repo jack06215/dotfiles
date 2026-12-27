@@ -650,7 +650,8 @@ function claude_overnight_watch() {
 #   a plan of the current repository.
 #   Flags for `claude_factory run` or `claude_factory queue`, from the first
 #   word that starts with -. They come after the flags that this function
-#   adds, so that --no-draft-pr wins.
+#   adds, so that --no-draft-pr wins. A --result-file of your own wins too, but
+#   then the notification cannot show the result.
 #
 # `claude_factory status` first reads each plan, in the foreground. If it
 # cannot read one, such as after a typo in the name, nothing starts. `validate`
