@@ -632,38 +632,57 @@ function claude_overnight_watch() {
   tail -n +1 -F -- "$files[1]" | jq -nrR --unbuffered "$program"
 }
 
-# Start a claude_factory plan that runs while you are away, in a tmux session
-# of its own. It works in the same way as claude_overnight, whose comments
-# give the reason for each part that the two share.
+# Start one or more claude_factory plans that run while you are away, in a
+# tmux session of their own. It works in the same way as claude_overnight,
+# whose comments give the reason for each part that the two share.
 #
 #   claude_factory_run my-plan
 #   claude_factory_run my-plan --run-usd 60 --stop-at 06:30
+#   claude_factory_run my-plan other-plan last-plan
+#
+# One plan starts `claude_factory run`. More than one start
+# `claude_factory queue`, which runs them one after the other.
 #
 # Arguments:
-#   The plan: a path to a plan.md or to its folder, or the name of a plan of
-#   the current repository.
-#   Flags for `claude_factory run`, which get there unchanged.
+#   The plans. Each one is a path to a plan.md or to its folder, or the name of
+#   a plan of the current repository.
+#   Flags for `claude_factory run` or `claude_factory queue`, from the first
+#   word that starts with -. They get there unchanged.
 #
-# `claude_factory validate` runs first, in the foreground. If it finds a fault,
-# nothing starts. The driver itself checks the trust, the branch and the
-# working tree, so a run that it refuses shows the reason in the window and in
-# the notification.
+# `claude_factory status` first reads each plan, in the foreground. If it
+# cannot read one, such as after a typo in the name, nothing starts. `validate`
+# would also look at the files of the branch that is checked out, and a plan can
+# start from another branch. The driver itself checks each plan on the right
+# branch, and also the trust and the working tree. So a run that it refuses
+# shows the reason in the window and in the notification.
 #
-# The top pane of the window shows `claude_factory status --follow`. When the
-# run ends, the window shows the report of the driver and the new commits, and
-# a desktop notification gives the result.
+# With one plan, the top pane of the window shows `claude_factory status
+# --follow`. A queue has no such pane, because it prints the progress of each
+# plan itself. When the run ends, the window shows the report of the driver and
+# the new commits, and a desktop notification gives the result.
 #
 # The prefix + u picker lists a pane only while an agent has a record on it, so
 # the run has no row while the driver runs checks between two agents.
 function claude_factory_run() {
   emulate -L zsh
 
-  if (($# == 0)) || [[ $1 == -* ]]; then
-    print -ru2 -- 'usage: claude_factory_run <plan> [claude_factory run flags]'
+  local label=$1 plan
+  local -a plans
+  while (($# > 0)) && [[ $1 != -* ]]; do
+    plan=$1
+    shift
+    # The run starts in the repository root, so a path that is relative to the
+    # current folder must become absolute. This is the test that claude_factory
+    # uses to tell a path from a plan name. It expands a leading ~ itself.
+    if [[ $plan != '~'* && ($plan == */* || $plan == *.md || -e $plan) ]]; then
+      plan=${plan:a}
+    fi
+    plans+=("$plan")
+  done
+  if ((${#plans} == 0)); then
+    print -ru2 -- 'usage: claude_factory_run <plan>... [claude_factory flags]'
     return 64
   fi
-  local plan=$1 label=$1
-  shift
 
   if ((!$+commands[tmux])); then
     print -ru2 -- 'claude_factory_run: tmux not found'
@@ -680,28 +699,32 @@ function claude_factory_run() {
     return 1
   fi
 
-  # The run starts in the repository root, so a path that is relative to the
-  # current folder must become absolute. This is the test that claude_factory
-  # uses to tell a path from a plan name. It expands a leading ~ itself.
-  if [[ $plan != '~'* && ($plan == */* || $plan == *.md || -e $plan) ]]; then
-    plan=${plan:a}
-  fi
-
-  # A new shell in tmux does not have the claude_factory function, so each
-  # command goes there as a line of shell.
-  local validate_cmd run_cmd status_cmd
-  validate_cmd=$(pycli_cmdline claude_factory validate "$plan") || return
-  run_cmd=$(pycli_cmdline claude_factory run "$plan" "$@") || return
-  status_cmd=$(pycli_cmdline claude_factory status "$plan" --follow) || return
-
   # From the root, as the run, so that both find the same plan.
-  if ! (cd -- "$root" && eval "$validate_cmd"); then
-    print -ru2 -- 'claude_factory_run: the plan is not valid; nothing started'
+  local status_cmd
+  local -i unreadable=0
+  for plan in "${plans[@]}"; do
+    status_cmd=$(pycli_cmdline claude_factory status "$plan") || return
+    (cd -- "$root" && eval "$status_cmd >/dev/null") || unreadable+=1
+  done
+  if ((unreadable > 0)); then
+    print -ru2 -- 'claude_factory_run: nothing started'
     return 1
   fi
 
   local target
   target=factory-$(date +%Y%m%d-%H%M%S)
+  local subcommand=run
+  if ((${#plans} > 1)); then
+    subcommand=queue
+    label="${#plans} plans"
+  fi
+
+  # A new shell in tmux does not have the claude_factory function, so each
+  # command goes there as a line of shell.
+  local run_cmd
+  run_cmd=$(pycli_cmdline claude_factory "$subcommand" "${plans[@]}" \
+    "$@") || return
+
   local lib=${functions_source[claude_factory_run]}
   tmux new-session -d -s "$target" -c "$root" -- \
     zsh -c 'source -- "$1" && shift && _claude_factory_run "$@"' \
@@ -709,16 +732,18 @@ function claude_factory_run() {
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
 
-  # The progress pane has the focus, so that a Ctrl-C there does not reach the
-  # run. The run closes the pane by its @overnight_watch mark.
-  local watch_pane
-  watch_pane=$(tmux split-window -b -l 80% -P -F '#{pane_id}' \
-    -t "=$target:" -c "$root" -- zsh -c \
-    'print -r -- "Ctrl-C closes this view, and the run continues."; eval "$1"' \
-    zsh "$status_cmd") &&
-    tmux set-option -p -t "$watch_pane" @overnight_watch 1
+  if ((${#plans} == 1)); then
+    # The progress pane has the focus, so that a Ctrl-C there does not reach
+    # the run. The run closes the pane by its @overnight_watch mark.
+    status_cmd=$(pycli_cmdline claude_factory status "${plans[1]}" --follow)
+    local watch_pane
+    watch_pane=$(tmux split-window -b -l 80% -P -F '#{pane_id}' \
+      -t "=$target:" -c "$root" -- zsh -c 'print -r -- "$1"; eval "$2"' \
+      zsh 'Ctrl-C closes this view, and the run continues.' "$status_cmd") &&
+      tmux set-option -p -t "$watch_pane" @overnight_watch 1
+  fi
 
-  print -r -- "claude_factory_run: started in tmux session $target"
+  print -r -- "claude_factory_run: started $label in tmux session $target"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.' \
     'The row shows only while an agent works.'
   # No = before the names: zsh reads a word such as =name as the path of a
@@ -731,15 +756,15 @@ function claude_factory_run() {
 # repository root. It ends in an interactive shell there.
 #
 # Arguments:
-#   The plan, as the user typed it, for the texts.
-#   The command line of `claude_factory run`, from pycli_cmdline.
+#   The plan, as the user typed it, or the number of plans, for the texts.
+#   The command line of the driver, from pycli_cmdline.
 function _claude_factory_run() {
   emulate -L zsh
   local label=$1 run_cmd=$2
 
-  # The driver can switch from the current branch to the branch of the plan,
-  # which can hold commits of an earlier run. So a commit is new when no local
-  # branch had it at the start, not when it comes after the current HEAD.
+  # The branch of a plan can hold commits of an earlier run. So a commit is new
+  # when no local branch had it at the start. A queue also goes back to the
+  # branch from before, so that HEAD has none of its commits.
   local -a known
   known=(${(f)"$(git rev-parse HEAD --branches 2>/dev/null)"})
 
@@ -776,10 +801,10 @@ function _claude_factory_run() {
   fi
 
   print -r -- $'\n--- commits since the start'
-  git --no-pager log --oneline HEAD --not "${known[@]}"
+  git --no-pager log --oneline --branches --not "${known[@]}"
 
   local commits tmux_session
-  commits=$(git rev-list --count HEAD --not "${known[@]}")
+  commits=$(git rev-list --count --branches --not "${known[@]}")
   tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
   source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
   notify "$(_claude_factory_run_message "$rc" "${commits:-0}" "$tmux_session")" \
