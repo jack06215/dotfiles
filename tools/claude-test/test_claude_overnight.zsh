@@ -12,6 +12,10 @@
 emulate -R zsh
 setopt typeset_silent no_bg_nice
 
+# The git config of the user can turn on core.fsmonitor. git then starts a
+# daemon for the scratch repository, which stays after the test.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
 typeset repo=${0:A:h:h:h}
 typeset lib=$repo/dot_config/zsh/src/claude.zsh
 typeset real_zsh=${commands[zsh]}
