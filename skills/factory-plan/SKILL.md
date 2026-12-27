@@ -16,7 +16,9 @@ Two rules hold in every step:
 - **Never start a run.** Do not run `claude_factory run`, `claude_factory queue`
   or `claude_factory_run`. The user starts the night from a terminal.
 - **Do not do the work of the plan.** Change no file of the repo and create no
-  branch. The driver creates the branch.
+  branch. The driver creates the branch. Write no code and no tests, also not in
+  a copy outside the repo. You can read the code, and run commands that only
+  check.
 
 ## The claude_factory command
 
@@ -129,9 +131,22 @@ Copy the ticket of the spec into `ticket`, and the approved title and line about
 the issues into `pull_request`. Leave `pull_request` out if the plan gets none,
 and `base` if the plan starts from the default branch. In each step:
 
-- **Write for a worker that sees only this step.** Put in the names, the
-  signatures, the values, the error cases and the decisions of the spec that it
-  needs. "As in the spec" is not enough.
+- **Write for a worker that sees only this step.** Put in everything from the
+  spec that it needs. "As in the spec" is not enough.
+- **Describe the work, and leave the writing to the worker.** The worker writes
+  the code, the tests and the text. A worker that writes the test first sees it
+  fail. A worker that copies finished code also copies its mistakes.
+  - **Put in** the behaviour, the names and signatures, the paths, the values,
+    the messages, the error cases and the decisions. Name the file whose
+    pattern the worker must follow. Name each test case, and say what it
+    expects. Add a small example of input and output only when the behaviour
+    is not clear without it.
+  - **Leave out** the body of a function or a test, a diff, a whole file, and
+    a finished paragraph of a doc or a skill.
+  - **Give exact text only for words that something else depends on**, such as
+    a command, a heading, a key or a message.
+  - **Do not put code in the plan to prevent a red try.** A red try is normal.
+    The next worker gets its output.
 - **List every file that the step writes**, also a test, a `BUILD` file, an
   index, a lock file or a generated file. The driver refuses a change outside
   the lists.
