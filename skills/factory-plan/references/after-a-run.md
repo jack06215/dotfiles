@@ -12,18 +12,19 @@ start a run.**
    `Open`, `Repaired in the run` and `Different from the plan`. A part with
    nothing in it is not there. When nothing is open, the page says "Nothing is
    open.".
-1. If the page says that the last run "has no end yet", change nothing. A run can
-   still be working, and its agents read `plan.md`. A run that somebody killed
-   leaves the same words. Tell the user both, ask whether a run still works, and
-   stop.
-1. Read `plan.md`, and the spec that the line `Spec:` of the page names. Its path
-   is relative to the repo. If the page has no such line, ask the user for the
-   spec. If there is none, compare with the text above `## Implementation Plan`
-   and with the **Goal** of each step. Say so in the outline.
+1. If the page says that the last run "has no end yet", change nothing. A run
+   can still be working, and its agents read `plan.md`. A run that somebody
+   killed leaves the same words. Tell the user both, ask whether a run still
+   works, and stop.
+1. Read `plan.md`, and the spec that the line `Spec:` of the page names. Its
+   path is relative to the repo. If the page has no such line, ask the user for
+   the spec. If there is none, compare with the text above
+   `## Implementation Plan` and with the **Goal** of each step. Say so in the
+   outline.
 1. Read the state of the pull request. Its address is in the line
    `Pull request:` of the page. If the page has no such line, there is no pull
-   request. Run the command alone in its Bash call, because the sandbox hides the
-   login of `gh` from a longer command line:
+   request. Run the command alone in its Bash call, because the sandbox hides
+   the login of `gh` from a longer command line:
 
     ```sh
     gh pr view <address> --json state,isDraft
@@ -45,8 +46,8 @@ this comparison finds a requirement that the plan forgot.
    command that only checks. A report that says so is no evidence.
 1. Read each commit under `Repaired in the run` with `git show <commit>`. Read
    each item under `Different from the plan` too. No step of the plan describes
-   these changes. Decide for each one: it fits the spec, the spec must change, or
-   the code must change.
+   these changes. Decide for each one: it fits the spec, the spec must change,
+   or the code must change.
 
 ## 3. Sort what is open
 
@@ -104,13 +105,15 @@ Otherwise, show the user:
    any step gets a commit, the auditor also answers for each open claim again.
    Then an agent can get that claim.
 1. **The commands:** each one that is new or different. A second run has no
-   baseline, so nobody finds a red command before the first step. Run each one
-   first, as in "Step 2: Find the commands and the conventions" of the skill, and
-   show its result.
+   baseline, so it does not run the `final_checkpoint` commands before its first
+   step. It runs the `checkpoint` commands there, but it gives a red one to an
+   agent, which can repair code that the plan does not own. So run each command
+   first, as in "Step 2: Find the commands and the conventions" of the skill,
+   and show its result.
 1. **The text of the pull request,** if it is open and a later run pushed to it.
    The driver does not change the text on GitHub. It writes a new text, which
-   covers all runs, to `runs/<run id>/pull-request.md` in the folder of the plan.
-   Offer this command, and do not run it before the approval:
+   covers all runs, to `runs/<run id>/pull-request.md` in the folder of the
+   plan. Offer this command, and do not run it before the approval:
 
     ```sh
     gh pr edit <number> --body-file <file>
