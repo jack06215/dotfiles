@@ -647,7 +647,8 @@ function claude_overnight_watch() {
 #   The plans. Each one is a path to a plan.md or to its folder, or the name of
 #   a plan of the current repository.
 #   Flags for `claude_factory run` or `claude_factory queue`, from the first
-#   word that starts with -. They get there unchanged.
+#   word that starts with -. They come after the flags that this function
+#   adds, so that yours win.
 #
 # `claude_factory status` first reads each plan, in the foreground. If it
 # cannot read one, such as after a typo in the name, nothing starts. `validate`
@@ -713,22 +714,25 @@ function claude_factory_run() {
 
   local target
   target=factory-$(date +%Y%m%d-%H%M%S)
+  # The driver creates the file, and _claude_factory_run removes it.
+  local result_file=${${TMPDIR:-/tmp}%/}/$target.result
   local subcommand=run
   if ((${#plans} > 1)); then
     subcommand=queue
     label="${#plans} plans"
   fi
+  local -a flags=(--result-file "$result_file")
 
   # A new shell in tmux does not have the claude_factory function, so each
   # command goes there as a line of shell.
   local run_cmd
   run_cmd=$(pycli_cmdline claude_factory "$subcommand" "${plans[@]}" \
-    "$@") || return
+    "${flags[@]}" "$@") || return
 
   local lib=${functions_source[claude_factory_run]}
   tmux new-session -d -s "$target" -c "$root" -- \
     zsh -c 'source -- "$1" && shift && _claude_factory_run "$@"' \
-    zsh "$lib" "$label" "$run_cmd" || return
+    zsh "$lib" "$label" "$run_cmd" "$result_file" || return
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
 
@@ -758,9 +762,10 @@ function claude_factory_run() {
 # Arguments:
 #   The plan, as the user typed it, or the number of plans, for the texts.
 #   The command line of the driver, from pycli_cmdline.
+#   The file that the driver writes its result line to.
 function _claude_factory_run() {
   emulate -L zsh
-  local label=$1 run_cmd=$2
+  local label=$1 run_cmd=$2 result_file=$3
 
   # The branch of a plan can hold commits of an earlier run. So a commit is new
   # when no local branch had it at the start. A queue also goes back to the
@@ -803,43 +808,24 @@ function _claude_factory_run() {
   print -r -- $'\n--- commits since the start'
   git --no-pager log --oneline --branches --not "${known[@]}"
 
-  local commits tmux_session
-  commits=$(git rev-list --count --branches --not "${known[@]}")
+  # The driver writes no result when it does not know a flag, or when something
+  # kills it.
+  local message tmux_session
+  [[ -r $result_file ]] && message=$(<"$result_file")
+  rm -f -- "$result_file"
+  if [[ -z $message ]]; then
+    message="The driver ended with exit code $rc and gave no result."
+  fi
+  # A kill-session leaves no window to point to.
   tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
+  if [[ -n $tmux_session ]]; then
+    message+=" See tmux session $tmux_session (M-s)."
+  fi
   source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
-  notify "$(_claude_factory_run_message "$rc" "${commits:-0}" "$tmux_session")" \
-    'Claude factory' "${PWD:t} ($label)" Glass
+  notify "$message" 'Claude factory' "${PWD:t} ($label)" Glass
 
   trap - HUP TERM
   exec zsh -i
-}
-
-# Print the text of the notification.
-#
-# Arguments:
-#   The exit code of `claude_factory run`.
-#   The number of new commits.
-#   The name of the tmux session, or nothing after a kill-session, which
-#   leaves no window to point to.
-function _claude_factory_run_message() {
-  emulate -L zsh
-  local -i rc=$1
-  local commits=$2 tmux_session=$3
-  local message shown='The report is'
-  case $rc in
-    0) message="Completed with $commits new commits." ;;
-    1)
-      message='The run did not start.'
-      shown='The reason is'
-      ;;
-    3) message="Halted after $commits new commits." ;;
-    4) message="Stopped after $commits new commits." ;;
-    *) message="Ended with exit code $rc after $commits new commits." ;;
-  esac
-  if [[ -n $tmux_session ]]; then
-    message+=" $shown in tmux session $tmux_session (M-s)."
-  fi
-  print -r -- "$message"
 }
 
 # Browse Claude Code's auto-memory across every project: pick with fzf, read in
