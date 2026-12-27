@@ -168,9 +168,16 @@ function tmux() {
   return 0
 }
 
-chezmoi execute-template --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" \
-  >"$scratch/claude.zsh" || exit 1
-source -- "$scratch/claude.zsh" || exit 1
+# load <true or false>: sources the functions that a company machine gets, or
+# those of another machine.
+function load() {
+  local lib=$scratch/claude-company-$1.zsh
+  chezmoi execute-template \
+    --override-data "{\"myComputer\":{\"isCompanyMachine\":$1}}" \
+    --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" >"$lib" &&
+    source -- "$lib"
+}
+load false || exit 1
 
 typeset scratch_repo=$scratch/repo
 mkdir -p -- "$scratch_repo/sub/my plan"
@@ -295,7 +302,7 @@ STUB_WAIT=''
 open_window
 assert 'the window starts the driver with the plan and the flags' \
   is_lines "$dir/run.args" run my-plan --result-file \
-  "$TMPDIR/$session.result" --run-usd 60 --stop-at 06:30
+  "$TMPDIR/$session.result" --draft-pr --run-usd 60 --stop-at 06:30
 assert 'the driver gets the assignments of pycli_cmdline' \
   has "$dir/run.env" set
 assert 'the driver runs in the repository root' \
@@ -335,10 +342,20 @@ assert 'the text says how many plans start' \
 open_window
 assert 'the window starts a queue with the plans in their order' \
   is_lines "$dir/queue.args" queue plan-a "$scratch_repo/sub/my plan" plan-c \
-  --result-file "$TMPDIR/$session.result" --queue-usd 60
+  --result-file "$TMPDIR/$session.result" --draft-pr --queue-usd 60
 assert 'no single run starts' [ ! -e "$dir/run.args" ]
 assert 'the subtitle says how many plans ran' \
   has "$dir/notify.log" 'repo (3 plans)'
+
+print -r -- $'\n# Launch: a company machine'
+
+new_case company
+load true
+launch "$scratch_repo" my-plan
+open_window
+load false
+assert 'the driver does not get --draft-pr' is_lines "$dir/run.args" \
+  run my-plan --result-file "$TMPDIR/$session.result"
 
 print -r -- $'\n# Launch: words that a shell would change'
 
@@ -347,7 +364,7 @@ typeset odd="it's a \$HOME *; plan"
 launch "$scratch_repo" "$odd" --run-usd '1 "2" $3'
 open_window
 assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
-  --result-file "$TMPDIR/$session.result" --run-usd '1 "2" $3'
+  --result-file "$TMPDIR/$session.result" --draft-pr --run-usd '1 "2" $3'
 open_progress_pane
 assert 'the progress pane gets them unchanged' \
   has_lines "$dir/status.args" status "$odd" --follow
