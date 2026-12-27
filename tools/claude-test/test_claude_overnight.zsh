@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Tests for claude_overnight in dot_config/zsh/src/claude.zsh: the option
+# Tests for claude_overnight in dot_config/zsh/src/claude.zsh.tmpl: the option
 # parse, the parse of the "Done when" section, and _claude_overnight_run with
 # stub claude, zsh, caffeinate, tmux and notify. No real claude, tmux or
 # notification starts.
@@ -17,7 +17,6 @@ setopt typeset_silent no_bg_nice
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 typeset repo=${0:A:h:h:h}
-typeset lib=$repo/dot_config/zsh/src/claude.zsh
 typeset real_zsh=${commands[zsh]}
 integer failures=0 total=0
 
@@ -98,7 +97,9 @@ function tmux() {
   return 0
 }
 
-source -- "$lib" || exit 1
+chezmoi execute-template --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" \
+  >"$scratch/claude.zsh" || exit 1
+source -- "$scratch/claude.zsh" || exit 1
 
 # The scratch repository. Claude Code does not trust this folder, so git
 # cannot sign here.

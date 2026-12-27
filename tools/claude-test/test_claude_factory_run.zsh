@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Tests for claude_factory_run in dot_config/zsh/src/claude.zsh, with stub
+# Tests for claude_factory_run in dot_config/zsh/src/claude.zsh.tmpl, with stub
 # claude_factory, zsh, caffeinate, tmux and notify. No real claude, tmux or
 # notification starts.
 #
@@ -18,7 +18,6 @@ export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
   GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 
 typeset repo=${0:A:h:h:h}
-typeset lib=$repo/dot_config/zsh/src/claude.zsh
 typeset real_zsh=${commands[zsh]}
 integer failures=0 total=0
 
@@ -169,7 +168,9 @@ function tmux() {
   return 0
 }
 
-source -- "$lib" || exit 1
+chezmoi execute-template --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" \
+  >"$scratch/claude.zsh" || exit 1
+source -- "$scratch/claude.zsh" || exit 1
 
 typeset scratch_repo=$scratch/repo
 mkdir -p -- "$scratch_repo/sub/my plan"
