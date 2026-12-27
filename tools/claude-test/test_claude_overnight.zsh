@@ -101,8 +101,12 @@ chezmoi execute-template --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" \
   >"$scratch/claude.zsh" || exit 1
 source -- "$scratch/claude.zsh" || exit 1
 
-# The scratch repository. Claude Code does not trust this folder, so git
-# cannot sign here.
+print -r -- $'\n# The scratch repository'
+
+assert 'git reads no config of the user or of the system' \
+  [ "$(git var GIT_CONFIG_GLOBAL):$(git var GIT_CONFIG_SYSTEM)" = /dev/null: ]
+
+# Claude Code does not trust this folder, so git cannot sign here.
 typeset scratch_repo=$scratch/repo
 mkdir -p -- "$scratch_repo"
 cd -- "$scratch_repo" || exit 1

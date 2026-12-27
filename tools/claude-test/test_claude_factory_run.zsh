@@ -66,7 +66,7 @@ export TMPDIR=$scratch/tmp
 # real driver, this one empties the result file first, writes its last line
 # there, and writes nothing there for a flag that it does not know (exit code
 # 2). STUB_RESULT is the line. It is empty for a driver that something killed.
-cat>"$scratch/claude_factory" <<'EOF'
+cat >"$scratch/claude_factory" <<'EOF'
 #!/usr/bin/env bash
 subcommand=$1
 printf '%s\n' "$@" >>"$STUB_DIR/$subcommand.args"
@@ -178,6 +178,11 @@ function load() {
     source -- "$lib"
 }
 load false || exit 1
+
+print -r -- $'\n# The scratch repository'
+
+assert 'git reads no config of the user or of the system' \
+  [ "$(git var GIT_CONFIG_GLOBAL):$(git var GIT_CONFIG_SYSTEM)" = /dev/null: ]
 
 typeset scratch_repo=$scratch/repo
 mkdir -p -- "$scratch_repo/sub/my plan"
