@@ -1,6 +1,6 @@
 ---
 name: factory-plan
-description: Turn a spec into a plan of small steps that claude_factory can run overnight. Proposes the phases, the branch and the commands, waits for approval, then writes the steps and validates the plan. Use when the user wants to plan a spec for claude_factory, asks for a factory plan or an overnight plan, or runs /factory-plan. It never starts the run.
+description: Turn a spec into a plan of small steps that claude_factory can run overnight. Proposes the phases, the branch, the pull request and the commands, waits for approval, then writes the steps and validates the plan. Use when the user wants to plan a spec for claude_factory, asks for a factory plan or an overnight plan, or runs /factory-plan. It never starts the run.
 argument-hint: <path of the spec>
 ---
 
@@ -13,8 +13,8 @@ session in the repo that the plan changes, while the user is there.
 
 Two rules hold in every step:
 
-- **Never start a run.** Do not run `claude_factory run` or
-  `claude_factory_run`. The user starts the night from a terminal.
+- **Never start a run.** Do not run `claude_factory run`, `claude_factory queue`
+  or `claude_factory_run`. The user starts the night from a terminal.
 - **Do not do the work of the plan.** Change no file of the repo and create no
   branch. The driver creates the branch.
 
@@ -52,7 +52,8 @@ the CI config, and find:
 - **`final_checkpoint`:** the whole suite and the linters of the repo.
 - **`lint`:** for each file type that the plan changes, the command that lints
   one file.
-- **The conventions** for the branch name and the commit subject.
+- **The conventions** for the branch name, the commit subject, the title of a
+  pull request, and the line in it that names the issues.
 
 Run each command that only checks, to see that it exists and passes on the
 current tree. Do not put a command that is red now in the plan: at the
@@ -60,6 +61,20 @@ checkpoint, an agent would repair code that the plan does not own, or the run
 would halt. Name each red command in Step 3. The user repairs it before the
 night, or approves the plan without it. If a command cannot run in the sandbox,
 say so in Step 3. The driver runs it outside the sandbox.
+
+Find out whether the branch that the plan starts from is behind `origin`. This
+is the local default branch, or the `base` of a plan that builds on another
+branch. The driver fetches nothing, so commits that only `origin` has are not in
+the run. Run each command alone in its own Bash call, because the sandbox hides
+the login of `git` from a longer command line:
+
+```sh
+git fetch origin
+git rev-list --count <branch>..origin/<branch>
+```
+
+If the count is not 0, or if you could not check it, say so in Step 3. Do not
+update the branch yourself.
 
 Then read the code that the spec changes, and an example of each pattern that
 the steps must follow. Do not plan a file that you did not look for.
@@ -71,7 +86,14 @@ Show the user:
 1. **The phases**, in order: for each one, what the user can do after it, the
    titles of its steps and the files that it touches. The tree is green after
    each phase.
-1. **The branch name**, which is not the default branch.
+1. **The branch name**, which is not the default branch. Name the `base` too, if
+   the plan does not start from the default branch. If the branch that it starts
+   from is behind `origin`, say by how many commits, so that the user can update
+   it before the night.
+1. **The pull request:** its title, and the line about the issues, such as
+   `Closes #12.` or `Part of #12.`. The driver can open it as a draft when the
+   run has completed. If the repo is not on GitHub, or the user wants no pull
+   request, say that the plan gets none.
 1. **The commands**, with the file that each one comes from, and the result
    when you ran it.
 1. **The plan name**, short and in kebab case.
@@ -81,8 +103,8 @@ Show the user:
 Then end your turn and wait for the approval. The user can reorder, merge,
 split, add or remove phases, and change each name and command. After a change,
 show the outline again. Do not write the steps, or any part of `plan.md`,
-before the user approves the outline, the branch and the commands. A question
-from the user is not an approval.
+before the user approves the outline, the branch, the pull request and the
+commands. A question from the user is not an approval.
 
 A first plan has about five steps. If the spec needs many more, propose one plan
 for each part.
@@ -103,7 +125,9 @@ Ask the user for another plan name. If it has only a `plan.md`, ask before you
 replace it.
 
 Write the file with the Write tool, in the format of `claude_factory format`.
-Copy the ticket of the spec into `ticket`. In each step:
+Copy the ticket of the spec into `ticket`, and the approved title and line about
+the issues into `pull_request`. Leave `pull_request` out if the plan gets none,
+and `base` if the plan starts from the default branch. In each step:
 
 - **Write for a worker that sees only this step.** Put in the names, the
   signatures, the values, the error cases and the decisions of the spec that it
@@ -123,9 +147,13 @@ claude_factory validate <path of plan.md>
 
 Repair each fault that it prints in `plan.md`, and run it again, until it prints
 `no fault`. Repair the cause. Do not drop a file, a check or a requirement to
-make a fault go away. If a repair changes the approved phases, branch or
-commands, ask the user again.
+make a fault go away. If a repair changes the approved phases, branch, pull
+request or commands, ask the user again.
 
+- `validate` looks at the files of the branch that is checked out. If the plan
+  starts from another branch, it can report a file that only that branch has.
+  Then ask the user to check out that branch, and validate again. The driver
+  itself validates on the right branch.
 - `validate` writes `plan.json` beside the plan when there is no fault. A
   `plan.json` that exists wins. If you change the steps after that, and the user
   did not edit `plan.json`, delete it and run `validate` again.
@@ -139,12 +167,22 @@ knows that it has none.
 ## Step 6: Hand over
 
 Give the user the path of the plan, the number of phases and steps, the branch,
-and each requirement that the plan leaves out. End with the command that starts
-the night, for a terminal in the repo:
+the title of the pull request, and each requirement that the plan leaves out.
+End with the command that starts the night, for a terminal in the repo:
 
 ```sh
 claude_factory_run <plan>
 ```
+
+If other plans of this repo wait for the same night, name one command for all of
+them. They run one after the other, in the order of the command:
+
+```sh
+claude_factory_run <plan> <plan> <plan>
+```
+
+On the company machine, the pull requests need `--draft-pr` at the end of the
+command. Elsewhere, `--no-draft-pr` turns them off for one night.
 
 The tree must be clean before the start. Do not run the command, also when the
 user approves the plan.

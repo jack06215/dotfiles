@@ -1,0 +1,445 @@
+#!/usr/bin/env zsh
+# Tests for claude_factory_run in dot_config/zsh/src/claude.zsh.tmpl, with stub
+# claude_factory, zsh, caffeinate, tmux and notify. No real claude, tmux or
+# notification starts.
+#
+#   zsh tools/claude-test/test_claude_factory_run.zsh
+#
+# The scratch folder stays in $TMPDIR, so that you can look at the output of
+# each case. The script prints its path.
+
+emulate -R zsh
+setopt typeset_silent no_bg_nice extended_glob
+
+# The git config of the user can turn on core.fsmonitor. git then starts a
+# daemon for the scratch repository, which stays after the test.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
+  GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+
+typeset repo=${0:A:h:h:h}
+typeset real_zsh=${commands[zsh]}
+integer failures=0 total=0
+
+# assert <description> <command> [<argument>...]
+function assert() {
+  total+=1
+  if "${(@)argv[2,-1]}"; then
+    print -r -- "ok    $1"
+  else
+    failures+=1
+    print -r -- "FAIL  $1"
+  fi
+}
+
+# has <file> <text>: the file contains the text.
+function has() {
+  [[ -r $1 && $(<"$1") == *"$2"* ]]
+}
+
+# lacks <file> <text>: the file does not contain the text.
+function lacks() {
+  [[ -r $1 && $(<"$1") != *"$2"* ]]
+}
+
+# has_lines <file> <line>...: the lines follow each other in the file.
+function has_lines() {
+  [[ -r $1 && $'\n'$(<"$1")$'\n' == *$'\n'"${(pj:\n:)argv[2,-1]}"$'\n'* ]]
+}
+
+# is_lines <file> <line>...: the file holds these lines and no other.
+function is_lines() {
+  [[ -r $1 && $(<"$1") == "${(pj:\n:)argv[2,-1]}" ]]
+}
+
+typeset scratch
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/claude_factory_run-test.XXXXXX") || exit 1
+scratch=${scratch:A}
+print -r -- "Scratch folder: $scratch"
+
+mkdir -p -- "$scratch/bin" "$scratch/zdotdir/src" "$scratch/cases" \
+  "$scratch/tmp"
+# The launcher puts the result file of the driver there.
+export TMPDIR=$scratch/tmp
+
+# Each stub records what it got under $STUB_DIR, the folder of the case. As the
+# real driver, this one empties the result file first, writes its last line
+# there, and writes nothing there for a flag that it does not know (exit code
+# 2). STUB_RESULT is the line. It is empty for a driver that something killed.
+cat >"$scratch/claude_factory" <<'EOF'
+#!/usr/bin/env bash
+subcommand=$1
+printf '%s\n' "$@" >>"$STUB_DIR/$subcommand.args"
+pwd -P >"$STUB_DIR/$subcommand.cwd"
+printf '%s\n' "$STUB_ENV" >"$STUB_DIR/$subcommand.env"
+
+if [[ $subcommand == status ]]; then
+  if [[ $2 == lost-* ]]; then
+    echo "claude_factory: $2/plan.md cannot be read" >&2
+    exit 1
+  fi
+  echo 'stub status'
+  exit 0
+fi
+
+if [[ $STUB_RC == 2 ]]; then
+  echo 'claude_factory: error: unrecognized arguments' >&2
+  exit 2
+fi
+result_file=/dev/null
+while (($# > 0)); do
+  if [[ $1 == --result-file ]]; then
+    result_file=$2
+  fi
+  shift
+done
+: >"$result_file"
+trap 'echo TERM >"$STUB_DIR/driver.signal"
+  echo "Stopped: the stub got TERM." >"$result_file"
+  exit 4' TERM
+
+before=$(git symbolic-ref --short HEAD)
+if [[ -n $STUB_BRANCH ]]; then
+  git switch -q "$STUB_BRANCH"
+fi
+# Two commits with the same parent, message and second are the same commit, so
+# each case has its own message.
+git commit -q --allow-empty -m "stub step commit of ${STUB_DIR##*/}"
+echo 'stub report'
+if [[ -n $STUB_WAIT ]]; then
+  echo ready >"$STUB_DIR/driver.ready"
+  for ((i = 0; i < 100; i++)); do sleep 0.1; done
+fi
+# A queue ends on the branch that was checked out before it.
+if [[ $subcommand == queue ]]; then
+  git switch -q "$before"
+fi
+if [[ -n $STUB_RESULT ]]; then
+  echo "$STUB_RESULT" >"$result_file"
+fi
+exit "${STUB_RC:-0}"
+EOF
+
+# _claude_factory_run ends with exec zsh -i, which would wait for input.
+cat >"$scratch/bin/zsh" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == -i ]]; then
+  pwd -P >"\$STUB_DIR/shell.cwd"
+  exit 0
+fi
+exec "$real_zsh" "\$@"
+EOF
+
+print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
+# For the commands that start in a new shell, which has no tmux function.
+cat >"$scratch/bin/tmux" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
+EOF
+chmod +x "$scratch/claude_factory" "$scratch"/bin/*
+
+cat >"$scratch/zdotdir/src/notify.zsh" <<'EOF'
+function notify() {
+  print -rl -- "$@" >"$STUB_DIR/notify.log"
+}
+EOF
+
+path=("$scratch/bin" $path)
+export ZDOTDIR=$scratch/zdotdir
+
+# As the real one: assignments first, then a quoted command.
+function pycli_cmdline() {
+  [[ $1 == claude_factory ]] || return 1
+  print -r -- "STUB_ENV=set PATH=\"\$PATH\" ${(q)scratch}/claude_factory" \
+    "${(j: :)${(q)@[2,-1]}}"
+}
+
+# tmux.log gets each argument on a line. new-session.cmd and split-window.cmd
+# hold the words after --, so that a test can run them. STUB_SESSION is the
+# name of the session. It is empty for a session that is gone.
+function tmux() {
+  print -rl -- "$@" >>"$STUB_DIR/tmux.log"
+  case $1 in
+    new-session|split-window)
+      print -rN -- "${(@)argv[${argv[(i)--]}+1,-1]}" >"$STUB_DIR/$1.cmd"
+      ;;
+    display-message) print -r -- "$STUB_SESSION" ;;
+  esac
+  return 0
+}
+
+# load <true or false>: sources the functions that a company machine gets, or
+# those of another machine.
+function load() {
+  local lib=$scratch/claude-company-$1.zsh
+  chezmoi execute-template \
+    --override-data "{\"myComputer\":{\"isCompanyMachine\":$1}}" \
+    --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" >"$lib" &&
+    source -- "$lib"
+}
+load false || exit 1
+
+print -r -- $'\n# The scratch repository'
+
+assert 'git reads no config of the user or of the system' \
+  [ "$(git var GIT_CONFIG_GLOBAL):$(git var GIT_CONFIG_SYSTEM)" = /dev/null: ]
+
+typeset scratch_repo=$scratch/repo
+mkdir -p -- "$scratch_repo/sub/my plan"
+cd -- "$scratch_repo" || exit 1
+git init -q --initial-branch=work || exit 1
+git commit -q --allow-empty -m seed || exit 1
+
+# new_case <name>: makes the folder of the case and clears the stub settings.
+function new_case() {
+  dir=$scratch/cases/$1
+  mkdir -p -- "$dir"
+  export STUB_DIR=$dir STUB_RC=0 STUB_WAIT='' STUB_BRANCH='' STUB_SESSION='' \
+    STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
+}
+
+# launch <folder> <argument>...: runs claude_factory_run from the folder. Sets
+# session to the name of the tmux session.
+function launch() {
+  (cd -- "$1" && claude_factory_run "${(@)argv[2,-1]}") \
+    </dev/null >"$dir/launch.log" 2>&1
+  local -i status_of_launch=$?
+  session=$(grep -m1 '^factory-' "$dir/tmux.log" 2>/dev/null)
+  return $status_of_launch
+}
+
+# open_window: runs the words that the launcher gave to `tmux new-session`, in
+# a new shell without the functions of this script.
+function open_window() {
+  local -a words
+  words=("${(@0)$(<"$dir/new-session.cmd")}")
+  (cd -- "$scratch_repo" && "${(@)words[1,-2]}") \
+    </dev/null >"$dir/window.log" 2>&1
+}
+
+# open_progress_pane: the same for the words of `tmux split-window`.
+function open_progress_pane() {
+  local -a words
+  words=("${(@0)$(<"$dir/split-window.cmd")}")
+  "${(@)words[1,-2]}" </dev/null >"$dir/watch.log" 2>&1
+}
+
+# run_window <run or queue> [<signal>]: runs _claude_factory_run as the tmux
+# window would, and sends the signal (TERM) to it when STUB_WAIT is set and the
+# stub driver works.
+function run_window() {
+  (
+    cd -- "$scratch_repo" &&
+      _claude_factory_run my-plan \
+        "$(pycli_cmdline claude_factory "$1" my-plan \
+          --result-file "$dir/result")" "$dir/result"
+  ) </dev/null >"$dir/window.log" 2>&1 &
+  local pid=$!
+  if [[ -n $STUB_WAIT ]]; then
+    local -i tries=0
+    while [[ ! -e $dir/driver.ready ]] && ((tries++ < 100)); do
+      sleep 0.1
+    done
+    kill -"${2:-TERM}" "$pid"
+  fi
+  wait "$pid"
+}
+
+typeset dir session
+integer rc
+
+print -r -- $'\n# Launch: arguments'
+
+new_case usage
+launch "$scratch_repo"
+rc=$?
+assert 'no plan gives the usage and 64' [ $rc -eq 64 ]
+launch "$scratch_repo" --run-usd 5
+rc=$?
+assert 'a flag in place of the plan gives 64' [ $rc -eq 64 ]
+assert 'no tmux command ran' [ ! -e "$dir/tmux.log" ]
+launch "$scratch" my-plan
+rc=$?
+assert 'a folder that is not in a repository is refused' [ $rc -eq 1 ]
+
+print -r -- $'\n# Launch: plans that cannot be read'
+
+new_case unreadable
+launch "$scratch_repo" lost-one my-plan lost-two
+rc=$?
+assert 'the launcher fails' [ $rc -eq 1 ]
+assert 'the reason shows for the first one' \
+  has "$dir/launch.log" 'lost-one/plan.md cannot be read'
+assert 'the reason shows for the last one' \
+  has "$dir/launch.log" 'lost-two/plan.md cannot be read'
+assert 'no tmux command ran' [ ! -e "$dir/tmux.log" ]
+
+print -r -- $'\n# Launch: one plan'
+
+new_case launch
+STUB_WAIT=1
+zmodload zsh/datetime
+float start=$EPOCHREALTIME
+launch "$scratch_repo/sub" my-plan --run-usd 60 --stop-at 06:30
+rc=$?
+assert 'the launcher succeeds' [ $rc -eq 0 ]
+assert 'the launcher returns at once' eval '((EPOCHREALTIME - start < 5))'
+assert 'the launcher only reads the plan' \
+  is_lines "$dir/status.args" status my-plan
+assert 'it reads the plan from the repository root' \
+  is_lines "$dir/status.cwd" "$scratch_repo"
+assert 'it does not show the status' lacks "$dir/launch.log" 'stub status'
+assert 'the driver does not run in the foreground' [ ! -e "$dir/run.args" ]
+assert 'the session starts in the repository root' \
+  has_lines "$dir/tmux.log" -c "$scratch_repo" --
+assert 'the session name is factory-<YYYYMMDD-HHMMSS>' \
+  eval '[[ $session == factory-[0-9](#c8)-[0-9](#c6) ]]'
+assert 'the session gets the @hatch_dedicated mark' has_lines \
+  "$dir/tmux.log" set-option -t "=$session:" @hatch_dedicated claude
+assert 'the session gets detach-on-destroy' has_lines \
+  "$dir/tmux.log" set-option -t "=$session:" detach-on-destroy on
+assert 'the progress pane gets the @overnight_watch mark' has_lines \
+  "$dir/tmux.log" @overnight_watch 1
+assert 'the text names the plan' \
+  has "$dir/launch.log" "started my-plan in tmux session $session"
+
+STUB_WAIT=''
+open_window
+assert 'the window starts the driver with the plan and the flags' \
+  is_lines "$dir/run.args" run my-plan --result-file \
+  "$TMPDIR/$session.result" --draft-pr --run-usd 60 --stop-at 06:30
+assert 'the driver gets the assignments of pycli_cmdline' \
+  has "$dir/run.env" set
+assert 'the driver runs in the repository root' \
+  is_lines "$dir/run.cwd" "$scratch_repo"
+assert 'the notification gives the result line of the driver' \
+  has "$dir/notify.log" "$STUB_RESULT"
+assert 'the result file is gone' [ ! -e "$TMPDIR/$session.result" ]
+open_progress_pane
+assert 'the progress pane follows the status of the plan' \
+  has_lines "$dir/status.args" status my-plan --follow
+assert 'the progress pane shows the status' has "$dir/watch.log" 'stub status'
+
+# printed <word>: runs the `tmux <word> ...` command that the launcher printed,
+# as if the user typed it. The stub tmux records what it gets.
+function printed() {
+  local line
+  line=$(grep -o "tmux $1 -t [^ ,;\"]*" "$dir/launch.log") || return 1
+  : >"$dir/tmux.log"
+  eval "$line" 2>>"$dir/printed.log" &&
+    has_lines "$dir/tmux.log" "$1" -t "$session"
+}
+assert 'the printed attach command works in zsh' printed attach
+assert 'the printed kill-session command works in zsh' printed kill-session
+
+print -r -- $'\n# Launch: three plans'
+
+new_case three
+launch "$scratch_repo/sub" plan-a 'my plan' plan-c --queue-usd 60
+rc=$?
+assert 'the launcher succeeds' [ $rc -eq 0 ]
+assert 'the launcher reads each plan, and a path becomes absolute' \
+  is_lines "$dir/status.args" status plan-a \
+  status "$scratch_repo/sub/my plan" status plan-c
+assert 'no progress pane opens' [ ! -e "$dir/split-window.cmd" ]
+assert 'the text says how many plans start' \
+  has "$dir/launch.log" "started 3 plans in tmux session $session"
+open_window
+assert 'the window starts a queue with the plans in their order' \
+  is_lines "$dir/queue.args" queue plan-a "$scratch_repo/sub/my plan" plan-c \
+  --result-file "$TMPDIR/$session.result" --draft-pr --queue-usd 60
+assert 'no single run starts' [ ! -e "$dir/run.args" ]
+assert 'the subtitle says how many plans ran' \
+  has "$dir/notify.log" 'repo (3 plans)'
+
+print -r -- $'\n# Launch: a company machine'
+
+new_case company
+load true
+launch "$scratch_repo" my-plan
+open_window
+load false
+assert 'the driver does not get --draft-pr' is_lines "$dir/run.args" \
+  run my-plan --result-file "$TMPDIR/$session.result"
+
+print -r -- $'\n# Launch: words that a shell would change'
+
+new_case words
+typeset odd="it's a \$HOME *; plan"
+launch "$scratch_repo" "$odd" --run-usd '1 "2" $3'
+open_window
+assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
+  --result-file "$TMPDIR/$session.result" --draft-pr --run-usd '1 "2" $3'
+open_progress_pane
+assert 'the progress pane gets them unchanged' \
+  has_lines "$dir/status.args" status "$odd" --follow
+assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
+
+print -r -- $'\n# Run: a driver that gives a result'
+
+new_case result
+STUB_RC=3 STUB_SESSION=factory-1
+STUB_RESULT='Halted: step 1.2 stayed red. 1 commit, $8.50. 3 things need you.'
+run_window run
+assert 'the notification gives the result line and the tmux session' \
+  has_lines "$dir/notify.log" \
+  "$STUB_RESULT See tmux session factory-1 (M-s)." \
+  'Claude factory' 'repo (my-plan)'
+assert 'the window shows the report' has "$dir/window.log" 'stub report'
+assert 'the window shows the commit' has "$dir/window.log" 'stub step commit'
+assert 'a shell opens in the repository' has "$dir/shell.cwd" "$scratch_repo"
+assert 'the result file is gone' [ ! -e "$dir/result" ]
+
+print -r -- $'\n# Run: a driver that gives no result'
+
+new_case usage-error
+STUB_RC=2
+run_window run
+assert 'the notification gives the exit code' has "$dir/notify.log" \
+  'The driver ended with exit code 2 and gave no result.'
+assert 'the window shows the error' \
+  has "$dir/window.log" 'unrecognized arguments'
+
+new_case killed
+STUB_RC=137 STUB_RESULT=''
+run_window run
+assert 'an empty result file is no result' has "$dir/notify.log" \
+  'The driver ended with exit code 137 and gave no result.'
+
+print -r -- $'\n# Run: the branch of the plan has earlier commits'
+
+git branch plan-branch
+git branch other HEAD~2
+typeset subcommand
+for subcommand in run queue; do
+  new_case "resume-$subcommand"
+  git switch -q other
+  STUB_BRANCH=plan-branch
+  run_window "$subcommand"
+  assert "$subcommand: the window shows only the commit of this run" \
+    [ "$(grep -c 'stub step commit' "$dir/window.log")" = 1 ]
+done
+
+print -r -- $'\n# Run: TERM'
+
+new_case term
+STUB_WAIT=1
+run_window run
+assert 'TERM reaches the driver' has "$dir/driver.signal" TERM
+assert 'the notification says stopped' \
+  has "$dir/notify.log" 'Stopped: the stub got TERM.'
+
+print -r -- $'\n# Run: HUP, as from tmux kill-session'
+
+new_case hup
+STUB_WAIT=1
+run_window run HUP
+assert 'HUP to the window gives the driver a TERM' \
+  has "$dir/driver.signal" TERM
+assert 'the notification says stopped' \
+  has "$dir/notify.log" 'Stopped: the stub got TERM.'
+assert 'the notification names no session that is gone' \
+  lacks "$dir/notify.log" 'tmux session'
+
+print -r -- $'\n'"$((total - failures)) of $total assertions passed."
+((failures == 0))
