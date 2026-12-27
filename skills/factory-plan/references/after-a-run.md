@@ -51,8 +51,9 @@ this comparison finds a requirement that the plan forgot.
 ## 3. Sort what is open
 
 First, leave out each gap that the spec lists under the heading
-`## Accepted gaps`. Then make each other item of the page one of these: a new
-step, a correction, a question to the user, or nothing.
+`## Accepted gaps`. When there is no spec, that heading is in `plan.md`. Then
+make each other item of the page one of these: a new step, a correction, a
+question to the user, or nothing.
 
 Find the item by its bold words. If the bold words are the same, the start of
 its line `Repair:` decides.
@@ -122,3 +123,81 @@ Otherwise, show the user:
 Then end your turn and wait for the approval, as in "Step 3: Propose the
 outline, and wait" of the skill. Change no file before that. A question from the
 user is not an approval.
+
+## 5. Change the plan
+
+Start only after the user approved the outline. First, decide which plan gets
+the steps:
+
+- **The pull request is open, or there is none, and the branch exists:** change
+  the same plan, as described below.
+- **The pull request is merged:** write a new plan from the default branch, for
+  the same spec. The gaps are its input. Go on with "Step 2: Find the commands
+  and the conventions" of the skill, and leave the old plan as it is. The driver
+  still commits to a merged branch, but it pushes nothing.
+- **The pull request was closed without a merge, or the branch is gone without a
+  merge:** ask the user. The driver does not create a lost branch again. It
+  pushes nothing for a closed pull request.
+
+Change the same plan like this:
+
+1. Before the first change, run `claude_factory validate <plan>`. If it prints
+   that `plan.json` differs from the plan, the user edited `plan.json`. Keep it,
+   and add the new steps to it too. In each other case, delete `plan.json` after
+   the change. `validate` then writes it again. If an old `plan.json` stays as
+   it was, `validate` reports each new step.
+1. Put the new steps in a new phase at the end of the plan. Its number is one
+   more than the highest phase number. Follow the rules of "Step 4: Write the
+   plan" of the skill for each step. Describe in words the gap that the step
+   closes, because its worker sees only that step.
+1. Never use a number again. Never change the number of a committed step, and
+   never remove a committed step. The driver knows from the numbers alone which
+   steps are done. A new step with an old number never runs. An old step with a
+   new number runs again.
+1. Do not expect a committed step to run again because you changed its text. It
+   runs again only when an open claim of it did not hold, and the repair is "Run
+   the plan again".
+1. Keep `repo` and `branch` in the front matter as they are. You can add
+   `pull_request`.
+
+After the approval, you can also change these:
+
+- **The spec:** only the corrections that the user approved.
+- **The accepted gaps:** add each gap that the user accepts as it is under the
+  heading `## Accepted gaps`, at the end of the spec. Write the claim and the
+  reason. If there is no spec, put the heading in `plan.md`, above
+  `## Implementation Plan`. The note does not close a claim for the driver. The
+  claim stays on the page, and a later run can give it to an agent again. Tell
+  the user that.
+- **The text of the pull request:** only when the user approved it.
+
+Change nothing else: no code, no tests, no docs, no commit and no branch.
+
+## 6. Validate it and hand it over
+
+1. Run `claude_factory validate <plan>` until it prints `no fault`. Repair the
+   faults as in "Step 5: Validate the plan" of the skill.
+1. Run `claude_factory status <plan>`. It must list each new step as
+   `not started`, and each committed step as before. This finds a fault that
+   `validate` cannot see. If a code block in an older step holds an odd number
+   of lines that start with three backticks, `validate` does not see the steps
+   after it, and still prints `no fault`. If a new step is missing, repair that
+   code block in the older step, delete `plan.json`, and run both commands
+   again.
+1. Find out whether somebody pushed to the branch. If the branch is not on
+   GitHub yet, there is nothing to compare. Otherwise, run each command alone in
+   its Bash call:
+
+    ```sh
+    git fetch origin
+    git rev-list --count <branch>..origin/<branch>
+    ```
+
+    If the count is not 0, somebody pushed to the branch. The driver pushes
+    without force, so its push would fail. Tell the user, and do not update the
+    branch.
+1. Give the user the new steps, the steps that run again, the changes of the
+   spec, and the accepted gaps. End with the same start command as in "Step 6:
+   Hand over" of the skill. Never run it.
+1. Tell the user to type `/factory-plan <plan>` again after that run. The work
+   ends when nothing is left.
