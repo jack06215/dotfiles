@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Interactive picker for running coding agents.
+# Interactive picker for running coding agents and factory runs.
 #
 #   picker.sh           fzf picker; on enter, jumps to the chosen agent.
 #   picker.sh --list    print the rows only (used by fzf's ctrl-x reload).
@@ -11,11 +11,14 @@
 #                       capture <pane> without its trailing blank lines, which
 #                       would otherwise leave fzf's `follow` scrolled onto padding.
 #
-# Rows come from agents.sh, one per agent that reported into a tmux pane. Two
-# kinds of row jump differently:
+# Rows come from agents.sh, one per tmux pane with a record. A row is a coding
+# agent (@hatch, written by hooks/status.sh) or a factory run (@hatch_run, a
+# record of the same form that claude_factory_run in claude.zsh writes for the
+# whole run). @hatch wins on a pane that has both. Two kinds of row jump
+# differently:
 #   dedicated  an agent in a session launch.sh created (prefix + y) -
 #              resumed in the popup, over the window it was launched from.
-#   loose      an agent running in any other pane - focused in place.
+#   loose      an agent or a run in any other pane - focused in place.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=helpers.sh
@@ -25,11 +28,12 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # SIGTERM to the pane's foreground process group leader. That is the agent:
 # status.sh lets only the agent in the pane's foreground claim it, and the
 # record is checked first, so a pane that has moved on to something else since
-# the list was drawn is left alone.
+# the list was drawn is left alone. In a factory run, the leader is the shell of
+# claude_factory_run, which passes TERM on to the driver.
 kill_agent() {
   local tty command record pid
   IFS=$'\t' read -r tty command record <<EOF
-$(tmux display-message -p -t "$1" $'#{pane_tty}\t#{pane_current_command}\t#{@hatch}' 2>/dev/null)
+$(tmux display-message -p -t "$1" $'#{pane_tty}\t#{pane_current_command}\t#{?@hatch,#{@hatch},#{@hatch_run}}' 2>/dev/null)
 EOF
   # The record's last field, past agent|state|seen|session|.
   [ -n "$record" ] && [ "$command" = "${record#*|*|*|*|}" ] || return 0
