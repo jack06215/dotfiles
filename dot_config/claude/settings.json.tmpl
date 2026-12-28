@@ -199,6 +199,10 @@
       "Bash(bazel info *)",
       "Bash(bazel query *)",
       "Bash(bazel run //tools/*)",
+      "Bash(bazel run //packages/dagster_mobile_sample:check_queries)",
+      "Bash(bazel run //packages/dagster_mobile_sample:check_queries *)",
+      "Bash(src/main/dart/check.sh)",
+      "Bash(src/main/dart/check.sh *)",
       "Bash(bazel test *)",
       "Bash(docker compose logs *)",
       "Bash(docker compose ps *)",
@@ -437,7 +441,9 @@
       "chezmoi *",
       "docker *",
       "gh *",
-      "git *"
+      "git *",
+      "src/main/dart/check.sh",
+      "src/main/dart/check.sh *"
     ],
     {{- /* uv takes a lock in its cache even for uv run --frozen, so without
            this every uv command fails here and retries unsandboxed. The path
