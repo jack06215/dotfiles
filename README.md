@@ -278,6 +278,9 @@ Before you leave home:
 5. Install Tailscale on a phone and turn off its Wi-Fi. Select the exit node,
    then make sure that a "what is my IP" page shows your home address.
 
+To use the exit node from devices that do not have Tailscale, set up a
+[travel router](docs/travel-router.md).
+
 `travel_mode off` withdraws the exit node and restores the sleep settings.
 
 > [!IMPORTANT]
