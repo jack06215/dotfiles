@@ -198,6 +198,8 @@
       "Bash(bazel cquery *)",
       "Bash(bazel info *)",
       "Bash(bazel query *)",
+      "Bash(src/main/dart/device.sh *)",
+      "Bash(claude_factory_run *)",
       "Bash(bazel run //tools/*)",
       "Bash(bazel run //packages/dagster_mobile_sample:check_queries)",
       "Bash(bazel run //packages/dagster_mobile_sample:check_queries *)",
@@ -443,7 +445,9 @@
       "gh *",
       "git *",
       "src/main/dart/check.sh",
-      "src/main/dart/check.sh *"
+      "src/main/dart/check.sh *",
+      "src/main/dart/device.sh *",
+      "claude_factory_run *"
     ],
     {{- /* uv takes a lock in its cache even for uv run --frozen, so without
            this every uv command fails here and retries unsandboxed. The path
