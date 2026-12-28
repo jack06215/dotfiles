@@ -10,13 +10,14 @@ Makefiles and git aliases run `$SHELL -c`, which reads only `.zshenv`. For them,
 the function does not exist.
 
 [`executable_zshfn`](executable_zshfn) solves this. Each symlink to it is a
-command. `zshfn` reads the symlink name, sources the library for that name from
-`$ZDOTDIR/src`, and calls the function with the same arguments.
+command. `zshfn` reads the symlink name, sources the libraries for that name
+from `$ZDOTDIR/src`, and calls the function with the same arguments.
 
-| Command | Library in [`dot_config/zsh/src/`](../../dot_config/zsh/src/) |
+| Command | Libraries in [`dot_config/zsh/src/`](../../dot_config/zsh/src/) |
 | --- | --- |
 | `s3_fetch_blob` | `aws.zsh` |
 | `claude_cmds`, `claude_factory_report` | `claude.zsh` |
+| `claude_factory_run` | `pycli.zsh`, `claude.zsh` |
 | `gbp`, `gcg` | `git.zsh` |
 | `jqc`, `jqf` | `jq.zsh` |
 | `share` (Termux only) | `termux_share.zsh` |
@@ -25,7 +26,9 @@ command. `zshfn` reads the symlink name, sources the library for that name from
 
 To make a zsh function a command:
 
-1. Add `<name> <library>.zsh` to the `funcs` map in `executable_zshfn`.
+1. Add `<name> <library>.zsh` to the `funcs` map in `executable_zshfn`. If the
+   function calls one of another library, list both in quotes, in the order to
+   source them: `<name> '<other>.zsh <library>.zsh'`.
 2. In this folder, create `symlink_<name>` with the text `zshfn`. chezmoi makes
    `~/.local/bin/<name>` a symlink to `zshfn`.
 3. Run `chezmoi apply`.

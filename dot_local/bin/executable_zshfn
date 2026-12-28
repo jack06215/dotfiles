@@ -12,7 +12,9 @@
 #   ln -s zshfn ~/.local/bin/jqc     # chezmoi: dot_local/bin/symlink_jqc
 #
 # The symlink name is looked up in $funcs to find the library to source, then
-# the function of the same name is called with the original arguments.
+# the function of the same name is called with the original arguments. For a
+# function that calls one of another library, the map lists both, in the order
+# to source them.
 
 # No `set -euo pipefail` here: those options would leak into the sourced
 # library functions, which are written for an interactive shell. Every failure
@@ -22,6 +24,7 @@ typeset -A funcs=(
   s3_fetch_blob aws.zsh
   claude_cmds claude.zsh
   claude_factory_report claude.zsh
+  claude_factory_run 'pycli.zsh claude.zsh'
   gbp git.zsh
   gcg git.zsh
   jqc jq.zsh
@@ -34,6 +37,7 @@ typeset -A funcs=(
 
 local name=${0:t}
 local src=${ZDOTDIR:-$HOME/.config/zsh}/src
+local lib
 
 if [[ $name == zshfn ]]; then
   print -ru2 -- "zshfn: invoke via one of its symlinks (${(kj:, :)funcs}), not directly"
@@ -45,12 +49,13 @@ if [[ -z ${funcs[$name]:-} ]]; then
   exit 64
 fi
 
-if [[ ! -r $src/${funcs[$name]} ]]; then
-  print -ru2 -- "zshfn: cannot read $src/${funcs[$name]}"
-  exit 69
-fi
-
-source "$src/${funcs[$name]}"
+for lib in ${=funcs[$name]}; do
+  if [[ ! -r $src/$lib ]]; then
+    print -ru2 -- "zshfn: cannot read $src/$lib"
+    exit 69
+  fi
+  source "$src/$lib"
+done
 
 if ((!${+functions[$name]})); then
   print -ru2 -- "zshfn: ${funcs[$name]} does not define '$name'"

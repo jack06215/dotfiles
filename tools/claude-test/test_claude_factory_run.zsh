@@ -639,6 +639,51 @@ assert 'a view gets them unchanged' \
   is_lines "$dir/watch.args" watch "$odd" --live
 assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
 
+print -r -- $'\n# Launch: the command for a shell without the function'
+
+# Claude Code and other programs start zshfn, with the name of its symlink.
+typeset command_dir=$scratch/command
+mkdir -p -- "$command_dir"
+ln -s -- "$repo/dot_local/bin/executable_zshfn" \
+  "$command_dir/claude_factory_run"
+assert 'chezmoi makes the command a symlink to zshfn' \
+  is_lines "$repo/dot_local/bin/symlink_claude_factory_run" zshfn
+
+# launch_command <argument>...: runs the command from the scratch repository.
+# Its shell has no function of this script, so it gets the tmux of the folder
+# bin.
+function launch_command() {
+  (cd -- "$scratch_repo" && zsh "$command_dir/claude_factory_run" "$@") \
+    </dev/null >"$dir/launch.log" 2>&1
+}
+
+new_case command-without-library
+launch_command my-plan
+rc=$?
+assert 'a library that is missing gives 69' [ $rc -eq 69 ]
+assert 'the error names the library' \
+  has "$dir/launch.log" "cannot read $ZDOTDIR/src/pycli.zsh"
+
+cp -- "$scratch/claude-company-false.zsh" "$ZDOTDIR/src/claude.zsh"
+print -rl -- "typeset -g scratch=${(q)scratch}" "$(functions pycli_cmdline)" \
+  >"$ZDOTDIR/src/pycli.zsh"
+
+new_case command
+launch_command my-plan --run-usd 60
+rc=$?
+assert 'the command succeeds' [ $rc -eq 0 ]
+assert 'it reads the plan' is_lines "$dir/status.args" status my-plan
+assert 'the text names the plan' \
+  has "$dir/launch.log" 'started my-plan in tmux session factory-'
+assert 'the window loads the library that has the function' \
+  has_lines "$dir/tmux-bin.log" zsh "$ZDOTDIR/src/claude.zsh" my-plan
+assert 'the driver gets the flags' has "$dir/tmux-bin.log" '--run-usd 60'
+
+new_case command-usage
+launch_command
+rc=$?
+assert 'the command gives the exit code of the function' [ $rc -eq 64 ]
+
 print -r -- $'\n# Run: a driver that gives a result'
 
 new_case result
