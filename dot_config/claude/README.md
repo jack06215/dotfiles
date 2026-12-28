@@ -6,7 +6,7 @@ folder, so Claude Code reads it instead of `~/.claude`.
 
 | File | Purpose |
 | --- | --- |
-| [`CLAUDE.md`](CLAUDE.md) | Instructions for every project. They tell Claude to read the style guide in `coding_style_guides/` before it edits a shell or Markdown file. |
+| [`CLAUDE.md`](CLAUDE.md) | Instructions for every project. They tell Claude which style guide in `coding_style_guides/` to read before it edits a shell or Markdown file, how to run `gh` and `git` without a prompt, and where to create git worktrees. |
 | [`coding_style_guides/`](coding_style_guides/) | Condensed Google style guides for shell and Markdown, copied from `docs/coding_style_guides` in the monorepo. These copies apply in any repo, not only the monorepo. `shell.md` asks for the `#!/usr/bin/env bash` shebang, or the full Termux path in a script that runs only on Termux, and adds rules for zsh. Make a change in both places. |
 | [`settings.json.tmpl`](settings.json.tmpl) | The settings: model, permissions, sandbox, hooks and status line. |
 | [`executable_statusline_command.sh`](executable_statusline_command.sh) | The status line script. On macOS, `#!/usr/bin/env bash` can find only `/bin/bash` 3.2, so it uses no bash 4 features. |
