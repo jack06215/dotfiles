@@ -28,7 +28,8 @@ mode=rows
 [ "${1:-}" = --counts ] && mode=counts
 
 # #{@hatch_dedicated} is a session option, which a pane's format inherits; it
-# marks the sessions launch.sh created.
+# marks the sessions that the picker opens in its popup. picker.sh says who sets
+# it.
 tmux list-panes -a -F $'#{pane_current_command}\t#{pane_id}\t#{@hatch_dedicated}\t#{session_name}:#{window_index}.#{pane_index}\t#{pane_current_path}\t#{?@hatch,#{@hatch},#{@hatch_run}}' 2>/dev/null |
   awk -F'\t' -v mode="$mode" -v now="$(date +%s)" -v home="$HOME" '
     $6 == "" { next }

@@ -16,9 +16,13 @@
 # record of the same form that claude_factory_run in claude.zsh writes for the
 # whole run). @hatch wins on a pane that has both. Two kinds of row jump
 # differently:
-#   dedicated  an agent in a session launch.sh created (prefix + y) -
-#              resumed in the popup, over the window it was launched from.
-#   loose      an agent or a run in any other pane - focused in place.
+#   dedicated  an agent or a run in a session with the mark @hatch_dedicated.
+#              launch.sh and resume.sh (prefix + y) set it, and so do
+#              claude_factory_run and claude_overnight for the session of a run.
+#              Resumed in the popup, over the window it was launched from
+#              (@hatch_origin). The session of a run has no such window, so its
+#              popup opens over the current one.
+#   loose      an agent in any other pane - focused in place.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=helpers.sh

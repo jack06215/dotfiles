@@ -195,7 +195,9 @@ function pycli_cmdline() {
 # for each pane: 1 for the pane with the focus, and 1 for a pane in copy mode.
 # STUB_SESSION_ID is the id of the session. STUB_SPLIT_RC is the exit code of a
 # split. STUB_OPTION_RC is the exit code of set-option, which
-# prints an error when it is not 0.
+# prints an error when it is not 0. With STUB_RECORD_TERM, a TERM comes as soon
+# as the pane has the busy record, as from a ctrl-x on the new row. The stub
+# first waits until the driver can note a TERM, which needs STUB_WAIT.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
   local -a panes
@@ -204,6 +206,11 @@ function tmux() {
       if [[ $STUB_OPTION_RC != 0 ]]; then
         print -ru2 -- 'stub tmux: no such pane'
         return $STUB_OPTION_RC
+      fi
+      if [[ -n $STUB_RECORD_TERM && $* == *'claude-factory|busy|'* ]]; then
+        wait_until [ -e "$STUB_DIR/driver.ready" ]
+        zmodload zsh/system
+        kill -TERM "$sysparams[pid]"
       fi
       ;;
     new-session|split-window)
@@ -264,6 +271,7 @@ function new_case() {
     STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
     STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
+    STUB_RECORD_TERM='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -353,6 +361,16 @@ function send_key() {
   print -rn -u "$keys_fd" -- "$1"
 }
 
+# read_keys_left: sets keys_left to the keys that nothing has read. After the
+# launcher has started its shell, these are the keys that the shell would read.
+function read_keys_left() {
+  local key
+  keys_left=''
+  while read -t 0 -u "$keys_fd" -k 1 key; do
+    keys_left+=$key
+  done
+}
+
 # close_stdin: the stdin of the launcher ends.
 function close_stdin() {
   exec {keys_fd}>&-
@@ -414,11 +432,13 @@ function records_run() {
   record_time=${${(s:|:)lines[at+1]}[3]}
 }
 
-# records_idle: the window made the record of the run idle.
+# records_idle: the window made the record of the run idle. Sets idle_time to
+# the time in it.
 function records_idle() {
   local text=$'\n'$(<"$dir/tmux.log")$'\n'
-  [[ $text == *$'\n@hatch_run\nclaude-factory|idle|'[0-9]##\
-'||#{pane_current_command}'$'\n'* ]]
+  local start=$'\n@hatch_run\nclaude-factory|idle|'
+  [[ $text == *"$start"[0-9]##'||#{pane_current_command}'$'\n'* ]] || return 1
+  idle_time=${${text##*"$start"}%%'|'*}
 }
 
 # read_last_stty: sets last_stty to the last call of stty.
@@ -431,7 +451,7 @@ function removes() {
   has_lines "$dir/tmux.log" set-option -p -u -t %0 "$1"
 }
 
-typeset dir session record_time launcher
+typeset dir session record_time idle_time launcher keys_left
 integer rc keys_fd=0
 
 print -r -- $'\n# Launch: arguments'
@@ -710,6 +730,15 @@ assert 'after TERM, the record of an agent goes at the end' removes @hatch
 assert 'the notification says stopped' \
   has "$dir/notify.log" 'Stopped: the stub got TERM.'
 
+new_case term-at-record
+STUB_PANES=$'%0 \n%1 1\n%2 1' STUB_WAIT=1 STUB_RECORD_TERM=1
+start_window
+assert 'a TERM that comes with the record reaches the driver' \
+  wait_until has "$dir/driver.signal" TERM
+assert 'the launcher is still there after it' waits_for_key
+send_key q
+assert 'the launcher ends after q' end_window
+
 print -r -- $'\n# Run: HUP, as from tmux kill-session'
 
 new_case hup
@@ -748,6 +777,22 @@ assert 'without a terminal, stty only reads the mode' \
 send_key q
 assert 'the launcher ends after q' end_window
 assert 'q closes the session' eval 'closes_session && no_shell'
+
+# The driver ends in a later second than it started, so that the two times
+# differ.
+new_case wait-idle-time
+STUB_PANES=$three_panes STUB_WAIT=1
+start_window
+assert 'the driver works' wait_until [ -e "$dir/driver.ready" ]
+integer driver_works=$EPOCHSECONDS
+wait_until eval '((EPOCHSECONDS > driver_works))'
+integer driver_end=$EPOCHSECONDS
+: >"$dir/driver.go"
+assert 'the launcher waits for a key' waits_for_key
+assert 'the idle record has the time of the end' eval 'records_idle &&
+  ((driver_end <= idle_time && idle_time <= EPOCHSECONDS))'
+send_key q
+assert 'the launcher ends after q' end_window
 
 new_case wait-copy-mode
 STUB_PANES=$three_panes STUB_FOCUS=$'0 0\n0 0\n1 1'
@@ -832,6 +877,22 @@ assert 'without a pane id, the launcher does not wait' eval \
   'has "$dir/shell.cwd" "$scratch_repo" &&
     lacks "$dir/tmux.log" select-pane &&
     lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+
+new_case wait-no-pane-early-key
+STUB_PANES=$three_panes STUB_WAIT=1 TMUX_PANE=''
+start_window
+assert 'the driver works' wait_until [ -e "$dir/driver.ready" ]
+send_key $'ls\n'
+read_keys_left
+assert 'the test can see keys that nothing has read' \
+  [ "$keys_left" = $'ls\n' ]
+send_key $'ls\n'
+: >"$dir/driver.go"
+assert 'the shell starts' wait_until [ -e "$dir/shell.cwd" ]
+read_keys_left
+assert 'without a pane id, the shell gets no key from the time of the run' \
+  [ -z "$keys_left" ]
+assert 'the launcher ends without a key' end_window
 
 print -r -- $'\n# After the end: signals'
 
