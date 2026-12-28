@@ -446,13 +446,19 @@
            to results.yml under $XDG_DATA_HOME/monkeytype.
            The factory-plan skill writes a plan under
            $XDG_STATE_HOME/claude-factory, and claude_factory validate writes
-           plan.json beside it. The company machine does not get this access. */}}
+           plan.json beside it.
+           Git worktrees of all repos go in ~/workspace/worktrees. A worktree
+           beside its checkout is outside the sandbox, so each command that
+           writes there has to leave it, and prompts.
+           The company machine does not get the access to these last two
+           folders. */}}
     "filesystem": {
       "allowWrite": [
         {{ joinPath .xdg.cacheHome "uv" | quote }},
         {{ joinPath .xdg.dataHome "monkeytype" | quote }}
         {{- if not .myComputer.isCompanyMachine }},
-        {{ joinPath .xdg.stateHome "claude-factory" | quote }}
+        {{ joinPath .xdg.stateHome "claude-factory" | quote }},
+        {{ joinPath .chezmoi.homeDir "workspace/worktrees" | quote }}
         {{- end }}
       ]
     },
