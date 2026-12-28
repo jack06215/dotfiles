@@ -20,6 +20,19 @@ daily actions do not use the prefix: they are on `Alt` keys.
 | `Alt-S` | Switch to another session. |
 | `Alt-P` | Paste from the system clipboard. |
 
+These actions are only in the menu, so press `prefix` and `Space` before the
+keys:
+
+| Keys | Action |
+| --- | --- |
+| `o` | Pick a git repository and open [the coding layout](#the-coding-layout) there, or go to the layout that is open for it. |
+| `g`, then `g` | Open lazygit in the current directory. |
+| `g`, then `b` | Switch to a local or remote branch, then pull it. |
+| `g`, then `c` | Fetch, then pick which branches to delete from those that are gone on the remote. |
+| `d`, then `a` | Run `chezmoi apply`, then load the tmux config again. |
+| `d`, then `d` | Show what `chezmoi apply` would change. |
+| `f`, then `r` | Pick a `claude_factory` plan and read the report of its latest run. |
+
 ## The coding layout
 
 At start, the tmux tab of WezTerm has one shell. To open the coding layout, run

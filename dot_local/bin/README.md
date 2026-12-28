@@ -16,10 +16,12 @@ command. `zshfn` reads the symlink name, sources the library for that name from
 | Command | Library in [`dot_config/zsh/src/`](../../dot_config/zsh/src/) |
 | --- | --- |
 | `s3_fetch_blob` | `aws.zsh` |
-| `claude_cmds` | `claude.zsh` |
+| `claude_cmds`, `claude_factory_report` | `claude.zsh` |
+| `gbp`, `gcg` | `git.zsh` |
 | `jqc`, `jqf` | `jq.zsh` |
 | `share` (Termux only) | `termux_share.zsh` |
 | `tk`, `tockpick` | `tock.zsh` |
+| `workpick` | `tmux.zsh` |
 
 To make a zsh function a command:
 

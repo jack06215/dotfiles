@@ -979,6 +979,57 @@ function _claude_factory_run() {
   exec zsh -i
 }
 
+# Pick a plan of claude_factory with fzf, from every repository, and read the
+# report of its latest run. The plan with the newest report comes first.
+#
+# Esc in the picker returns 0, because the tmux menu (prefix + Space, f r) runs
+# this in a popup that stays open after a failure.
+function claude_factory_report() {
+  emulate -L zsh
+
+  local root=${XDG_STATE_HOME:-$HOME/.local/state}/claude-factory
+
+  # The folder of a repository is its path with every "/" turned into "-", so
+  # only the home prefix can be taken off for the list.
+  local home_key=${HOME//[^A-Za-z0-9]/-}
+
+  # `om` sorts by mtime, so the first report of a plan is that of its latest run.
+  local report plan repo
+  local -A seen
+  local -a rows
+  for report in "$root"/*/*/runs/*/report.md(N.om); do
+    plan=${report:h:h:h}
+    [[ -n ${seen[$plan]:-} ]] && continue
+    seen[$plan]=1
+    repo=${${plan:h:t}#$home_key-}
+    rows+=("$report"$'\t'"${report:h:t}  $(printf '\e[1m%s\e[0m  \e[90m%s\e[0m' \
+      "${plan:t}" "$repo")")
+  done
+
+  if ((${#rows} == 0)); then
+    print -ru2 -- "claude_factory_report: no reports under $root"
+    return 1
+  fi
+
+  local preview='cat -- {1}'
+  (( $+commands[bat] )) && preview='bat --color=always --style=plain --language=markdown -- {1}'
+
+  report=$(print -rl -- "${rows[@]}" \
+    | fzf --ansi \
+      --delimiter='\t' \
+      --with-nth=2.. \
+      --accept-nth=1 \
+      --prompt='Report> ' \
+      --preview="$preview" \
+      --preview-window='right,60%,wrap,<120(down,60%,wrap)') || return 0
+
+  if (( $+commands[glow] )); then
+    glow --pager -- "$report"
+  else
+    less -- "$report"
+  fi
+}
+
 # Browse Claude Code's auto-memory across every project: pick with fzf, read in
 # the preview, open the picks in $EDITOR.
 #

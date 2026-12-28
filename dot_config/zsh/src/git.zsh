@@ -25,6 +25,35 @@ function gbs() {
   git switch "$branch"
 }
 
+# gbp
+#
+# Switches to a local or remote branch, picked from a list with the newest
+# commit first, and pulls it. For a branch that only a remote has, git makes a
+# local branch that tracks it.
+#
+# Esc in the picker returns 0, because the tmux menu (prefix + Space, g b) runs
+# this in a popup that stays open after a failure.
+function gbp() {
+  git rev-parse --is-inside-work-tree > /dev/null 2>&1 || {
+    echo "Not a git repository." >&2
+    return 1
+  }
+
+  local branch
+  branch=$(git for-each-ref --sort=-committerdate --format='%(refname)' \
+    refs/heads refs/remotes \
+    | awk '{ sub(/^refs\/(heads|remotes\/[^\/]+)\//, "") }
+        $0 != "HEAD" && !seen[$0]++' \
+    | fzf --prompt="Switch and pull > ") || return 0
+
+  git switch "$branch" || return
+
+  # A branch that was never pushed, or whose upstream is gone, has nothing to
+  # pull, which is not a failure.
+  git rev-parse --verify --quiet '@{upstream}' > /dev/null || return 0
+  git pull --ff-only
+}
+
 function gbr() {
   _check_gum_cmd || return 1
 

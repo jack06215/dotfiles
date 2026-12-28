@@ -162,7 +162,7 @@ Panes are for things you watch at once. Windows are for switching context.
 | `M-c` | New window (again, inherits the current directory) |
 | `M-1` … `M-9` | Jump straight to window 1–9 |
 | `M-,` / `M-;` | Previous / next window |
-| `prefix + X` | Kill this window (capital X) |
+| `prefix + X` | Kill this window (capital X; asks `y/n` first) |
 
 Create a couple of windows and watch the middle of the status bar — it lists
 them, with the current one on a highlighted purple tile.
@@ -288,7 +288,7 @@ bottom" are the two layouts you end up building by hand over and over.
 | `M-0` | Go to window 10 |
 | `M-,` | Previous window |
 | `M-;` | Next window |
-| `prefix + X` | Kill this window |
+| `prefix + X` | Kill this window (confirms first) |
 | `prefix + ,` | Rename this window |
 
 Renaming is worth the habit once you have four windows — the window list becomes
@@ -397,7 +397,6 @@ documentation still works — just with `Ctrl-s` as the prefix instead of
 | `prefix + c` | New window |
 | `prefix + w` | Window/session tree picker |
 | `prefix + z` | Zoom pane |
-| `prefix + Space` | Cycle through preset pane layouts |
 | `prefix + !` | Break the current pane out into its own window |
 | `prefix + x` | Kill pane (lowercase — same idea as `M-x`) |
 | `prefix + Ctrl-s` | Send a literal `Ctrl-s` through (see below) |

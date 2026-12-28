@@ -74,6 +74,9 @@ items:
   - name: Last session (M-i)
     key: i
     command: 'switchc -l'
+  - name: Open project
+    key: o
+    command: 'display-popup -w 60% -h 60% -EE "workpick"'
   - separator: true
 
   - name: +Windows
@@ -135,7 +138,7 @@ items:
         transient: true
       - separator: true
       - name: Rename
-        key: R
+        key: r
         command: 'command-prompt -p "Rename window:" -I "#W" "renamew -- \"%%\""'
       - name: Move to index
         key: m
@@ -255,7 +258,7 @@ items:
         key: M
         command: 'selectp -M'
       - name: Capture to buffer
-        key: C
+        key: c
         command: 'capture-pane'
       - name: Respawn
         key: R
@@ -269,9 +272,9 @@ items:
     menu:
       - name: Choose (M-s)
         key: s
-        command: 'choose-tree -Zs'
+        command: 'choose-other-session' # a command alias from tmux.conf
       - name: Last (M-i)
-        key: l
+        key: tab
         command: 'switchc -l'
       - name: Previous
         key: p
@@ -283,7 +286,7 @@ items:
         transient: true
       - separator: true
       - name: New
-        key: N
+        key: c
         command: 'new -c #{pane_current_path}'
       - name: Rename
         key: r
@@ -320,7 +323,7 @@ items:
         command: 'pasteb'
       - separator: true
       # Plugin entry points, replicated from the bindings each plugin installs.
-      - name: extrakto - fzf the pane (Tab)
+      - name: extrakto - fzf the pane (prefix Tab)
         key: e
         command: 'run-shell "$HOME/.local/share/tmux/plugins/extrakto/scripts/open.sh #{pane_id}"'
       - name: jump to a character (prefix j)
@@ -336,16 +339,16 @@ items:
         key: F
         command: 'run-shell -b "$HOME/.local/share/tmux/plugins/tmux-fingers/bin/tmux-fingers start --mode jump #{pane_id}"'
       - separator: true
-      - name: copytk easycopy (S)
+      - name: copytk easycopy (prefix S)
         key: s
         command: 'run-shell -b "python3 $HOME/.local/share/tmux/plugins/tmux-copy-toolkit/copytk.py easycopy --search-nkeys 1"'
-      - name: copytk quickcopy (Q)
+      - name: copytk quickcopy (prefix Q)
         key: q
         command: 'run-shell -b "python3 $HOME/.local/share/tmux/plugins/tmux-copy-toolkit/copytk.py quickcopy"'
-      - name: copytk quickopen (P)
+      - name: copytk quickopen (prefix P)
         key: o
         command: 'run-shell -b "python3 $HOME/.local/share/tmux/plugins/tmux-copy-toolkit/copytk.py quickopen"'
-      - name: copytk linecopy (W)
+      - name: copytk linecopy (prefix W)
         key: w
         command: 'run-shell -b "python3 $HOME/.local/share/tmux/plugins/tmux-copy-toolkit/copytk.py linecopy"'
 
@@ -368,7 +371,7 @@ items:
   - name: +Tools
     key: t
     menu:
-      - name: tmux-fzf menu (F)
+      - name: tmux-fzf menu (prefix F)
         key: f
         command: 'run-shell -b "TMUX_FZF_CLIENT=#{client_tty} $HOME/.local/share/tmux/plugins/tmux-fzf/main.sh"'
       - separator: true
@@ -381,6 +384,45 @@ items:
       # No tmux-suspend entry: its script takes the resume key and the whole
       # @suspend_suspended_options blob as arguments, and passing that blob here
       # needs the nested quoting rule 2 rules out. Use M-q.
+
+  # `gbp`, `gcg`, `workpick` (o, at the top) and `claude_factory_report` are zsh
+  # functions, which a popup can run only through their symlinks to zshfn, see
+  # the tock menu below.
+  #
+  # The flag of each popup decides when it closes. -E closes it when the command
+  # ends. -EE closes it only after a success, so that an error stays on the
+  # screen. Without either, it stays until esc, for a command whose output is the
+  # point.
+  - name: +Git
+    key: g
+    menu:
+      - name: lazygit
+        key: g
+        command: 'display-popup -w 90% -h 90% -d "#{pane_current_path}" -E "lazygit"'
+      - name: Switch branch and pull
+        key: b
+        command: 'display-popup -w 60% -h 60% -d "#{pane_current_path}" -EE "gbp"'
+      - name: Fetch and clean gone branches
+        key: c
+        command: 'display-popup -w 60% -h 60% -d "#{pane_current_path}" "git fetch --prune && gcg"'
+
+  - name: +Dotfiles
+    key: d
+    menu:
+      - name: Apply and reload tmux
+        key: a
+        command: 'display-popup -w 80% -h 60% -EE "chezmoi apply && tmux source-file $HOME/.config/tmux/tmux.conf"'
+      # The last line shows that an empty diff is empty and not still loading.
+      - name: Diff
+        key: d
+        command: 'display-popup -w 90% -h 90% -E "{ chezmoi diff --color=true; echo End of the diff.; } 2>&1 | less -R"'
+
+  - name: +Factory
+    key: f
+    menu:
+      - name: Read a report
+        key: r
+        command: 'display-popup -w 90% -h 90% -EE "claude_factory_report"'
 
   # tock, the time tracker. `tk` and `tockpick` are zsh functions from
   # $ZDOTDIR/src/tock.zsh, reachable here because ~/.local/bin symlinks both at
@@ -443,20 +485,14 @@ items:
         key: c
         command: 'choose-client -Z'
       - name: Last
-        key: l
+        key: tab
         command: 'switchc -l'
-      - name: Previous
-        key: p
-        command: 'switchc -p'
-      - name: Next
-        key: n
-        command: 'switchc -n'
       - separator: true
       - name: Refresh
         key: R
         command: 'refresh'
       - name: Detach (M-d)
-        key: D
+        key: d
         command: 'detach'
       - name: Suspend client
         key: Z
