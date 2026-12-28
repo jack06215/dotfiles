@@ -20,6 +20,28 @@ daily actions do not use the prefix: they are on `Alt` keys.
 | `Alt-S` | Switch to another session. |
 | `Alt-P` | Paste from the system clipboard. |
 
+## The coding layout
+
+At start, the tmux tab of WezTerm has one shell. To open the coding layout, run
+`work`. It asks for a window name, then opens a new tmux window with three
+panes:
+
+```text
++-------------------------------+
+|            editor             |
++---------------+---------------+
+|     logs      |     shell     |
++---------------+---------------+
+```
+
+- `editor` and `shell` start in the current directory.
+- `logs` starts at the root of the git repository. Outside a repository, it
+  starts in the current directory.
+
+If you press Enter with no name, the window gets the name of the current
+directory. `Esc` cancels. `work <name>` does not ask. Outside tmux, `work`
+opens the layout as a tmux session with that name.
+
 ## Files
 
 | File | Purpose |
@@ -27,7 +49,8 @@ daily actions do not use the prefix: they are on `Alt` keys.
 | [`tmux.conf`](tmux.conf) | The config. |
 | [`TUTORIAL.md`](TUTORIAL.md) | A guide to this config for a tmux beginner, with a full key reference. |
 | [`which-key.yaml`](which-key.yaml) | The menu for `prefix`, then `Space`. The plugin reads its config only from its own folder, so `tmux.conf` links this file there. After an edit, press `prefix`, then `r`. The file header gives two quoting rules. If you break one, the menu fails without an error. |
-| [`executable_dev-workspace.sh`](executable_dev-workspace.sh) | Makes or attaches a three-pane coding session: an editor above a strip with a logs pane and a shell pane. The first WezTerm tab runs it. `-r` deletes the session and makes it again. |
+| [`executable_main-session.sh`](executable_main-session.sh) | Makes or attaches the session `main`, which starts with one shell. The first WezTerm tab runs it. |
+| [`executable_dev-workspace.sh`](executable_dev-workspace.sh) | Makes [the coding layout](#the-coding-layout). `work`, from [`dot_config/zsh/src/tmux.zsh`](../zsh/src/tmux.zsh), runs it with `--window`. Without `--window`, the layout gets its own session, and `-r` deletes that session and makes it again. |
 | [`agent-hatch/`](agent-hatch/) | The plugin behind `prefix`, then `y` and `u`. It is a fork of craftzdog/tmux-claude-hatch (MIT). Each agent's hooks write the agent status on its pane, so one picker covers all agents. |
 
 ## Plugins

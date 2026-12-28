@@ -22,8 +22,10 @@ Thus a new tab or split opens in the same distro, in the directory of the pane.
 
 A plain start opens two tabs:
 
-1. `opal`: the tmux coding workspace from
-   [`dot_config/tmux/executable_dev-workspace.sh`](../tmux/executable_dev-workspace.sh).
+1. `tmux`: the tmux session `main`, with one shell, from
+   [`dot_config/tmux/executable_main-session.sh`](../tmux/executable_main-session.sh).
+   Run `work` in it to open the coding layout in a new tmux window. See
+   [`dot_config/tmux/README.md`](../tmux/README.md).
 2. `ruby`: a top and bottom split, as a tuios session from
    [`dot_config/tuios/`](../tuios/).
 

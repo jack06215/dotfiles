@@ -812,6 +812,9 @@ Then `M-b` for a side pane, `M-t` for a short one at the bottom, `M-c` for a
 second window. Detach with `M-d` when you stop for the day; `tmux a -t dotfiles`
 tomorrow puts it all back.
 
+Or let `work` build the panes: it asks for a name and opens a new window with an
+editor pane above a logs pane and a shell pane.
+
 **Run something long over SSH**
 
 ```sh

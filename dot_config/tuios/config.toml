@@ -49,7 +49,7 @@ dock_pill_caps = true
 enabled = false
 
 [dock]
-# The top bar, laid out like the opal tab's tmux bar
+# The top bar, laid out like the tmux tab's bar
 # (dot_config/tmux-powerline/themes/mocha.sh): who and where on the left, the
 # windows in the middle, what needs you and the clock on the right.
 #
@@ -90,8 +90,8 @@ refresh = "5s"
 max-width = 80
 
 [keybindings]
-# The same prefix as tmux.conf, so the opal tab (tmux) and the ruby tab (tuios)
-# use the same keys. Like tmux, it keeps Ctrl-S from the programs in the panes,
+# The same prefix as tmux.conf, so the tmux tab and the ruby tab (tuios) use
+# the same keys. Like tmux, it keeps Ctrl-S from the programs in the panes,
 # such as zsh's forward history search.
 leader_key = "ctrl+s"
 
