@@ -460,7 +460,7 @@ notification, nothing pops up. A red `!` is a terminal bell.
 
 | Tile | Meaning |
 |---|---|
-| `󰚩 ●2 ●1 ●3` | Coding agents — Claude Code and Copilot together — by state: **yellow** waiting on you, **green** idle and finished, **red** still working. The same three colours the `prefix + u` picker uses — the bar says *how many*, the picker says *which*, and which agent. Gone when no agent is running. |
+| `󰚩 ●2 ●1 ●3` | Coding agents — Claude Code and Copilot together — by state: **yellow** waiting on you, **green** idle and finished, **red** still working. The same three colours the `prefix + u` picker uses — the bar says *how many*, the picker says *which*, and which agent. A [factory run](#factory-runs) counts too: red during the run, green after it. Gone when there is no agent and no factory run. |
 | `~/…/dotfiles` | Current pane's directory, truncated from the left so the tail stays readable. |
 | `󰚥` / `87%` | Battery: a plug on AC, a percentage (red under 50%) once discharging. |
 | `Sun 2026-08-23 23:40` | Clock. |
@@ -574,7 +574,7 @@ Inside the picker:
 |---|---|
 | `↑` `↓` | Move; typing anything filters (by agent name too) |
 | `Enter` | Jump to that agent |
-| `Ctrl-x` | Stop the highlighted agent |
+| `Ctrl-x` | Stop the highlighted agent or [factory run](#factory-runs) |
 | `Ctrl-y` | Copy its location (`session:window.pane`) and close |
 | `Esc` | Close the picker |
 
@@ -582,8 +582,40 @@ Agents that need you (`waiting`, `idle`) sort to the top. Each row also says
 which agent it is and carries an **age** column — how long since that agent
 last changed state: took a prompt, asked you something, finished.
 
-**Where the status comes from.** Each agent reports its own. Hooks in its config
-call `~/.config/tmux/agent-hatch/hooks/status.sh` at the moments its status
+#### Factory runs
+
+`claude_factory_run` runs one plan, or a queue of several plans, in a tmux
+session of its own. Its window is a dashboard with three panes: Progress, Live
+and Event log. The whole run has one row in the picker, from its start until
+you close the dashboard.
+
+- **Name:** `claude` while an agent works. It is `claude-factory` while the
+  driver works alone, such as during a check, and after the end.
+- **State:** `working` during the run, and `idle` after it.
+- **Age:** on a `claude-factory` row, the age of the run. After the end, it is
+  the time since the end. On a `claude` row, it is the age of the agent's state,
+  as for every agent.
+- **`Ctrl-x`:** stops the run at any time, also while an agent works. The
+  dashboard stays, and the row becomes `idle`. On a run that has ended, `Ctrl-x`
+  closes the dashboard.
+
+When the run ends, a notification comes at once. The three panes stay open, so
+you can read them later. Then press a key in the Event log:
+
+| Key | Action |
+| --- | --- |
+| `q` | Close the dashboard with its tmux session |
+| `Enter` | Close Progress and Live, and get a shell under the report |
+
+Both keys also remove the row.
+
+A run that you start without `claude_factory_run` has a row only while one of
+its agents works.
+
+#### Where the status comes from
+
+Each agent reports its own. Hooks in its config call
+`~/.config/tmux/agent-hatch/hooks/status.sh` at the moments its status
 changes, and that script writes the status onto the agent's own tmux pane; the
 picker and the status bar tile read it back with one `tmux list-panes`. The
 hooks live with each agent and chezmoi deploys them:
@@ -593,6 +625,12 @@ hooks live with each agent and chezmoi deploys them:
 | Claude Code | the `hooks` block in `dot_config/claude/settings.json.tmpl` |
 | Copilot CLI | `dot_config/private_copilot/hooks/agent-hatch.json.tmpl` |
 | agy (Antigravity CLI) | `dot_gemini/config/hooks.json.tmpl` |
+
+A factory run has no hooks. Its launcher, `claude_factory_run` in
+`dot_config/zsh/src/claude.zsh.tmpl`, writes the record of the run onto the pane
+of the Event log. This record is the pane option `@hatch_run`, and it has the
+same form as `@hatch`, the record of an agent. When a pane has both, the record
+of the agent wins. So a run never has two rows.
 
 An agent reads its hooks when it starts, so one that was already running when
 they were installed shows up once you restart it. Copilot also shows up only
@@ -899,13 +937,19 @@ installed — restart it. Otherwise look at what every pane holds, from any
 shell:
 
 ```sh
-tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index}  #{pane_current_command}  #{@hatch}'
+tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index}  #{pane_current_command}  agent: #{@hatch}  run: #{@hatch_run}'
 ```
 
-The last column is the record, `agent|state|seen|session|command`. Empty on the
-agent's pane means its hooks never ran (an agent outside tmux has nowhere to
-report). A record whose last field differs from the pane's command is stale —
-the agent that wrote it is gone — and is hidden on purpose.
+The `agent:` column is the record of an agent,
+`agent|state|seen|session|command`. Empty on the agent's pane means its hooks
+never ran (an agent outside tmux has nowhere to report). A record whose last
+field differs from the pane's command is stale — the agent that wrote it is
+gone — and is hidden on purpose.
+
+The `run:` column is the record of a [factory run](#factory-runs), in the same
+form. Its first field is `claude-factory`, and its session field is empty. Only
+the Event log of a run that `claude_factory_run` started has this record. The
+picker uses it when the `agent:` column is empty.
 
 ---
 

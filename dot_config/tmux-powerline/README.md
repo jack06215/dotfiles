@@ -27,7 +27,7 @@ From left to right:
 | `hostname` | The machine name. |
 | `vcs_status` (custom) | The git branch, the commits ahead and behind, and the staged, changed and untracked file counts. |
 | `tock` (custom) | The tock activity: project, description, elapsed time and the total for today. The elapsed time turns yellow after 90 minutes and red after 180 minutes (`…_TOCK_WARN_MINUTES` and `…_TOCK_STALE_MINUTES` in `config.sh`). With no activity, it shows a dim `󰅐 —`. |
-| `agents` (custom) | How many coding agents wait for you (yellow), are idle (green) and are working (red). It uses the same colors as the agent-hatch picker on `prefix`, then `u`. With no agent, the segment does not appear. |
+| `agents` (custom) | How many coding agents wait for you (yellow), are idle (green) and are working (red). It uses the same colors as the agent-hatch picker on `prefix`, then `u`. It also counts a factory run that `claude_factory_run` started: as working during the run, and as idle after it, until you close its dashboard. With no agent and no factory run, the segment does not appear. |
 | `pwd` | The directory of the current pane. |
 | `battery` (custom) | The plugin's battery segment, with support for Termux. It shows a percentage only when the battery charges or discharges. |
 | `date_day`, `date`, `time` | The day, the date and the time. |
