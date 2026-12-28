@@ -17,6 +17,7 @@ The VS Code extension and PowerToys settings exporters are in the monorepo, in
 | `pwsh tools/setup/generate-chocofile.ps1` | Windows | Writes the Chocolatey manifest from the installed packages. |
 | `"$(chezmoi source-path)/tools/setup/generate-termux-packages.sh"` | Termux | Writes [`pkgfiles/termux`](../../pkgfiles/termux). See the Termux steps in the [quick start](../../README.md#quick-start). |
 | `setup_android_dev_tool` | macOS | Installs the [Android SDK](#android-sdk) and an emulator with [`setup_android_dev_tool.sh`](setup_android_dev_tool.sh). |
+| `setup_ios_dev_tool` | macOS | Installs the [iOS Simulator](#ios-simulator) and CocoaPods with [`setup_ios_dev_tool.sh`](setup_ios_dev_tool.sh). |
 | [`termux_install_claude_code.sh`](termux_install_claude_code.sh) | Termux | Installs Claude Code. `~/setup.sh` runs it. It comes from claude-code-android. |
 
 ## Android SDK
@@ -36,15 +37,31 @@ emulator, edit the constants at the top of the script and run the function
 again. A changed emulator needs a new `AVD_NAME`, because the script keeps an
 emulator that exists.
 
+## iOS Simulator
+
+`setup_ios_dev_tool` is a zsh function. It runs
+[`setup_ios_dev_tool.sh`](setup_ios_dev_tool.sh), which needs Xcode from the App
+Store and does these steps:
+
+1. Downloads the iOS Simulator runtime for the installed Xcode, if it is
+   missing. macOS then creates the default simulators, with the foldable
+   `iPhone Duo` among them.
+2. Installs CocoaPods with Homebrew.
+3. Runs `flutter doctor`.
+
+`~/setup.sh` does not run it. Run it again after an update of Xcode, because
+each version of Xcode needs its own runtime.
+
 ## Bazel
 
 [`BUILD.bazel`](BUILD.bazel) defines only `bazel run` targets. Bazel builds
-nothing in this folder. Three scripts have no target:
+nothing in this folder. Four scripts have no target:
 
 - `generate-chocofile.ps1`, because no Bazel rule in this workspace can run a
   `.ps1` file.
 - `generate-termux-packages.sh`, because Bazel is not installed on the phone.
-- `setup_android_dev_tool.sh`, because the zsh function runs it.
+- `setup_android_dev_tool.sh` and `setup_ios_dev_tool.sh`, because zsh functions
+  run them.
 
 [`generate-brewfile.sh`](generate-brewfile.sh) also runs without Bazel. Outside
 Bazel, it asks `chezmoi source-path` where the checkout is.
