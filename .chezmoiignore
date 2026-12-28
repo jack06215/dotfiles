@@ -173,8 +173,9 @@ keyboards/**
 # and ipconfig getsummary; ~/Library/Sounds), the Homebrew cask snippets, the
 # launchd agent that sets OLLAMA_ORIGINS for the Homebrew ollama service, the
 # Docker CLI config that points docker to the Homebrew plugins (only the
-# macOS Brewfile installs docker and docker-buildx), and the Android SDK, whose
-# setup script supports only macOS.
+# macOS Brewfile installs docker and docker-buildx), the Android SDK, whose
+# setup script supports only macOS, and travel_mode, whose Windows version is in
+# the PowerShell MyModule.
 {{ if ne .chezmoi.os "darwin" }}
 Library
 Library/**
@@ -184,6 +185,7 @@ Library/**
 .config/meetingbar/**
 .config/zsh/src/android_sdk.zsh
 .config/zsh/src/meetingbar.zsh
+.config/zsh/src/travel_mode.zsh
 .config/alttab
 .config/alttab/**
 .config/karabiner
@@ -198,6 +200,12 @@ Library/**
 .config/navi/cheats/homebrew-macos.cheat
 .config/pet/snippets-macos
 .config/pet/snippets-macos/**
+{{ end }}
+
+# travel_mode installs Tailscale and routes other devices through this machine's
+# network, which must not happen on the company's.
+{{ if .myComputer.isCompanyMachine }}
+.config/zsh/src/travel_mode.zsh
 {{ end }}
 
 # Termux's own config, for the Android phone only. The app and Termux:Boot
