@@ -387,5 +387,7 @@ This skill is adapted from
 Bronsdon, v3.43.0, commit `4bb8904c437c0cdaa54c40e40f37c4860a93b674`. The
 license is MIT, see [LICENSE](LICENSE).
 
-The changes: the commands are `avoid_ai_writing`, and links to newer upstream
-files and other products are left out.
+The main changes: the commands are `avoid_ai_writing`, links to the upstream
+copies of this skill's own files open the local files, and another product of
+the author is left out. Other upstream links stay, such as the citations of its
+evals. Some of them follow the `main` branch, so they can show newer text.
