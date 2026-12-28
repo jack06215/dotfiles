@@ -170,11 +170,18 @@ function pycli_cmdline() {
 # STUB_SESSION is the name of the session. It is empty for a session that is
 # gone. STUB_SIZE is the width and the height of the client. It is empty when
 # no client is there. STUB_PANES is the list of the panes. STUB_SPLIT_RC is the
-# exit code of a split.
+# exit code of a split. STUB_OPTION_RC is the exit code of set-option, which
+# prints an error when it is not 0.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
   local -a panes
   case $1 in
+    set-option)
+      if [[ $STUB_OPTION_RC != 0 ]]; then
+        print -ru2 -- 'stub tmux: no such pane'
+        return $STUB_OPTION_RC
+      fi
+      ;;
     new-session|split-window)
       [[ $1 == split-window && $STUB_SPLIT_RC != 0 ]] && return $STUB_SPLIT_RC
       panes=("$STUB_DIR"/pane-*.cmd(N))
@@ -217,11 +224,13 @@ git init -q --initial-branch=work || exit 1
 git commit -q --allow-empty -m seed || exit 1
 
 # new_case <name>: makes the folder of the case and clears the stub settings.
+# TMUX_PANE is a pane of the stub, so that the pane of the user never counts.
 function new_case() {
   dir=$scratch/cases/$1
   mkdir -p -- "$dir"
   export STUB_DIR=$dir STUB_RC=0 STUB_WAIT='' STUB_BRANCH='' STUB_SESSION='' \
     STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
+    STUB_OPTION_RC=0 TMUX_PANE=%0 \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -279,7 +288,27 @@ function run_window() {
   wait "$pid"
 }
 
-typeset dir session
+# records_run: the window wrote the record of the run on the pane %0. Sets
+# record_time to the time in it.
+function records_run() {
+  local -a lines words
+  local -i at
+  words=(set-option -p -F -t %0 @hatch_run)
+  lines=("${(@f)$(<"$dir/tmux.log")}")
+  at=${lines[(ie)@hatch_run]}
+  ((at >= ${#words})) || return 1
+  [[ "${lines[at-${#words}+1,at]}" == "$words" ]] || return 1
+  [[ ${lines[at+1]} == \
+    'claude-factory|busy|'[0-9]##'||#{pane_current_command}' ]] || return 1
+  record_time=${${(s:|:)lines[at+1]}[3]}
+}
+
+# removes <option>: the window removed the option from the pane %0.
+function removes() {
+  has_lines "$dir/tmux.log" set-option -p -u -t %0 "$1"
+}
+
+typeset dir session record_time
 integer rc
 
 print -r -- $'\n# Launch: arguments'
@@ -397,6 +426,16 @@ function printed() {
 assert 'the printed attach command works in zsh' printed attach
 assert 'the printed kill-session command works in zsh' printed kill-session
 
+print -r -- $'\n# Launch: the texts about the row in the picker'
+
+new_case texts
+launch "$scratch_repo" my-plan
+open_window
+assert 'no text says that the row needs an agent' eval \
+  'lacks "$dir/launch.log" "only while an agent" &&
+    lacks "$dir/window.log" "only while an agent" &&
+    has "$dir/window.log" ctrl-x'
+
 print -r -- $'\n# Launch: three plans'
 
 new_case three
@@ -475,6 +514,36 @@ assert 'the window shows the commit' has "$dir/window.log" 'stub step commit'
 assert 'a shell opens in the repository' has "$dir/shell.cwd" "$scratch_repo"
 assert 'the result file is gone' [ ! -e "$dir/result" ]
 
+print -r -- $'\n# Run: the record for the picker'
+
+new_case record
+STUB_PANES=$'%0 \n%1 1'
+integer case_start=$EPOCHSECONDS
+run_window run
+integer case_end=$EPOCHSECONDS
+assert 'the window writes the record of the run on its pane' records_run
+assert 'the record has the time of the start' \
+  eval '((case_start <= record_time && record_time <= case_end))'
+assert 'the record of the run goes at the end' removes @hatch_run
+assert 'the record of an agent goes at the end' removes @hatch
+assert 'both records go before Progress and Live close' eval \
+  '[[ $(<"$dir/tmux.log") == *-u*@hatch_run*-u*@hatch$'\''\n'\''*kill-pane* ]]'
+
+new_case no-pane
+TMUX_PANE=''
+run_window run
+assert 'without a pane id, there is no record' lacks "$dir/tmux.log" @hatch
+assert 'without a pane id, the driver works' \
+  has "$dir/notify.log" "$STUB_RESULT"
+
+new_case option-error
+STUB_OPTION_RC=1
+run_window run
+assert 'a tmux that refuses the record stops nothing' eval \
+  'has "$dir/tmux.log" @hatch_run && has "$dir/window.log" "stub report" &&
+    has "$dir/notify.log" "$STUB_RESULT" &&
+    lacks "$dir/window.log" "stub tmux"'
+
 print -r -- $'\n# Run: a driver that gives no result'
 
 new_case usage-error
@@ -511,6 +580,8 @@ new_case term
 STUB_WAIT=1
 run_window run
 assert 'TERM reaches the driver' has "$dir/driver.signal" TERM
+assert 'after TERM, the record of the run goes at the end' removes @hatch_run
+assert 'after TERM, the record of an agent goes at the end' removes @hatch
 assert 'the notification says stopped' \
   has "$dir/notify.log" 'Stopped: the stub got TERM.'
 
@@ -521,6 +592,8 @@ STUB_WAIT=1
 run_window run HUP
 assert 'HUP to the window gives the driver a TERM' \
   has "$dir/driver.signal" TERM
+assert 'after HUP, the record of the run goes at the end' removes @hatch_run
+assert 'after HUP, the record of an agent goes at the end' removes @hatch
 assert 'the notification says stopped' \
   has "$dir/notify.log" 'Stopped: the stub got TERM.'
 assert 'the notification names no session that is gone' \

@@ -1,8 +1,11 @@
 #!/usr/bin/env zsh
 # Tests for the scripts of agent-hatch that read the record of a coding agent
 # (@hatch) or of a factory run (@hatch_run): executable_agents.sh and
-# executable_picker.sh in dot_config/tmux/agent-hatch/scripts. tmux and ps are
-# stubs, so nothing talks to a real tmux.
+# executable_picker.sh in dot_config/tmux/agent-hatch/scripts. The last cases
+# run them together with _claude_factory_run in
+# dot_config/zsh/src/claude.zsh.tmpl, which writes the record of a run. tmux,
+# ps and the driver are stubs, so nothing talks to a real tmux, and no real
+# claude or notification starts.
 #
 #   zsh tools/claude-test/test_agent_hatch.zsh
 #
@@ -12,7 +15,14 @@
 emulate -R zsh
 setopt typeset_silent no_bg_nice extended_glob
 
+# The git config of the user can turn on core.fsmonitor. git then starts a
+# daemon for the scratch repository, which stays after the test.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
+  GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+
 typeset repo=${0:A:h:h:h}
+typeset real_zsh=${commands[zsh]}
 typeset scripts=$repo/dot_config/tmux/agent-hatch/scripts
 integer failures=0 total=0
 
@@ -32,7 +42,7 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/agent_hatch-test.XXXXXX") || exit 1
 scratch=${scratch:A}
 print -r -- "Scratch folder: $scratch"
 
-mkdir -p -- "$scratch/bin" "$scratch/cases"
+mkdir -p -- "$scratch/bin" "$scratch/cases" "$scratch/zdotdir/src"
 
 # The scripts hide the errors of tmux, so the stubs write each call that they
 # do not know to this file.
@@ -40,7 +50,7 @@ export STUB_UNKNOWN=$scratch/unknown.log
 
 # A pane is the folder $STUB_DIR/panes/<pane id>. It has one file for each
 # format variable and for each option that is set. A global option is a file in
-# $STUB_DIR/options.
+# $STUB_DIR/options. An empty file is the same as an option that is not set.
 cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 unknown() {
@@ -67,7 +77,10 @@ expand() {
   while [[ $rest == *'#'* ]]; do
     out+=${rest%%'#'*}
     rest="#${rest#*'#'}"
-    if [[ $rest =~ $variable ]]; then
+    if [[ $rest == '#S'* ]]; then
+      match='#S'
+      value "$1" session_name
+    elif [[ $rest =~ $variable ]]; then
       match=${BASH_REMATCH[0]}
       value "$1" "${BASH_REMATCH[1]}"
     elif [[ $rest =~ $conditional ]]; then
@@ -89,6 +102,36 @@ expand() {
   printf '%s\n' "$out$rest"
 }
 
+# set_option <argument>...: sets or removes an option of a pane.
+set_option() {
+  local pane='' format='' remove=''
+  while [[ ${1:-} == -* ]]; do
+    case $1 in
+      -p) ;;
+      -F) format=1 ;;
+      -u) remove=1 ;;
+      -t)
+        pane=$STUB_DIR/panes/$2
+        shift
+        ;;
+      *) unknown "set-option $*" ;;
+    esac
+    shift
+  done
+  [[ -n $pane && -d $pane && ${1:-} == @* ]] || unknown "set-option $*"
+  if [[ -n $remove && $# == 1 ]]; then
+    : >"$pane/$1"
+  elif [[ -z $remove && $# == 2 ]]; then
+    if [[ -n $format ]]; then
+      expand "$pane" "$2" >"$pane/$1"
+    else
+      printf '%s\n' "$2" >"$pane/$1"
+    fi
+  else
+    unknown "set-option $*"
+  fi
+}
+
 if [[ $# == 4 && "$1 $2 $3" == 'list-panes -a -F' ]]; then
   for pane in "$STUB_DIR"/panes/*; do
     expand "$pane" "$4"
@@ -96,6 +139,12 @@ if [[ $# == 4 && "$1 $2 $3" == 'list-panes -a -F' ]]; then
 elif [[ $# == 5 && "$1 $2 $3" == 'display-message -p -t' ]]; then
   [[ -d $STUB_DIR/panes/$4 ]] || unknown "$@"
   expand "$STUB_DIR/panes/$4" "$5"
+elif [[ $# == 5 && "$1 $2 $4" == 'list-panes -t -F' ]]; then
+  # Each pane of a case is alone in its window.
+  [[ -d $STUB_DIR/panes/$3 ]] || unknown "$@"
+  expand "$STUB_DIR/panes/$3" "$5"
+elif [[ "$1 $2" == 'set-option -p' ]]; then
+  set_option "${@:2}"
 elif [[ $# == 3 && "$1 $2" == 'show-option -gqv' ]]; then
   if [[ -e $STUB_DIR/options/$3 ]]; then
     cat "$STUB_DIR/options/$3"
@@ -117,14 +166,80 @@ else
   exit 1
 fi
 EOF
-chmod +x "$scratch"/bin/*
+
+# The driver of a factory run, with the result file as its argument. It has two
+# agents, one after the other, whose hooks write @hatch. At each point, it makes
+# the file at-<point>, and waits for the file go-<point> from the test. With
+# STUB_LEAVE, something kills a third agent, which leaves its record. driver.pid
+# is empty when the driver has ended.
+cat >"$scratch/driver" <<'EOF'
+#!/usr/bin/env bash
+result_file=$1
+echo "$$" >"$STUB_DIR/driver.pid"
+trap ': >"$STUB_DIR/driver.pid"' EXIT
+trap 'echo TERM >"$STUB_DIR/driver.signal"
+  echo "Stopped: the stub got TERM." >"$result_file"
+  exit 4' TERM
+
+point() {
+  local i
+  : >"$STUB_DIR/at-$1"
+  for ((i = 0; i < 200; i++)); do
+    [[ -e $STUB_DIR/go-$1 ]] && return
+    sleep 0.05
+  done
+  echo "The test did not pass the point $1." >"$result_file"
+  exit 1
+}
+
+agent_starts() {
+  tmux set-option -p -F -t "$TMUX_PANE" @hatch \
+    "claude|busy|$(date +%s)|session-1|#{pane_current_command}"
+}
+
+agent_ends() {
+  tmux set-option -p -u -t "$TMUX_PANE" @hatch
+}
+
+point start
+agent_starts
+point agent-1
+agent_ends
+point between
+agent_starts
+point agent-2
+agent_ends
+point last
+if [[ -n $STUB_LEAVE ]]; then
+  agent_starts
+  point left
+fi
+echo 'Completed: the stub is done.' >"$result_file"
+EOF
+
+# _claude_factory_run ends with exec zsh -i, which would wait for input.
+cat >"$scratch/bin/zsh" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == -i ]]; then
+  exit 0
+fi
+exec "$real_zsh" "\$@"
+EOF
+print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
+cat >"$scratch/zdotdir/src/notify.zsh" <<'EOF'
+function notify() {
+  print -rl -- "$@" >"$STUB_DIR/notify.log"
+}
+EOF
+chmod +x "$scratch/driver" "$scratch"/bin/*
+export ZDOTDIR=$scratch/zdotdir
 path=("$scratch/bin" $path)
 
 # new_case <name>: makes the folder of the case, without a pane.
 function new_case() {
   dir=$scratch/cases/$1
   mkdir -p -- "$dir/panes" "$dir/options"
-  export STUB_DIR=$dir STUB_PID=''
+  export STUB_DIR=$dir STUB_PID='' STUB_LEAVE=''
 }
 
 # add_pane <number> <command>: adds the pane %<number>, without a record.
@@ -188,8 +303,85 @@ function kill_pane() {
   rc=$?
 }
 
+# load: sources the functions of claude.zsh.
+function load() {
+  local lib=$scratch/claude.zsh
+  chezmoi execute-template \
+    --override-data '{"myComputer":{"isCompanyMachine":false}}' \
+    --file "$repo/dot_config/zsh/src/claude.zsh.tmpl" >"$lib" &&
+    source -- "$lib"
+}
+
+# wait_until <command> [<argument>...]: waits until the command succeeds. Fails
+# after some seconds.
+function wait_until() {
+  local -i tries=0
+  until "$@"; do
+    ((tries++ < 100)) || return 1
+    sleep 0.05
+  done
+}
+
+# start_run: runs _claude_factory_run in the background, as the window of the
+# pane %0 would. Sets launcher to its process id. Returns when the driver is at
+# its first point and the record is there, or did not come in time.
+function start_run() {
+  add_pane 0 zsh
+  (
+    export TMUX_PANE=%0
+    cd -- "$scratch/repo" &&
+      _claude_factory_run my-plan "${(q)scratch}/driver ${(q)dir}/result" \
+        "$dir/result"
+  ) </dev/null >"$dir/window.log" 2>&1 &
+  launcher=$!
+  wait_until [ -e "$dir/at-start" ]
+  wait_until [ -s "$dir/panes/%0/@hatch_run" ]
+}
+
+# go <point> [<next point>]: lets the driver leave the point, and waits until
+# it is at the next one.
+function go() {
+  : >"$dir/go-$1"
+  (($# == 1)) || wait_until [ -e "$dir/at-$2" ]
+}
+
+# launcher_ended: the process of start_run is gone.
+function launcher_ended() {
+  ! kill -0 "$launcher" 2>/dev/null
+}
+
+# end_run: waits for the end of the run. Fails when it does not come. Ends the
+# launcher and the driver if they are still there.
+function end_run() {
+  local -i ended=1
+  if ! wait_until launcher_ended; then
+    ended=0
+    kill -KILL "$launcher" 2>/dev/null
+  fi
+  if [[ -s $dir/driver.pid ]]; then
+    kill -KILL "$(<"$dir/driver.pid")" 2>/dev/null
+  fi
+  wait "$launcher" 2>/dev/null
+  ((ended))
+}
+
+# is_only_row <agent> <state>: the picker has one row, with this agent and this
+# state.
+function is_only_row() {
+  read_rows
+  ((${#rows} == 1)) || return 1
+  read_columns 1
+  [[ $(plain "$agent") == "$1"' '# && $icon == *"$2" ]]
+}
+
+# has_no_row: the picker has no row, and the status bar counts nothing.
+function has_no_row() {
+  read_rows
+  [[ ${#rows} == 0 && $counts == '0 0 0' ]]
+}
+
 zmodload zsh/datetime
-typeset dir counts icon agent age claude_agent
+typeset dir counts icon agent age claude_agent launcher
 typeset -a rows
 integer rc
 
@@ -310,6 +502,56 @@ new_case kill-none
 add_pane 1 zsh
 kill_pane 1
 assert 'kill leaves a pane without a record alone' [ $rc -eq 137 ]
+
+print -r -- $'\n# A run of _claude_factory_run'
+
+load || exit 1
+git init -q --initial-branch=work "$scratch/repo" || exit 1
+(cd -- "$scratch/repo" && git commit -q --allow-empty -m seed) || exit 1
+
+new_case factory
+start_run
+assert 'a run has a row before its first agent' \
+  is_only_row claude-factory working
+go start agent-1
+assert 'an agent of the run has the only row' is_only_row claude working
+go agent-1 between
+assert 'a run has a row between two agents' is_only_row claude-factory working
+go between agent-2
+assert 'the second agent has the only row' is_only_row claude working
+go agent-2 last
+assert 'a run has a row after its last agent' \
+  is_only_row claude-factory working
+go last
+assert 'the run ends' end_run
+assert 'the row is gone after the end' has_no_row
+assert 'the notification has the result' \
+  grep -q '^Completed: the stub is done' "$dir/notify.log"
+
+new_case factory-left
+STUB_LEAVE=1
+start_run
+go start agent-1
+go agent-1 between
+go between agent-2
+go agent-2 last
+go last left
+assert 'an agent that something killed leaves its row' \
+  is_only_row claude working
+go left
+assert 'the run ends' end_run
+assert 'the row is gone after the end, also when an agent leaves its record' \
+  has_no_row
+
+new_case factory-kill
+start_run
+assert 'the run has a row to stop it' is_only_row claude-factory working
+STUB_PID=$launcher
+bash "$scripts/executable_picker.sh" --kill %0 >"$dir/kill.log" 2>&1
+assert 'the stopped run ends' end_run
+assert 'ctrl-x stops a run while only the driver works' eval \
+  '[[ -e $dir/driver.signal ]] && has_no_row &&
+    grep -q "^Stopped: the stub got TERM" "$dir/notify.log"'
 
 print -r -- $'\n# The stubs'
 

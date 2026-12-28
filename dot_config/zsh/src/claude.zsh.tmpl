@@ -670,8 +670,8 @@ function claude_overnight_watch() {
 # close, and the Event log shows the report of the driver and the new commits. A
 # desktop notification gives the result.
 #
-# The prefix + u picker lists a pane only while an agent has a record on it, so
-# the run has no row while the driver runs checks between two agents.
+# The prefix + u picker has a row for the run from its start to its end. The row
+# has the name of the agent while one works, and claude-factory otherwise.
 function claude_factory_run() {
   emulate -L zsh
 
@@ -761,8 +761,7 @@ function claude_factory_run() {
   _claude_factory_views "$log_pane" "$root" "${plans[@]}"
 
   print -r -- "claude_factory_run: started $label in tmux session $target"
-  print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.' \
-    'The row shows only while an agent works.'
+  print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
   # No = before the names: zsh reads a word such as =name as the path of a
   # command. tmux does not attach from inside tmux, where M-s works.
   print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
@@ -822,6 +821,8 @@ function _claude_factory_views() {
 function _claude_factory_run() {
   emulate -L zsh
   local label=$1 run_cmd=$2 result_file=$3
+  local started
+  started=$(date +%s)
 
   # The branch of a plan can hold commits of an earlier run. So a commit is new
   # when no local branch had it at the start. A queue also goes back to the
@@ -832,8 +833,7 @@ function _claude_factory_run() {
   print -r -- "claude_factory_run: $label, started $(date '+%F %T')."
   print -r -- 'M-d closes this view, and the run continues. Ctrl-C closes' \
     'only Progress or Live, and does nothing here. To stop the run:' \
-    'prefix + u, then ctrl-x on its row, which shows only while an agent' \
-    'works. tmux kill-session stops it at any time.'
+    'prefix + u, then ctrl-x on its row. tmux kill-session stops it too.'
 
   # See _claude_overnight_run for stty and the trap. The & goes inside the
   # eval, so that $! is the driver and not a subshell, which would not pass
@@ -844,10 +844,25 @@ function _claude_factory_run() {
   local job=$!
   local -i rc
   trap 'kill -TERM "$job" 2>/dev/null' HUP TERM
+  # The record for the prefix + u picker, see agent-hatch/scripts/agents.sh. It
+  # comes after the trap, because ctrl-x on the row sends TERM to this shell.
+  # With an empty target, tmux would take the pane of the user.
+  if [[ -n ${TMUX_PANE:-} ]]; then
+    tmux set-option -p -F -t "$TMUX_PANE" @hatch_run \
+      "claude-factory|busy|$started||#{pane_current_command}" 2>/dev/null
+  fi
   _claude_overnight_wait "$job"
   rc=$?
   # A second signal must not stop this shell before the notification.
   trap '' HUP TERM
+
+  # An agent that something killed leaves its @hatch. The shell at the end has
+  # the same command name as this one, so a record that stays would never look
+  # old.
+  if [[ -n ${TMUX_PANE:-} ]]; then
+    tmux set-option -p -u -t "$TMUX_PANE" @hatch_run 2>/dev/null
+    tmux set-option -p -u -t "$TMUX_PANE" @hatch 2>/dev/null
+  fi
 
   local pane
   for pane in ${(f)"$(tmux list-panes -t "${TMUX_PANE:-}" \
