@@ -247,6 +247,8 @@ Set `ZSH_DEBUG_INIT=1` to print which OS branch `init.zsh` takes. Set
 | [`orca.zsh`](dot_config/zsh/src/orca.zsh) | `orca_settings_check` compares the Orca settings with the values that these dotfiles need. |
 | [`poetry.zsh`](dot_config/zsh/src/poetry.zsh) | `activate_poetry_env` shows all Poetry environments in fzf. |
 | [`zsh_python_init.zsh.tmpl`](dot_config/zsh/src/zsh_python_init.zsh.tmpl) | Exports `ZSH_PYTHON_BIN`, `LLM_BIN`, `RUFF_BIN` and `ALEMBIC_BIN` from the monorepo venv. |
+| [`android_sdk.zsh`](dot_config/zsh/src/android_sdk.zsh) | `setup_android_dev_tool` installs the Android SDK and a foldable emulator for Flutter, without Android Studio (macOS). See [`tools/setup/README.md`](tools/setup/README.md#android-sdk). |
+| [`darwin.zsh`](dot_config/zsh/src/darwin.zsh) | macOS helpers. `setup_ios_dev_tool` installs the iOS Simulator and CocoaPods for Flutter. See [`tools/setup/README.md`](tools/setup/README.md#ios-simulator). |
 | [`notify.zsh`](dot_config/zsh/src/notify.zsh) | `notify()` for all platforms. |
 | [`functions.zsh`](dot_config/zsh/src/functions.zsh), [`git.zsh`](dot_config/zsh/src/git.zsh), [`search.zsh`](dot_config/zsh/src/search.zsh), [`chezmoi.zsh`](dot_config/zsh/src/chezmoi.zsh), [`jira.zsh`](dot_config/zsh/src/jira.zsh), [`meetingbar.zsh.tmpl`](dot_config/zsh/src/meetingbar.zsh.tmpl) | General helpers. |
 | [`aws.zsh`](dot_config/zsh/src/aws.zsh), [`bazel.zsh`](dot_config/zsh/src/bazel.zsh), [`k8s.zsh`](dot_config/zsh/src/k8s.zsh), [`mysql.zsh`](dot_config/zsh/src/mysql.zsh.tmpl), [`dart.zsh`](dot_config/zsh/src/dart.zsh) | Shortcuts for these tools. |

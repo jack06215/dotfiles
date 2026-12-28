@@ -35,6 +35,14 @@ function brew_trust_taps() {
   echo "\nAll taps trusted."
 }
 
+# setup_ios_dev_tool
+#
+# Installs the iOS Simulator runtime of the selected Xcode, and CocoaPods, for
+# Flutter.
+function setup_ios_dev_tool() {
+  "$(chezmoi source-path)/tools/setup/setup_ios_dev_tool.sh"
+}
+
 function open() {
   case "$1" in
     *.md) command open -a "Firefox" "$@" ;;
