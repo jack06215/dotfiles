@@ -389,5 +389,7 @@ license is MIT, see [LICENSE](LICENSE).
 
 The main changes: the commands are `avoid_ai_writing`, links to the upstream
 copies of this skill's own files open the local files, and another product of
-the author is left out. Other upstream links stay, such as the citations of its
-evals. Some of them follow the `main` branch, so they can show newer text.
+the author is left out. `examples/README.md` leaves out the upstream section
+"Where encoded guides live", with its links. The other upstream links stay, such
+as the citations of the upstream evals. Some of them follow the `main` branch,
+so they can show newer text.
