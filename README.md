@@ -249,7 +249,38 @@ Set `ZSH_DEBUG_INIT=1` to print which OS branch `init.zsh` takes. Set
 | [`zsh_python_init.zsh.tmpl`](dot_config/zsh/src/zsh_python_init.zsh.tmpl) | Exports `ZSH_PYTHON_BIN`, `LLM_BIN`, `RUFF_BIN` and `ALEMBIC_BIN` from the monorepo venv. |
 | [`android_sdk.zsh`](dot_config/zsh/src/android_sdk.zsh) | `setup_android_dev_tool` installs the Android SDK and a foldable emulator for Flutter, without Android Studio (macOS). See [`tools/setup/README.md`](tools/setup/README.md#android-sdk). |
 | [`darwin.zsh`](dot_config/zsh/src/darwin.zsh) | macOS helpers. `setup_ios_dev_tool` installs the iOS Simulator and CocoaPods for Flutter. See [`tools/setup/README.md`](tools/setup/README.md#ios-simulator). |
+| [`travel_mode.zsh`](dot_config/zsh/src/travel_mode.zsh) | `travel_mode` makes this Mac a Tailscale exit node (macOS, not on a company machine). See [Travel mode](#travel-mode). |
 | [`notify.zsh`](dot_config/zsh/src/notify.zsh) | `notify()` for all platforms. |
 | [`functions.zsh`](dot_config/zsh/src/functions.zsh), [`git.zsh`](dot_config/zsh/src/git.zsh), [`search.zsh`](dot_config/zsh/src/search.zsh), [`chezmoi.zsh`](dot_config/zsh/src/chezmoi.zsh), [`jira.zsh`](dot_config/zsh/src/jira.zsh), [`meetingbar.zsh.tmpl`](dot_config/zsh/src/meetingbar.zsh.tmpl) | General helpers. |
 | [`aws.zsh`](dot_config/zsh/src/aws.zsh), [`bazel.zsh`](dot_config/zsh/src/bazel.zsh), [`k8s.zsh`](dot_config/zsh/src/k8s.zsh), [`mysql.zsh`](dot_config/zsh/src/mysql.zsh.tmpl), [`dart.zsh`](dot_config/zsh/src/dart.zsh) | Shortcuts for these tools. |
 | [`executable_sleep.zsh.tmpl`](dot_config/zsh/src/executable_sleep.zsh.tmpl), [`executable_wakeup.zsh.tmpl`](dot_config/zsh/src/executable_wakeup.zsh.tmpl) | sleepwatcher hooks. They run a Teamspirit clock-in and clock-out script (macOS). |
+
+## Travel mode
+
+`travel_mode on` makes a home machine a
+[Tailscale exit node](https://tailscale.com/kb/1103/exit-nodes). Your other
+devices, such as a phone or a travel router, can then use the internet through
+your home connection. [`travel_mode.zsh`](dot_config/zsh/src/travel_mode.zsh)
+does this on macOS, and
+[`travel_mode.ps1`](dot_config/powershell/Modules/MyModule/Functions/Network/travel_mode.ps1)
+does it on Windows.
+
+Before you leave home:
+
+1. Run `travel_mode on`. On Windows, use PowerShell 7 and not WSL2. The command
+   installs Tailscale if it is missing, and stops the machine from sleeping on
+   AC power.
+2. Sign in to Tailscale when the command asks.
+3. Open the [admin page](https://login.tailscale.com/admin/machines). Approve
+   the exit node, and disable key expiry for the machine.
+4. Run `travel_mode`. It must show `Exit node: approved` and
+   `Key expiry: never`.
+5. Install Tailscale on a phone and turn off its Wi-Fi. Select the exit node,
+   then make sure that a "what is my IP" page shows your home address.
+
+`travel_mode off` withdraws the exit node and restores the sleep settings.
+
+> [!IMPORTANT]
+> Use the Windows machine as the main exit node. After a restart, it connects
+> before you sign in. A Mac connects only after you log in, so a restart stops
+> its exit node until you are back. A Mac also sleeps when you close its lid.

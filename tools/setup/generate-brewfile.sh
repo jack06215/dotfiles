@@ -65,14 +65,16 @@ function warn_dropped() {
 # asdf and mise stay out of the manifests, and Brewfile.tmpl adds the one that
 # lookups.toml's versionManager picks. brewfiles/darwin serves both the work
 # Mac (asdf) and a personal Mac (mise), so a dump that kept them would list the
-# dumping machine's tool for the other machine too. The description comment
-# that `brew bundle dump` writes above an entry is dropped with it.
-function drop_version_managers() {
+# dumping machine's tool for the other machine too. Tailscale stays out because
+# the work Mac must not get it. travel_mode installs it on a personal Mac. The
+# description comment that `brew bundle dump` writes above an entry is dropped
+# with it.
+function drop_unshared_entries() {
   local file="$1" filtered
   filtered="$(mktemp "${TMPDIR:-/tmp}/Brewfile.filtered.XXXXXX")"
   awk '
     /^#/ { held = held $0 "\n"; next }
-    /^brew "(asdf|mise)"/ { held = ""; next }
+    /^(brew "(asdf|mise)"|cask "tailscale-app")/ { held = ""; next }
     { printf "%s", held; held = ""; print }
     END { printf "%s", held }
   ' "${file}" > "${filtered}"
@@ -91,7 +93,7 @@ function dump_brewfile() {
     --formula --tap --cask \
     --file="${tmpfile}" \
     --force
-  drop_version_managers "${tmpfile}"
+  drop_unshared_entries "${tmpfile}"
 
   warn_dropped "${manifest}" "${tmpfile}"
 
