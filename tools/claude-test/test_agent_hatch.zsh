@@ -134,6 +134,8 @@ set_option() {
 
 if [[ $# == 4 && "$1 $2 $3" == 'list-panes -a -F' ]]; then
   for pane in "$STUB_DIR"/panes/*; do
+    # The session of the last pane can be gone.
+    [[ -d $pane ]] || continue
     expand "$pane" "$4"
   done
 elif [[ $# == 5 && "$1 $2 $3" == 'display-message -p -t' ]]; then
@@ -143,6 +145,12 @@ elif [[ $# == 5 && "$1 $2 $4" == 'list-panes -t -F' ]]; then
   # Each pane of a case is alone in its window.
   [[ -d $STUB_DIR/panes/$3 ]] || unknown "$@"
   expand "$STUB_DIR/panes/$3" "$5"
+elif [[ $# == 3 && "$1 $2" == 'select-pane -t' ]]; then
+  [[ -d $STUB_DIR/panes/$3 ]] || unknown "$@"
+elif [[ $# == 3 && "$1 $2" == 'kill-session -t' ]]; then
+  # Each pane of a case is alone in its session.
+  pane=$(grep -lxF -- "$3" "$STUB_DIR"/panes/*/session_id) || unknown "$@"
+  rm -rf -- "${pane%/*}"
 elif [[ "$1 $2" == 'set-option -p' ]]; then
   set_option "${@:2}"
 elif [[ $# == 3 && "$1 $2" == 'show-option -gqv' ]]; then
@@ -250,6 +258,9 @@ function add_pane() {
   print -r -- "$2" >"$pane/pane_current_command"
   print -r -- "/dev/ttys00$1" >"$pane/pane_tty"
   print -r -- work >"$pane/session_name"
+  print -r -- "\$$1" >"$pane/session_id"
+  print -r -- 1 >"$pane/pane_active"
+  print -r -- 0 >"$pane/pane_in_mode"
   print -r -- "$1" >"$pane/window_index"
   print -r -- 0 >"$pane/pane_index"
   print -r -- "$scratch" >"$pane/pane_current_path"
@@ -322,17 +333,28 @@ function wait_until() {
   done
 }
 
-# start_run: runs _claude_factory_run in the background, as the window of the
-# pane %0 would. Sets launcher to its process id. Returns when the driver is at
-# its first point and the record is there, or did not come in time.
+# start_run [open]: runs _claude_factory_run in the background, as the window of
+# the pane %0 would. Sets launcher to its process id. Returns when the driver is
+# at its first point and the record is there, or did not come in time.
+#
+# With open, stdin stays open, so that the launcher waits for a key after the
+# end. keys_fd is then the file descriptor for the keys. Without it, stdin has
+# ended, which is the same as Enter.
 function start_run() {
+  local keys=/dev/null
+  if [[ ${1:-} == open ]]; then
+    keys=$dir/keys
+    mkfifo -- "$keys" || return
+    exec {keys_fd}<>"$keys"
+  fi
   add_pane 0 zsh
   (
+    exec <"$keys"
     export TMUX_PANE=%0
     cd -- "$scratch/repo" &&
       _claude_factory_run my-plan "${(q)scratch}/driver ${(q)dir}/result" \
         "$dir/result"
-  ) </dev/null >"$dir/window.log" 2>&1 &
+  ) >"$dir/window.log" 2>&1 &
   launcher=$!
   wait_until [ -e "$dir/at-start" ]
   wait_until [ -s "$dir/panes/%0/@hatch_run" ]
@@ -343,6 +365,22 @@ function start_run() {
 function go() {
   : >"$dir/go-$1"
   (($# == 1)) || wait_until [ -e "$dir/at-$2" ]
+}
+
+# finish_driver: lets the driver pass all its points.
+function finish_driver() {
+  local point
+  for point in start agent-1 between agent-2 last left; do
+    go "$point"
+  done
+}
+
+# waits_for_key: the launcher shows its text, and is still there a moment
+# later. By then it has dropped the earlier keys.
+function waits_for_key() {
+  wait_until grep -q 'starts a shell here' "$dir/window.log" || return 1
+  sleep 0.3
+  ! launcher_ended
 }
 
 # launcher_ended: the process of start_run is gone.
@@ -362,6 +400,10 @@ function end_run() {
     kill -KILL "$(<"$dir/driver.pid")" 2>/dev/null
   fi
   wait "$launcher" 2>/dev/null
+  if ((keys_fd > 0)); then
+    exec {keys_fd}>&-
+    keys_fd=0
+  fi
   ((ended))
 }
 
@@ -371,7 +413,7 @@ function is_only_row() {
   read_rows
   ((${#rows} == 1)) || return 1
   read_columns 1
-  [[ $(plain "$agent") == "$1"' '# && $icon == *"$2" ]]
+  [[ $(plain "$agent") == "$1"' '# && $icon == *"$2"' '# ]]
 }
 
 # has_no_row: the picker has no row, and the status bar counts nothing.
@@ -383,7 +425,7 @@ function has_no_row() {
 zmodload zsh/datetime
 typeset dir counts icon agent age claude_agent launcher
 typeset -a rows
-integer rc
+integer rc keys_fd=0
 
 print -r -- $'\n# Rows: a run'
 
@@ -552,6 +594,42 @@ assert 'the stopped run ends' end_run
 assert 'ctrl-x stops a run while only the driver works' eval \
   '[[ -e $dir/driver.signal ]] && has_no_row &&
     grep -q "^Stopped: the stub got TERM" "$dir/notify.log"'
+
+print -r -- $'\n# A run that has ended, before a key'
+
+new_case ended-enter
+start_run open
+finish_driver
+assert 'the launcher waits for a key' waits_for_key
+assert 'a run that has ended has an idle row' eval \
+  'is_only_row claude-factory idle && [[ $counts == "0 1 0" ]]'
+print -n -u "$keys_fd" '\n'
+assert 'the launcher ends after Enter' end_run
+assert 'the row goes with Enter' eval \
+  '[[ -d $dir/panes/%0 ]] && has_no_row'
+
+new_case ended-q
+STUB_LEAVE=1
+start_run open
+finish_driver
+assert 'the launcher waits for a key' waits_for_key
+assert 'an agent record that is left does not hide the idle row' \
+  is_only_row claude-factory idle
+print -n -u "$keys_fd" q
+assert 'the launcher ends after q' end_run
+assert 'the row goes with q' eval '[[ ! -d $dir/panes/%0 ]] && has_no_row'
+
+new_case ended-kill
+start_run open
+STUB_PID=$launcher
+bash "$scripts/executable_picker.sh" --kill %0 >"$dir/kill.log" 2>&1
+assert 'the launcher waits for a key' waits_for_key
+assert 'a run that ctrl-x stopped keeps an idle row' eval \
+  '[[ -e $dir/driver.signal ]] && is_only_row claude-factory idle'
+bash "$scripts/executable_picker.sh" --kill %0 >>"$dir/kill.log" 2>&1
+assert 'the launcher ends after a second ctrl-x' end_run
+assert 'ctrl-x closes the dashboard of a run that has ended' eval \
+  '[[ ! -d $dir/panes/%0 ]] && has_no_row'
 
 print -r -- $'\n# The stubs'
 

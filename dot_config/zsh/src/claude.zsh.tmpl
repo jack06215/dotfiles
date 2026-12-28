@@ -666,12 +666,18 @@ function claude_overnight_watch() {
 #   Live        what the agent or the check does now, from `watch --live`
 #   Event log   the lines of the driver
 #
-# Ctrl-C closes Progress or Live, and the run continues. When the run ends, both
-# close, and the Event log shows the report of the driver and the new commits. A
-# desktop notification gives the result.
+# Ctrl-C closes Progress or Live, and the run continues. When the run ends, the
+# Event log shows the report of the driver and the new commits, and a desktop
+# notification gives the result. The three panes stay until you press a key in
+# the Event log, which then has the focus:
 #
-# The prefix + u picker has a row for the run from its start to its end. The row
-# has the name of the agent while one works, and claude-factory otherwise.
+#   q       closes the tmux session with all its panes
+#   Enter   closes Progress and Live, and starts a shell in the Event log
+#
+# The prefix + u picker has a row for the run from its start until that key. The
+# row has the name of the agent while one works, and claude-factory otherwise.
+# After the end of the run, it is idle. ctrl-x on the row stops the run, and
+# after the end it does the same as q.
 function claude_factory_run() {
   emulate -L zsh
 
@@ -811,8 +817,71 @@ function _claude_factory_views() {
   done
 }
 
+# Drop the keys that wait in stdin. The terminal must be in the mode -icanon, or
+# a line without its Enter stays there.
+function _claude_factory_drop_keys() {
+  emulate -L zsh
+  local key
+  while read -t 0 -u 0 -k 1 key; do :; done
+}
+
+# Close the tmux session of this pane. The id of the session stays when the user
+# renames it. With an empty target, tmux would close the session of the user.
+function _claude_factory_close() {
+  emulate -L zsh
+  local session_id
+  session_id=$(tmux display-message -p -t "$TMUX_PANE" '#{session_id}' \
+    2>/dev/null)
+  if [[ -n $session_id ]]; then
+    tmux kill-session -t "$session_id" 2>/dev/null
+  fi
+}
+
+# Keep the dashboard of a run that has ended open until a key in the Event log.
+# Needs TMUX_PANE, and a terminal that gives one key at a time.
+#
+# Returns after Enter, or when stdin has ended. After q or a TERM, which ctrl-x
+# in the picker sends, it closes the session and ends this shell. A HUP, from
+# tmux kill-session, only ends this shell.
+function _claude_factory_wait_key() {
+  emulate -L zsh
+  trap '_claude_factory_close; exit 0' TERM
+  trap 'exit 0' HUP
+
+  # The keys go to the pane with the focus, which is Live since the start. In
+  # copy mode, q and Enter end that mode. Such a key must not come here.
+  local panes
+  panes=$(tmux list-panes -t "$TMUX_PANE" \
+    -F '#{pane_active} #{pane_in_mode}' 2>/dev/null)
+  if [[ $'\n'$panes != *$'\n1 '[1-9]* ]]; then
+    tmux select-pane -t "$TMUX_PANE" 2>/dev/null
+  fi
+
+  print -r -- $'\n--- the run has ended'
+  print -r -- 'q closes this tmux session with all its panes.'
+  print -r -- 'Enter closes only Progress and Live, and starts a shell here.'
+
+  # Always -u 0: without it, read -k takes the keys of the real terminal.
+  _claude_factory_drop_keys
+  local key
+  while read -u 0 -k 1 key; do
+    case $key in
+      q)
+        _claude_factory_close
+        exit 0
+        ;;
+      $'\n'|$'\r') return 0 ;;
+    esac
+  done
+  return 0
+}
+
 # The part of claude_factory_run that runs in the tmux window, from the
-# repository root. It ends in an interactive shell there.
+# repository root. After the run, it writes an idle record for the picker, sends
+# the notification, and waits for a key while Progress and Live stay open (see
+# _claude_factory_wait_key). q closes the tmux session. Enter closes Progress
+# and Live, removes the record, and starts an interactive shell. Other keys do
+# nothing. Without TMUX_PANE, it starts the shell at once.
 #
 # Arguments:
 #   The plan, as the user typed it, or the number of plans, for the texts.
@@ -856,25 +925,12 @@ function _claude_factory_run() {
   # A second signal must not stop this shell before the notification.
   trap '' HUP TERM
 
-  # An agent that something killed leaves its @hatch. The shell at the end has
-  # the same command name as this one, so a record that stays would never look
-  # old.
+  # The row stays, now idle, until the user closes the dashboard. An agent that
+  # something killed leaves its @hatch, which would hide this record.
   if [[ -n ${TMUX_PANE:-} ]]; then
-    tmux set-option -p -u -t "$TMUX_PANE" @hatch_run 2>/dev/null
+    tmux set-option -p -F -t "$TMUX_PANE" @hatch_run \
+      "claude-factory|idle|$(date +%s)||#{pane_current_command}" 2>/dev/null
     tmux set-option -p -u -t "$TMUX_PANE" @hatch 2>/dev/null
-  fi
-
-  local pane
-  for pane in ${(f)"$(tmux list-panes -t "${TMUX_PANE:-}" \
-    -F '#{pane_id} #{@overnight_watch}' 2>/dev/null)"}; do
-    [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
-  done
-
-  # Drop the keys typed here during the run, or the shell at the end reads
-  # them as a command line.
-  if [[ -n $tty_state ]]; then
-    stty -icanon min 0 time 0 && cat >/dev/null
-    stty "$tty_state"
   fi
 
   print -r -- $'\n--- commits since the start'
@@ -895,6 +951,29 @@ function _claude_factory_run() {
   fi
   source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
   notify "$message" 'Claude factory' "${PWD:t} ($label)" Glass
+
+  # Each key must come at once, without Enter after it. -isig stays from above,
+  # so Ctrl-C is a key like another.
+  if [[ -n $tty_state ]]; then
+    stty -icanon -echo min 1 time 0
+  fi
+  if [[ -n ${TMUX_PANE:-} ]]; then
+    _claude_factory_wait_key
+    local pane
+    for pane in ${(f)"$(tmux list-panes -t "$TMUX_PANE" \
+      -F '#{pane_id} #{@overnight_watch}' 2>/dev/null)"}; do
+      [[ $pane == *' 1' ]] && tmux kill-pane -t "${pane%% *}"
+    done
+    # The shell has the same command name as this one, so a record that stays
+    # would never look old.
+    tmux set-option -p -u -t "$TMUX_PANE" @hatch_run 2>/dev/null
+  else
+    # The shell would read these keys as a command line.
+    _claude_factory_drop_keys
+  fi
+  if [[ -n $tty_state ]]; then
+    stty "$tty_state"
+  fi
 
   trap - HUP TERM
   exec zsh -i

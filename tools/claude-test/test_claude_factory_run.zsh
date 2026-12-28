@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 # Tests for claude_factory_run in dot_config/zsh/src/claude.zsh.tmpl, with stub
-# claude_factory, zsh, caffeinate, tmux and notify. No real claude, tmux or
-# notification starts.
+# claude_factory, zsh, caffeinate, stty, tmux and notify. No real claude, tmux
+# or notification starts.
 #
 #   zsh tools/claude-test/test_claude_factory_run.zsh
 #
@@ -66,6 +66,8 @@ export TMPDIR=$scratch/tmp
 # real driver, this one empties the result file first, writes its last line
 # there, and writes nothing there for a flag that it does not know (exit code
 # 2). STUB_RESULT is the line. It is empty for a driver that something killed.
+# With STUB_WAIT, the driver works until the file driver.go is there, or for
+# about 10 seconds. driver.pid is empty when the driver has ended.
 cat >"$scratch/claude_factory" <<'EOF'
 #!/usr/bin/env bash
 subcommand=$1
@@ -102,6 +104,8 @@ while (($# > 0)); do
   shift
 done
 : >"$result_file"
+echo "$$" >"$STUB_DIR/driver.pid"
+trap ': >"$STUB_DIR/driver.pid"' EXIT
 trap 'echo TERM >"$STUB_DIR/driver.signal"
   echo "Stopped: the stub got TERM." >"$result_file"
   exit 4' TERM
@@ -116,7 +120,10 @@ git commit -q --allow-empty -m "stub step commit of ${STUB_DIR##*/}"
 echo 'stub report'
 if [[ -n $STUB_WAIT ]]; then
   echo ready >"$STUB_DIR/driver.ready"
-  for ((i = 0; i < 100; i++)); do sleep 0.1; done
+  for ((i = 0; i < 100; i++)); do
+    [[ -e $STUB_DIR/driver.go ]] && break
+    sleep 0.1
+  done
 fi
 # A queue ends on the branch that was checked out before it.
 if [[ $subcommand == queue ]]; then
@@ -144,11 +151,26 @@ cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
 EOF
+# STUB_TTY is the state of the terminal. It is empty when stdin is no terminal.
+cat >"$scratch/bin/stty" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_DIR/stty.log"
+[[ -n $STUB_TTY ]] || exit 1
+if [[ $1 == -g ]]; then
+  printf '%s\n' "$STUB_TTY"
+fi
+EOF
 chmod +x "$scratch/claude_factory" "$scratch"/bin/*
 
+# With STUB_NOTIFY_TERM, a TERM comes while the notification goes out. $$ would
+# be the process id of this script.
 cat >"$scratch/zdotdir/src/notify.zsh" <<'EOF'
 function notify() {
   print -rl -- "$@" >"$STUB_DIR/notify.log"
+  if [[ -n $STUB_NOTIFY_TERM ]]; then
+    zmodload zsh/system
+    kill -TERM "$sysparams[pid]"
+  fi
 }
 EOF
 
@@ -169,8 +191,10 @@ function pycli_cmdline() {
 #
 # STUB_SESSION is the name of the session. It is empty for a session that is
 # gone. STUB_SIZE is the width and the height of the client. It is empty when
-# no client is there. STUB_PANES is the list of the panes. STUB_SPLIT_RC is the
-# exit code of a split. STUB_OPTION_RC is the exit code of set-option, which
+# no client is there. STUB_PANES is the list of the panes. STUB_FOCUS has a line
+# for each pane: 1 for the pane with the focus, and 1 for a pane in copy mode.
+# STUB_SESSION_ID is the id of the session. STUB_SPLIT_RC is the exit code of a
+# split. STUB_OPTION_RC is the exit code of set-option, which
 # prints an error when it is not 0.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
@@ -192,11 +216,19 @@ function tmux() {
     display-message)
       if [[ $* == *client_width* ]]; then
         print -r -- "${STUB_SIZE:- }"
+      elif [[ $* == *session_id* ]]; then
+        print -r -- "$STUB_SESSION_ID"
       else
         print -r -- "$STUB_SESSION"
       fi
       ;;
-    list-panes) print -r -- "$STUB_PANES" ;;
+    list-panes)
+      if [[ $* == *pane_in_mode* ]]; then
+        print -r -- "$STUB_FOCUS"
+      else
+        print -r -- "$STUB_PANES"
+      fi
+      ;;
   esac
   return 0
 }
@@ -230,7 +262,8 @@ function new_case() {
   mkdir -p -- "$dir"
   export STUB_DIR=$dir STUB_RC=0 STUB_WAIT='' STUB_BRANCH='' STUB_SESSION='' \
     STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
-    STUB_OPTION_RC=0 TMUX_PANE=%0 \
+    STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
+    STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -288,6 +321,84 @@ function run_window() {
   wait "$pid"
 }
 
+# wait_until <command> [<argument>...]: waits until the command succeeds. Fails
+# after some seconds.
+function wait_until() {
+  local -i tries=0
+  until "$@"; do
+    ((tries++ < 100)) || return 1
+    sleep 0.05
+  done
+}
+
+# start_window: runs _claude_factory_run in the background, as the tmux window
+# would, with a stdin that stays open. Sets launcher to its process id, and
+# keys_fd to the file descriptor that send_key writes to.
+function start_window() {
+  mkfifo -- "$dir/keys" || return
+  exec {keys_fd}<>"$dir/keys"
+  # The launcher must not hold the pipe open for writing itself.
+  (
+    exec <"$dir/keys" {keys_fd}>&-
+    cd -- "$scratch_repo" &&
+      _claude_factory_run my-plan \
+        "$(pycli_cmdline claude_factory run my-plan \
+          --result-file "$dir/result")" "$dir/result"
+  ) >"$dir/window.log" 2>&1 &
+  launcher=$!
+}
+
+# send_key <key>
+function send_key() {
+  print -rn -u "$keys_fd" -- "$1"
+}
+
+# close_stdin: the stdin of the launcher ends.
+function close_stdin() {
+  exec {keys_fd}>&-
+  keys_fd=0
+}
+
+# waits_for_key: the launcher shows its text, and is still there a moment
+# later, without a shell. By then it has dropped the earlier keys.
+function waits_for_key() {
+  wait_until has "$dir/window.log" 'starts a shell here' || return 1
+  sleep 0.3
+  kill -0 "$launcher" 2>/dev/null && no_shell
+}
+
+# window_ended: the process of start_window is gone.
+function window_ended() {
+  ! kill -0 "$launcher" 2>/dev/null
+}
+
+# end_window: waits for the end of the launcher. Fails when it does not come.
+# Ends the launcher and the driver if they are still there.
+function end_window() {
+  local -i ended=1
+  if ! wait_until window_ended; then
+    ended=0
+    kill -KILL "$launcher" 2>/dev/null
+  fi
+  if [[ -s $dir/driver.pid ]]; then
+    kill -KILL "$(<"$dir/driver.pid")" 2>/dev/null
+  fi
+  wait "$launcher" 2>/dev/null
+  ((keys_fd == 0)) || close_stdin
+  ((ended))
+}
+
+# no_shell: no interactive shell started.
+function no_shell() {
+  [[ ! -e $dir/shell.cwd ]]
+}
+
+# closes_session: the window closed its session by the id, and no pane.
+function closes_session() {
+  has_lines "$dir/tmux.log" kill-session -t "$STUB_SESSION_ID" &&
+    lacks "$dir/tmux.log" kill-pane
+}
+
 # records_run: the window wrote the record of the run on the pane %0. Sets
 # record_time to the time in it.
 function records_run() {
@@ -303,13 +414,25 @@ function records_run() {
   record_time=${${(s:|:)lines[at+1]}[3]}
 }
 
+# records_idle: the window made the record of the run idle.
+function records_idle() {
+  local text=$'\n'$(<"$dir/tmux.log")$'\n'
+  [[ $text == *$'\n@hatch_run\nclaude-factory|idle|'[0-9]##\
+'||#{pane_current_command}'$'\n'* ]]
+}
+
+# read_last_stty: sets last_stty to the last call of stty.
+function read_last_stty() {
+  last_stty=$(tail -n 1 "$dir/stty.log")
+}
+
 # removes <option>: the window removed the option from the pane %0.
 function removes() {
   has_lines "$dir/tmux.log" set-option -p -u -t %0 "$1"
 }
 
-typeset dir session record_time
-integer rc
+typeset dir session record_time launcher
+integer rc keys_fd=0
 
 print -r -- $'\n# Launch: arguments'
 
@@ -526,8 +649,10 @@ assert 'the record has the time of the start' \
   eval '((case_start <= record_time && record_time <= case_end))'
 assert 'the record of the run goes at the end' removes @hatch_run
 assert 'the record of an agent goes at the end' removes @hatch
-assert 'both records go before Progress and Live close' eval \
-  '[[ $(<"$dir/tmux.log") == *-u*@hatch_run*-u*@hatch$'\''\n'\''*kill-pane* ]]'
+assert 'the record of an agent goes before Progress and Live close' eval \
+  '[[ $(<"$dir/tmux.log") == *-u*@hatch$'\''\n'\''*kill-pane* ]]'
+assert 'the record of the run goes after that' eval \
+  '[[ $(<"$dir/tmux.log") == *kill-pane*-u*@hatch_run* ]]'
 
 new_case no-pane
 TMUX_PANE=''
@@ -598,6 +723,174 @@ assert 'the notification says stopped' \
   has "$dir/notify.log" 'Stopped: the stub got TERM.'
 assert 'the notification names no session that is gone' \
   lacks "$dir/notify.log" 'tmux session'
+
+print -r -- $'\n# After the end: the launcher waits for a key'
+
+typeset three_panes=$'%0 \n%1 1\n%2 1'
+
+new_case wait-q
+STUB_PANES=$three_panes
+start_window
+assert 'the launcher waits for a key' waits_for_key
+assert 'Progress and Live stay open until a key' eval \
+  'lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+assert 'the notification does not wait for a key' \
+  has "$dir/notify.log" "$STUB_RESULT"
+assert 'the window says what the two keys do' eval \
+  'has "$dir/window.log" $'\''\nq closes'\'' &&
+    has "$dir/window.log" $'\''\nEnter closes'\'
+assert 'the Event log gets the focus' \
+  has_lines "$dir/tmux.log" select-pane -t %0
+assert 'the record of the run is idle until a key' eval \
+  'records_idle && ! removes @hatch_run'
+assert 'without a terminal, stty only reads the mode' \
+  is_lines "$dir/stty.log" -g
+send_key q
+assert 'the launcher ends after q' end_window
+assert 'q closes the session' eval 'closes_session && no_shell'
+
+new_case wait-copy-mode
+STUB_PANES=$three_panes STUB_FOCUS=$'0 0\n0 0\n1 1'
+start_window
+assert 'the launcher waits for a key' waits_for_key
+assert 'a pane in copy mode keeps the focus' \
+  lacks "$dir/tmux.log" select-pane
+send_key q
+assert 'the launcher ends after q' end_window
+
+new_case wait-no-id
+STUB_PANES=$three_panes STUB_SESSION_ID=''
+start_window
+assert 'the launcher waits for a key' waits_for_key
+send_key q
+assert 'the launcher ends after q' end_window
+assert 'q closes no session when tmux gives no id' eval \
+  'lacks "$dir/tmux.log" kill-session && no_shell'
+
+typeset key_name
+typeset -A enter_keys=(newline $'\n' carriage-return $'\r')
+for key_name in newline carriage-return; do
+  new_case "wait-$key_name"
+  STUB_PANES=$three_panes
+  start_window
+  assert "$key_name: the launcher waits for a key" waits_for_key
+  send_key "$enter_keys[$key_name]"
+  assert "$key_name: the launcher ends" end_window
+  assert "$key_name: Enter closes both views and starts the shell" eval \
+    'has_lines "$dir/tmux.log" kill-pane -t %1 &&
+      has_lines "$dir/tmux.log" kill-pane -t %2 &&
+      lacks_lines "$dir/tmux.log" kill-pane -t %0 &&
+      has "$dir/shell.cwd" "$scratch_repo" &&
+      lacks "$dir/tmux.log" kill-session'
+  assert "$key_name: the record of the run goes" removes @hatch_run
+done
+
+new_case wait-other-key
+STUB_PANES=$three_panes
+start_window
+assert 'the launcher waits for a key' waits_for_key
+typeset key
+for key in x $'\x03' $'\x04'; do
+  send_key "$key"
+  assert "another key does nothing: ${(V)key}" eval 'waits_for_key &&
+    lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+done
+send_key q
+assert 'the launcher ends after q' end_window
+assert 'q still closes the session' eval 'closes_session && no_shell'
+
+new_case wait-early-key
+STUB_PANES=$three_panes STUB_WAIT=1
+start_window
+assert 'the driver works' wait_until [ -e "$dir/driver.ready" ]
+send_key q
+: >"$dir/driver.go"
+assert 'a key from before the text does not count' waits_for_key
+send_key $'\n'
+assert 'the launcher ends after Enter' end_window
+assert 'then Enter starts the shell' eval \
+  'has "$dir/shell.cwd" "$scratch_repo" &&
+    lacks "$dir/tmux.log" kill-session'
+
+new_case wait-end-of-stdin
+STUB_PANES=$three_panes
+start_window
+assert 'the launcher waits for a key' waits_for_key
+close_stdin
+assert 'the launcher ends with stdin' end_window
+assert 'the end of stdin counts as Enter' eval \
+  'has_lines "$dir/tmux.log" kill-pane -t %1 &&
+    has_lines "$dir/tmux.log" kill-pane -t %2 &&
+    has "$dir/shell.cwd" "$scratch_repo" &&
+    lacks "$dir/tmux.log" kill-session'
+
+new_case wait-no-pane
+STUB_PANES=$three_panes TMUX_PANE=''
+start_window
+assert 'the launcher ends without a key' end_window
+assert 'without a pane id, the launcher does not wait' eval \
+  'has "$dir/shell.cwd" "$scratch_repo" &&
+    lacks "$dir/tmux.log" select-pane &&
+    lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+
+print -r -- $'\n# After the end: signals'
+
+new_case wait-term
+STUB_PANES=$three_panes
+start_window
+assert 'the launcher waits for a key' waits_for_key
+kill -TERM "$launcher"
+assert 'the launcher ends after TERM' end_window
+assert 'TERM during the wait closes the session' eval \
+  'closes_session && no_shell'
+
+new_case wait-hup
+STUB_PANES=$three_panes
+start_window
+assert 'the launcher waits for a key' waits_for_key
+kill -HUP "$launcher"
+assert 'HUP during the wait ends the launcher' eval 'end_window && no_shell'
+
+new_case wait-term-before
+STUB_PANES=$three_panes STUB_NOTIFY_TERM=1
+start_window
+assert 'a TERM before the wait closes nothing' eval 'waits_for_key &&
+  has "$dir/notify.log" "$STUB_RESULT" &&
+  lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+send_key q
+assert 'the launcher ends after q' end_window
+
+new_case wait-term-during-run
+STUB_PANES=$three_panes STUB_WAIT=1
+start_window
+assert 'the driver works' wait_until [ -e "$dir/driver.ready" ]
+kill -TERM "$launcher"
+assert 'the dashboard also stays after a TERM during the run' eval \
+  'waits_for_key && has "$dir/driver.signal" TERM &&
+    lacks "$dir/tmux.log" kill-pane && lacks "$dir/tmux.log" kill-session'
+send_key q
+assert 'the launcher ends after q' end_window
+
+print -r -- $'\n# After the end: the mode of the terminal'
+
+new_case wait-tty
+STUB_PANES=$three_panes STUB_TTY=stub-state
+start_window
+assert 'the launcher waits for a key' waits_for_key
+typeset last_stty
+read_last_stty
+assert 'the terminal gives one key at a time, and does not show it' eval \
+  '[[ " $last_stty " == *" -icanon "* &&
+    " $last_stty " == *" -echo "* &&
+    " $last_stty " == *" min 1 "* ]]'
+assert 'Ctrl-C stays a key during the wait' eval \
+  'has_lines "$dir/stty.log" -isig && lacks "$dir/stty.log" " isig" &&
+    lacks_lines "$dir/stty.log" isig && lacks "$dir/stty.log" stub-state'
+send_key $'\n'
+assert 'the launcher ends after Enter' end_window
+read_last_stty
+assert 'the shell gets the old mode of the terminal' eval \
+  '[[ $last_stty == stub-state ]] && ! no_shell'
 
 print -r -- $'\n'"$((total - failures)) of $total assertions passed."
 ((failures == 0))
