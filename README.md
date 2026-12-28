@@ -269,7 +269,7 @@ Before you leave home:
 
 1. Run `travel_mode on`. On Windows, use PowerShell 7 and not WSL2. The command
    installs Tailscale if it is missing, and stops the machine from sleeping on
-   AC power.
+   AC power. On Windows, it also stops sleep on battery, for a power cut.
 2. Sign in to Tailscale when the command asks.
 3. Open the [admin page](https://login.tailscale.com/admin/machines). Approve
    the exit node, and disable key expiry for the machine.

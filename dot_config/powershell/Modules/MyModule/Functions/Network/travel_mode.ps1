@@ -4,12 +4,17 @@
 # while travel mode is on.
 $TravelModeState = Join-Path $env:LOCALAPPDATA 'travel_mode/power.json'
 
-# The settings that let a plugged-in PC sleep: powercfg's aliases for the group
-# and the setting. In all of them, 0 means "never" or "do nothing".
+# The settings that let the PC sleep: the power source, then powercfg's aliases
+# for the group and the setting. In all of them, 0 means "never" or "do nothing".
+# The battery (dc) counts too, because a laptop that falls asleep in a power cut
+# can stay asleep after the power returns.
 $TravelModePower = @(
-    @('SUB_SLEEP', 'STANDBYIDLE'),
-    @('SUB_SLEEP', 'HIBERNATEIDLE'),
-    @('SUB_BUTTONS', 'LIDACTION')
+    @('ac', 'SUB_SLEEP', 'STANDBYIDLE'),
+    @('ac', 'SUB_SLEEP', 'HIBERNATEIDLE'),
+    @('ac', 'SUB_BUTTONS', 'LIDACTION'),
+    @('dc', 'SUB_SLEEP', 'STANDBYIDLE'),
+    @('dc', 'SUB_SLEEP', 'HIBERNATEIDLE'),
+    @('dc', 'SUB_BUTTONS', 'LIDACTION')
 )
 
 # Calls the full path because a shell that was open before the install does not
@@ -48,17 +53,19 @@ function Install-TravelModeTailscale {
     throw 'The Tailscale service does not answer.'
 }
 
-# Reads the AC values of the active power plan.
+# Reads the values of $TravelModePower from the active power plan.
 function Get-TravelModePower {
     # powercfg translates its labels, so this matches only the numbers.
     $scheme = [regex]::Match((powercfg /getactivescheme | Out-String), '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}').Value
     if (-not $scheme) { throw 'Cannot read the active power plan from powercfg.' }
 
     $values = foreach ($setting in $TravelModePower) {
+        $source, $group, $name = $setting
         # The last two numbers are the AC value and the battery value.
-        $numbers = [regex]::Matches((powercfg /qh $scheme @setting | Out-String), '0x([0-9a-f]{8})')
+        $numbers = [regex]::Matches((powercfg /qh $scheme $group $name | Out-String), '0x([0-9a-f]{8})')
         if ($numbers.Count -lt 2) { throw "Cannot read $setting from powercfg." }
-        [Convert]::ToInt64($numbers[$numbers.Count - 2].Groups[1].Value, 16)
+        $fromEnd = $source -eq 'ac' ? 2 : 1
+        [Convert]::ToInt64($numbers[$numbers.Count - $fromEnd].Groups[1].Value, 16)
     }
     return [pscustomobject]@{ Scheme = $scheme; Values = @($values) }
 }
@@ -66,10 +73,10 @@ function Get-TravelModePower {
 function Set-TravelModePower {
     param([string]$Scheme, [long[]]$Values)
 
-    for ($i = 0; $i -lt $TravelModePower.Count; $i++) {
-        $setting = $TravelModePower[$i]
-        powercfg /setacvalueindex $Scheme @setting $Values[$i]
-        if ($LASTEXITCODE -ne 0) { throw "powercfg could not set $setting (exit $LASTEXITCODE)" }
+    for ($i = 0; $i -lt $Values.Count; $i++) {
+        $source, $group, $name = $TravelModePower[$i]
+        powercfg "/set${source}valueindex" $Scheme $group $name $Values[$i]
+        if ($LASTEXITCODE -ne 0) { throw "powercfg could not set $source $name (exit $LASTEXITCODE)" }
     }
     # Windows applies a changed value when its plan becomes active, also if the
     # plan is active already.
@@ -146,7 +153,7 @@ function travel_mode {
 
         on      Installs Tailscale if it is missing, offers this PC as an exit
                 node, keeps Tailscale running when nobody is signed in, and
-                stops the PC from sleeping on AC power, also with the lid
+                stops the PC from sleeping, also on battery and with the lid
                 closed.
         off     Withdraws the exit node and restores the power settings.
                 Tailscale stays installed.
