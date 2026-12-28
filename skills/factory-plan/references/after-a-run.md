@@ -181,12 +181,18 @@ Change nothing else: no code, no tests, no docs, no commit and no branch.
 1. Run `claude_factory validate <plan>` until it prints `no fault`. Repair the
    faults as in "Step 5: Validate the plan" of the skill.
 1. Run `claude_factory status <plan>`. It must list each new step as
-   `not started`, and each committed step as before. This finds a fault that
-   `validate` cannot see. If a code block in an older step holds an odd number
-   of lines that start with three backticks, `validate` does not see the steps
-   after it, and still prints `no fault`. If a new step is missing, repair that
-   code block in the older step, delete `plan.json`, and run both commands
-   again.
+   `not started`, and each committed step as before. This finds two faults that
+   `validate` does not see:
+
+    - A new step is missing. Its heading does not have the exact form
+      `Step <phase>.<n>: <title>`, for example because the colon is missing, or
+      it is below another `##` section than `## Implementation Plan`.
+    - A new step is not listed as `not started`. It has the number of a step
+      that is already committed.
+
+    Repair the step, delete `plan.json`, and run both commands again. If the
+    user edited `plan.json`, repair the step there too, and do not delete the
+    file.
 1. Find out whether somebody pushed to the branch. If the branch is not on
    GitHub yet, there is nothing to compare. Otherwise, run each command alone in
    its Bash call:
