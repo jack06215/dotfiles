@@ -4,7 +4,7 @@
 #   powerline.sh left|right
 #
 # config.toml next to this directory wires the two sides in as custom/left and
-# custom/right, so the ruby tab's dock carries the same bar as the opal tab:
+# custom/right, so the ruby tab's dock carries the same bar as the tmux tab:
 #
 #   ┌ mode ┬ user ┬ host ┬ git ┬ tock ┐   ┌ windows ┐   ┌ agents ┬ pwd ┬ battery ┬ clock ┐
 #    tuios   └──────── custom/left ───┘      tuios        └──────── custom/right ─────────┘
@@ -21,12 +21,10 @@
 #   #{pane_current_path}; a `tmux` function below answers with the directory of
 #   the pane focused in this tuios session. Every other tmux call goes to the
 #   real tmux, which is how the agents tile still counts the agents running in
-#   the opal tab's panes, so both bars show the same numbers.
+#   the tmux tab's panes, so both bars show the same numbers.
 # - The session tile. tmux_session_info prints a #{…} format for tmux to
-#   expand as it draws. Here it prints your user name. That is what the tile
-#   reads in tmux too, but only by way of the opal tab's session being named
-#   after its start directory, ~. The tuios session is always "ruby", which the
-#   tab title already says.
+#   expand as it draws. Here it prints your user name: the tuios session is
+#   always "ruby", which the tab title already says.
 # - The mode tile. mode_indicator is made of #{?client_prefix,…} formats that
 #   only tmux can evaluate, so it is left out. The dock's built-in "mode" pill
 #   takes its place.

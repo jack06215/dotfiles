@@ -1,6 +1,7 @@
 #!/bin/sh
-# Create (or re-attach to) the "opal" coding workspace: a three-pane
-# arrangement of a full-width editor over a strip of logs and shell.
+# Open the "opal" coding layout: a full-width editor over a strip of logs and
+# shell. The zsh function `work` (dot_config/zsh/src/tmux.zsh) asks for a name
+# and runs this with --window.
 #
 #   +-------------------------------------------+
 #   |                                           |
@@ -13,22 +14,23 @@
 #   +---------------------+---------------------+
 #
 # Usage:
-#   dev-workspace.sh [-r] [session-name] [directory]
-#   dev-workspace.sh --attached [session-name] [directory]
+#   dev-workspace.sh --window [name] [directory]
+#   dev-workspace.sh [-r] [name] [directory]
 #
-#   -r rebuilds: it kills an existing session of that name first, so a change to
-#   the pane *structure* below takes effect. Sizes do not need it — see the hook.
+#   --window opens the layout as a new window of the tmux session it runs in.
+#   Outside tmux there is no session to add a window to, so it does the same as
+#   the second form.
 #
-#   --attached attaches nothing; it exits 0 if some client already has the
-#   session attached, 1 if not. wezterm.lua asks before opening the workspace,
-#   so a second WezTerm window does not attach as well and resize the session
-#   out from under the first.
+#   Without --window, the layout gets a session of its own. Running it again
+#   re-attaches instead of rebuilding, so the panes and whatever is running in
+#   them survive detaching, closing the terminal tab, and quitting WezTerm
+#   entirely. -r rebuilds: it kills an existing session of that name first, so a
+#   change to the pane *structure* below takes effect. Sizes do not need it —
+#   see the hook.
 #
-#   Both are optional. The session defaults to the current directory's name and
-#   every pane opens in that directory, so running this inside a repo gives you
-#   a workspace named after it. Running it again re-attaches instead of
-#   rebuilding, so the panes and whatever is running in them survive detaching,
-#   closing the terminal tab, and quitting WezTerm entirely.
+#   The name defaults to the directory's name, and the directory to the current
+#   one. editor and shell open in that directory. logs opens at the root of its
+#   git repository, or in the same directory outside a repository.
 #
 # Optional auto-start commands (empty by default — panes are plain shells):
 #   TMUX_WS_EDITOR=nvim   TMUX_WS_SHELL=...
@@ -38,17 +40,17 @@
 # takes everything above it. Inside the strip, logs and shell each take half of
 # the width.
 #
-# WHY THE SIZES ARE RE-APPLIED ON EVERY ATTACH (relayout + set-hook, below):
-# splitting at build time is not enough. WezTerm spawns this tab at its default
-# 80x24 and only maximizes it a moment later, so `tput` here reports 80x24 no
-# matter how big the display is. tmux then *scales* the finished layout when the
-# client attaches at the real size rather than re-deriving it, and the result is
+# WHY THE SIZES ARE RE-APPLIED ON EVERY RESIZE (relayout + set-hook, below):
+# splitting at build time is not enough. When the terminal changes size, tmux
+# *scales* the finished layout rather than re-deriving it, and the result is
 # proportionally wrong in a way no amount of care in the splits can prevent:
 # the 5-line floor of the strip is 21% of a 24-line window, so after scaling
 # the strip of a 94-line window is about 20 lines tall instead of 14 (15%).
-# Re-deriving on client-attached and client-resized fixes that, and also means
-# moving between a laptop screen and an external monitor re-normalizes instead
-# of accumulating drift.
+# Re-deriving on window-resized fixes that, and also means moving between a
+# laptop screen and an external monitor re-normalizes instead of accumulating
+# drift. The hook is on the window, not on the session, because one session can
+# hold several of these windows and tmux resizes a window in the background only
+# when you switch to it.
 
 set -eu
 
@@ -61,15 +63,12 @@ case "$self" in
 esac
 
 if ! command -v tmux > /dev/null 2>&1; then
-  # No tmux, so nothing is attached; and no shell for a question to land in.
-  [ "${1:-}" != --attached ] || exit 1
   echo "dev-workspace.sh: tmux is not installed or not on PATH" >&2
-  # Drop to a shell rather than let the pane close instantly with no clue why.
-  exec "${SHELL:-/bin/sh}"
+  exit 1
 fi
 
 # Re-derive every pane size from the window's *current* size. Idempotent, so it
-# is safe to run on every attach and every resize.
+# is safe to run on every resize.
 relayout() {
   win=$1
 
@@ -111,19 +110,21 @@ if [ "${1:-}" = "--relayout" ]; then
 fi
 
 rebuild=0
-query=0
+window=0
 case "${1:-}" in
   -r | --rebuild)
     rebuild=1
     shift
     ;;
-  --attached)
-    query=1
+  --window)
+    window=1
     shift
     ;;
 esac
 
 start_dir=${2:-$PWD}
+logs_dir=$(git -C "$start_dir" rev-parse --show-toplevel 2> /dev/null) ||
+  logs_dir=$start_dir
 session=${1:-${start_dir##*/}}
 # tmux treats "." and ":" as separators inside target specifiers, so a session
 # named after a directory like "my.project" becomes unaddressable -- even the
@@ -135,56 +136,47 @@ display_name=$session
 session=$(printf '%s' "$session" | tr ' .:' '___')
 [ -n "$session" ] || session=dev
 
-if [ "$query" -eq 1 ]; then
-  [ -n "$(tmux list-clients -t "=$session" 2> /dev/null)" ] && exit 0
-  exit 1
-fi
+# tmux expands formats in a window name, so "#S" in one would turn into the
+# session's name. "##" is a literal "#".
+window_name=$(printf '%s' "$display_name" | sed 's/#/##/g')
 
 autostart() {
   [ -n "$2" ] || return 0
   tmux send-keys -t "$1" "$2" C-m
 }
 
-# Kill before the has-session check, so the build path below runs. Anything
-# still running in the old panes dies with it, which is why this is opt-in.
-[ "$rebuild" -eq 0 ] || tmux kill-session -t "=$session" 2> /dev/null || true
+# Turn the window of pane $1 into the layout. That pane becomes the editor and
+# ends up focused. Leaves the window's id in $win.
+build_layout() {
+  editor=$1
+  win=$(tmux display-message -p -t "$editor" '#{window_id}')
 
-# "=name" is an exact match. Without it tmux accepts a prefix, so an existing
-# "dotfiles-old" would satisfy the check and this would attach to the wrong one.
-if ! tmux has-session -t "=$session" 2> /dev/null; then
-  # A best guess only. It is usually wrong (see the note at the top), and the
-  # relayout below is what actually gets the proportions right.
-  cols=$(tput cols 2> /dev/null || echo 200)
-  lines=$(tput lines 2> /dev/null || echo 50)
+  # A split that fails for want of space would otherwise leave a half-built
+  # window behind. Killing a session's only window ends the session too, which
+  # a later run would else cheerfully re-attach to.
+  trap 'tmux kill-window -t "$win" 2> /dev/null || true' EXIT
 
   # -P -F prints each new pane's id so every split targets an exact pane
   # instead of depending on which one happens to be active.
-  editor=$(tmux new-session -d -s "$session" -n opal -c "$start_dir" \
-    -x "$cols" -y "$lines" -P -F '#{pane_id}')
-
-  # A split that fails for want of space would otherwise leave a half-built
-  # session behind, which every later run then cheerfully re-attaches to.
-  trap 'tmux kill-session -t "=$session" 2> /dev/null || true' EXIT
-
+  #
   # The strip is split off the untouched window first, so it runs the full
   # width; shell then divides only the strip.
-  logs=$(tmux split-window -t "$editor" -v -c "$start_dir" -P -F '#{pane_id}')
+  logs=$(tmux split-window -t "$editor" -v -c "$logs_dir" -P -F '#{pane_id}')
   shell=$(tmux split-window -t "$logs" -h -c "$start_dir" -P -F '#{pane_id}')
 
   trap - EXIT
 
-  tmux set-option -w -t "$session:opal" pane-border-status top
-  tmux set-option -w -t "$session:opal" pane-border-format ' #P #{pane_title} '
-  tmux set-option -w -t "$session:opal" @opal_panes "$editor $logs $shell"
+  tmux set-option -w -t "$win" pane-border-status top
+  tmux set-option -w -t "$win" pane-border-format ' #P #{pane_title} '
+  tmux set-option -w -t "$win" @opal_panes "$editor $logs $shell"
 
   tmux select-pane -t "$logs" -T logs
   tmux select-pane -t "$shell" -T shell
 
   # Quoted so a path with spaces survives tmux's own parsing of the hook body.
-  hook="run-shell -b \"'$self' --relayout '$session:opal'\""
-  tmux set-hook -t "$session" client-attached "$hook"
-  tmux set-hook -t "$session" client-resized "$hook"
-  relayout "$session:opal"
+  tmux set-hook -w -t "$win" window-resized \
+    "run-shell -b \"'$self' --relayout '$win'\""
+  relayout "$win"
 
   autostart "$logs" "${TMUX_WS_LOGS:-}"
   autostart "$shell" "${TMUX_WS_SHELL:-}"
@@ -195,6 +187,32 @@ if ! tmux has-session -t "=$session" 2> /dev/null; then
   # second call is what actually lands you in the editor rather than in shell
   # (the last pane split, which tmux leaves active).
   tmux select-pane -t "$editor"
+}
+
+if [ "$window" -eq 1 ] && [ -n "${TMUX:-}" ]; then
+  # -d, then select-window: you only see the finished layout.
+  pane=$(tmux new-window -d -n "$window_name" -c "$start_dir" \
+    -P -F '#{pane_id}')
+  build_layout "$pane"
+  tmux select-window -t "$win"
+  exit 0
+fi
+
+# Kill before the has-session check, so the build path below runs. Anything
+# still running in the old panes dies with it, which is why this is opt-in.
+[ "$rebuild" -eq 0 ] || tmux kill-session -t "=$session" 2> /dev/null || true
+
+# "=name" is an exact match. Without it tmux accepts a prefix, so an existing
+# "dotfiles-old" would satisfy the check and this would attach to the wrong one.
+if ! tmux has-session -t "=$session" 2> /dev/null; then
+  # A best guess only: the terminal can still change size before the attach
+  # below, and the hook then gets the proportions right.
+  cols=$(tput cols 2> /dev/null || echo 200)
+  lines=$(tput lines 2> /dev/null || echo 50)
+
+  pane=$(tmux new-session -d -s "$session" -n "$window_name" -c "$start_dir" \
+    -x "$cols" -y "$lines" -P -F '#{pane_id}')
+  build_layout "$pane"
 fi
 
 # Hand the unfolded name to the status bar. tmux-powerline's session segment
