@@ -4,9 +4,10 @@
 LSP servers. [`config.lua`](config.lua) sets up each server in `lsp_list` in
 [`lua/lsp-config/base.lua`](../../lsp-config/base.lua):
 
-`bashls`, `clangd`, `denols`, `dockerls`, `gopls`, `helm_ls`, `jsonls`,
-`jsonnet_ls`, `lua_ls`, `marksman`, `pyright`, `regols`, `rubocop`, `ruby_lsp`,
-`sqlls`, `terraformls`, `yamlls`, and `powershell_es` on Windows only.
+`bashls`, `clangd`, `dartls`, `denols`, `dockerls`, `gopls`, `helm_ls`,
+`jsonls`, `jsonnet_ls`, `lua_ls`, `marksman`, `pyright`, `regols`, `rubocop`,
+`ruby_lsp`, `sqlls`, `terraformls`, `yamlls`, and `powershell_es` on Windows
+only.
 
 ## How config.lua sets up a server
 
@@ -17,6 +18,18 @@ LSP servers. [`config.lua`](config.lua) sets up each server in `lsp_list` in
    The list covers servers from brew, npm and gem, and no machine has all of
    them. Without this check, each buffer of that filetype showed a "Spawning
    language server failed" error.
+
+## Dart and Flutter
+
+`dartls` is part of the Dart SDK, so there is no separate program to install.
+[`dartls.lua`](../../lsp-config/settings/dartls.lua) starts it from the Flutter
+version that the `.fvmrc` of the project pins. A project without `.fvmrc` uses
+the `dart` on `PATH`.
+
+- If the server does not start, run `fvm install` in the project, and open the
+  file again.
+- All Dart projects in one Neovim share one server. If two projects pin
+  different versions, open each one in its own Neovim.
 
 ## Notes
 
