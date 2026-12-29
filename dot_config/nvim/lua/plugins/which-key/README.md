@@ -17,6 +17,7 @@ appends a `spec` list, it does not replace it. The entries are:
 | `<leader>c` | Code |
 | `<leader>d` | Debug |
 | `<leader>f` | File/Find |
+| `<leader>F` | Flutter |
 | `<leader>g` | Git |
 | `<leader>l` | Linter |
 | `<leader>m` | Conform |

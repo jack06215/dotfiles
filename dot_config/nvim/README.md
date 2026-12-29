@@ -47,6 +47,18 @@ applies only `general.lua`, `lazyvim.lua` and
 [`vscode.lua`](lua/config/keymaps/vscode.lua), which binds the same keys to VS
 Code commands.
 
+## Flutter devices
+
+| Key | What it launches |
+| --- | --- |
+| `<leader>Fa` | An Android emulator that you choose, with the smallest screen first. |
+| `<leader>Fi` | An iOS simulator that you choose (macOS only). |
+
+A device keeps running after you quit Neovim.
+[`lua/utils/devices.lua`](lua/utils/devices.lua) launches them. To install them
+on macOS, see [Android SDK](../../tools/setup/README.md#android-sdk) and
+[iOS Simulator](../../tools/setup/README.md#ios-simulator).
+
 ## English word completion
 
 `blink-cmp-dictionary` completes English words in prose. Its words have a lower

@@ -16,6 +16,7 @@ return {
       { "<leader>c", group = "Code" },
       { "<leader>d", group = "Debug" },
       { "<leader>f", group = "File/Find" },
+      { "<leader>F", group = "Flutter" },
       { "<leader>g", group = "Git" },
       { "<leader>l", group = "Linter" },
       { "<leader>m", group = "Conform" },

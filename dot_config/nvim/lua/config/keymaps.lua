@@ -50,6 +50,7 @@ local function apply_keymaps()
   require("config.keymaps.bufferline").create_keymaps()
 
   -- Language specific
+  require("config.keymaps.flutter").create_keymaps()
   require("config.keymaps.python").create_keymaps()
   require("config.keymaps.typescript").create_keymaps()
 
