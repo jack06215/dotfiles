@@ -41,8 +41,8 @@ without Android Studio:
 | `fold` | 851 x 882, unfolded |
 | `large_tablet` | 1280 x 800 |
 
-An emulator needs almost no disk space until its first start, and then about 3
-to 6 GB.
+An emulator needs almost no disk space until its first start, and then about 1
+to 8 GB.
 
 `~/setup.sh` does not run it. To change the Android version, the packages or the
 emulators, edit the constants at the top of the script and run the function
