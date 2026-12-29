@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installs the Android SDK and a foldable emulator with Homebrew, without
-# Android Studio, and points Flutter at them. The zsh function
+# Installs the Android SDK and emulators for the common screen sizes with
+# Homebrew, without Android Studio, and points Flutter at them. The zsh function
 # setup_android_dev_tool runs this script. A rerun installs what is missing and
-# keeps the emulator and its data.
+# keeps the emulators and their data.
 #
 # ~/setup.sh does not run it, because the SDK is large and its installation
 # accepts Google's licence terms.
@@ -20,8 +20,16 @@ readonly SDK_PACKAGES=(
   "${AVD_IMAGE}"
 )
 
-readonly AVD_NAME='fold'
-readonly AVD_DEVICE='pixel_9_pro_fold'
+# Each emulator as name=device. `avdmanager list device` shows the devices. The
+# monorepo's src/main/dart/device.sh starts fold by default.
+readonly EMULATORS=(
+  'small_phone=small_phone'
+  'medium_phone=medium_phone'
+  'large_phone=pixel_10_pro_xl'
+  'fold=pixel_9_pro_fold'
+  'small_tablet=small_tablet'
+  'large_tablet=medium_tablet'
+)
 
 function die() {
   echo "setup_android_dev_tool: $1" >&2
@@ -53,18 +61,21 @@ function confirm_licences() {
   [[ "${reply}" == [yY]* ]]
 }
 
-# `android emulator create` cannot choose the name or the system image of the
-# emulator, so avdmanager creates it although Google deprecates that tool.
+# `android emulator create` cannot choose the name or the system image of an
+# emulator, so avdmanager creates them although Google deprecates that tool.
 # Arguments: the root of the Android SDK, the folder of its command-line tools.
-function create_emulator() {
-  local sdk_root="$1" tools="$2" avds
+function create_emulators() {
+  local sdk_root="$1" tools="$2" avds emulator name
   avds="$("${tools}/android" --sdk="${sdk_root}" emulator list)"
-  if grep -qxF "${AVD_NAME}" <<< "${avds}"; then
-    echo "The emulator ${AVD_NAME} exists; skipping."
-    return 0
-  fi
-  "${tools}/avdmanager" create avd \
-    -n "${AVD_NAME}" -k "${AVD_IMAGE}" -d "${AVD_DEVICE}"
+  for emulator in "${EMULATORS[@]}"; do
+    name="${emulator%%=*}"
+    if grep -qxF "${name}" <<< "${avds}"; then
+      echo "The emulator ${name} exists; skipping."
+      continue
+    fi
+    "${tools}/avdmanager" create avd \
+      -n "${name}" -k "${AVD_IMAGE}" -d "${emulator#*=}"
+  done
 }
 
 # Flutter keeps these settings for the user, not for one project. fvm still
@@ -94,10 +105,11 @@ function main() {
   export JAVA_HOME
 
   "${tools}/android" --sdk="${sdk_root}" sdk install "${SDK_PACKAGES[@]}"
-  create_emulator "${sdk_root}" "${tools}"
+  create_emulators "${sdk_root}" "${tools}"
   configure_flutter "${sdk_root}"
 
-  echo "Done. Start the emulator with: emulator -avd ${AVD_NAME}"
+  echo 'Done. Start an emulator with: emulator -avd <name>'
+  echo "The names are: ${EMULATORS[*]%%=*}"
 }
 
 main "$@"

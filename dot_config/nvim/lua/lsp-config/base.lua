@@ -5,6 +5,7 @@ local M = {}
 M.lsp_list = {
   "bashls",
   "clangd",
+  "dartls",
   "denols",
   "dockerls",
   "gopls",

@@ -247,7 +247,7 @@ Set `ZSH_DEBUG_INIT=1` to print which OS branch `init.zsh` takes. Set
 | [`orca.zsh`](dot_config/zsh/src/orca.zsh) | `orca_settings_check` compares the Orca settings with the values that these dotfiles need. |
 | [`poetry.zsh`](dot_config/zsh/src/poetry.zsh) | `activate_poetry_env` shows all Poetry environments in fzf. |
 | [`zsh_python_init.zsh.tmpl`](dot_config/zsh/src/zsh_python_init.zsh.tmpl) | Exports `ZSH_PYTHON_BIN`, `LLM_BIN`, `RUFF_BIN` and `ALEMBIC_BIN` from the monorepo venv. |
-| [`android_sdk.zsh`](dot_config/zsh/src/android_sdk.zsh) | `setup_android_dev_tool` installs the Android SDK and a foldable emulator for Flutter, without Android Studio (macOS). See [`tools/setup/README.md`](tools/setup/README.md#android-sdk). |
+| [`android_sdk.zsh`](dot_config/zsh/src/android_sdk.zsh) | `setup_android_dev_tool` installs the Android SDK and emulators for Flutter, without Android Studio (macOS). See [`tools/setup/README.md`](tools/setup/README.md#android-sdk). |
 | [`darwin.zsh`](dot_config/zsh/src/darwin.zsh) | macOS helpers. `setup_ios_dev_tool` installs the iOS Simulator and CocoaPods for Flutter. See [`tools/setup/README.md`](tools/setup/README.md#ios-simulator). |
 | [`travel_mode.zsh`](dot_config/zsh/src/travel_mode.zsh) | `travel_mode` makes this Mac a Tailscale exit node (macOS, not on a company machine). See [Travel mode](#travel-mode). |
 | [`notify.zsh`](dot_config/zsh/src/notify.zsh) | `notify()` for all platforms. |

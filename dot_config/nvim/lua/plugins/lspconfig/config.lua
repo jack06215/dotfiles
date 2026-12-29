@@ -36,8 +36,8 @@ return {
         -- Not every machine has every server (the list spans brew, npm and
         -- gem installs), and one that isn't there failed with "Spawning
         -- language server ... failed" on every buffer of its filetype.
-        local cmd = type(opts.cmd) == "table" and opts.cmd or default_cmd(server)
-        if not cmd or vim.fn.executable(cmd[1]) == 1 then
+        local cmd = opts.cmd or default_cmd(server)
+        if type(cmd) ~= "table" or vim.fn.executable(cmd[1]) == 1 then
           lspconfig[server].setup(opts)
         end
       end

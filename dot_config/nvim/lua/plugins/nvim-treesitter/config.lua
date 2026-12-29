@@ -12,6 +12,7 @@ return {
         "cmake",
         "cpp",
         "cuda",
+        "dart",
         "glsl",
         "html",
         "javascript",

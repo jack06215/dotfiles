@@ -11,7 +11,7 @@ and [`config.lua`](config.lua) adds these:
 | Web | html, javascript, typescript, tsx, vue |
 | Data | json, json5, toml, yaml, proto |
 | Documents | markdown, bibtex, vimdoc |
-| Other | lua, nim, python, rust, regex, vim |
+| Other | dart, lua, nim, python, rust, regex, vim |
 
 - **zsh** has no tree-sitter grammar, so zsh files use the bash parser.
 - **jsonc** has no parser of its own: nvim-treesitter parses jsonc files with
