@@ -15,7 +15,7 @@ _android_sdk_env
 
 # setup_android_dev_tool
 #
-# Installs or updates the Android SDK, the foldable emulator and Flutter's
+# Installs or updates the Android SDK, the emulators and Flutter's
 # settings for them, then loads the SDK into this shell. The versions are at
 # the top of the script that it runs.
 function setup_android_dev_tool() {

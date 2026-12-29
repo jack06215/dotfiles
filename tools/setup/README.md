@@ -16,7 +16,7 @@ The VS Code extension and PowerToys settings exporters are in the monorepo, in
 | `bazel run //tools/setup:copy_untrap_settings` | any | Copies the Untrap for YouTube settings to the clipboard, base64-encoded, for the import box of the extension. |
 | `pwsh tools/setup/generate-chocofile.ps1` | Windows | Writes the Chocolatey manifest from the installed packages. |
 | `"$(chezmoi source-path)/tools/setup/generate-termux-packages.sh"` | Termux | Writes [`pkgfiles/termux`](../../pkgfiles/termux). See the Termux steps in the [quick start](../../README.md#quick-start). |
-| `setup_android_dev_tool` | macOS | Installs the [Android SDK](#android-sdk) and an emulator with [`setup_android_dev_tool.sh`](setup_android_dev_tool.sh). |
+| `setup_android_dev_tool` | macOS | Installs the [Android SDK](#android-sdk) and emulators with [`setup_android_dev_tool.sh`](setup_android_dev_tool.sh). |
 | `setup_ios_dev_tool` | macOS | Installs the [iOS Simulator](#ios-simulator) and CocoaPods with [`setup_ios_dev_tool.sh`](setup_ios_dev_tool.sh). |
 | [`termux_install_claude_code.sh`](termux_install_claude_code.sh) | Termux | Installs Claude Code. `~/setup.sh` runs it. It comes from claude-code-android. |
 
@@ -29,13 +29,27 @@ without Android Studio:
 1. Asks you to accept Google's licence terms, on the first run only.
 2. Installs `openjdk@21` and `android-commandlinetools` with Homebrew.
 3. Installs the SDK packages.
-4. Creates the foldable emulator `fold`, if it does not exist.
+4. Creates the emulators in the table below that do not exist.
 5. Points Flutter at the SDK and the JDK, and runs `flutter doctor`.
 
+| Emulator | Screen (dp) |
+| --- | --- |
+| `small_phone` | 360 x 640 |
+| `medium_phone` | 411 x 914 |
+| `large_phone` | 448 x 997 |
+| `small_tablet` | 960 x 600 |
+| `fold` | 851 x 882, unfolded |
+| `large_tablet` | 1280 x 800 |
+
+An emulator needs almost no disk space until its first start, and then about 3
+to 6 GB.
+
 `~/setup.sh` does not run it. To change the Android version, the packages or the
-emulator, edit the constants at the top of the script and run the function
-again. A changed emulator needs a new `AVD_NAME`, because the script keeps an
-emulator that exists.
+emulators, edit the constants at the top of the script and run the function
+again. A changed emulator needs a new name in `EMULATORS`, because the script
+keeps an emulator that exists. If you change a name, also change it in
+`src/main/dart` of the monorepo: `device.sh` starts `fold` by default, and the
+README lists them all.
 
 ## iOS Simulator
 
