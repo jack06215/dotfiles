@@ -261,13 +261,58 @@ the steps. Then run `claude_factory tests` again. A line that you decided to
 leave can stay.
 
 Then compare the plan with the spec: each requirement has a step, or the user
-knows that it has none.
+knows that it has none. If this comparison changes the steps, run `validate` and
+`tests` again, as above.
+
+Run the review last, because each later change of `plan.md` makes it out of
+date:
+
+```sh
+claude_factory review <path of plan.md>
+```
+
+The command starts one agent that looks for faults that `validate` cannot see.
+It costs money, at most $5 by default, and can take many minutes. It writes
+`review.json` and a folder `reviews/` beside the plan.
+
+- Load the function in the same Bash call, as "The claude_factory command" says.
+- Set `dangerouslyDisableSandbox` for this call. The agent needs the sign-in of
+  Claude Code, which the sandbox hides. The user is there and approves the call.
+- Give the call a long timeout, or run it in the background and wait for its
+  end. Do not change `plan.md` and do not hand over while it runs.
+
+It prints one line for each fault, such as
+`<plan path>: steps 3.2, 3.3: <fault>`, and then one line with the count and the
+cost. The exit code says what to do:
+
+- **0:** the review found no fault. Go on to Step 6.
+- **3:** there is at least one fault. Read the steps that each line names, and
+  decide for each fault:
+  - **The fault is real:** repair its cause in `plan.md`. If the repair changes
+    the approved phases, branch, pull request or commands, ask the user first.
+  - **The reviewer is wrong:** keep the fault, which means that the plan stays
+    as it is there. Tell the user each kept fault, with the reason.
+
+  If you repaired a fault, delete `plan.json` if the steps changed, as above.
+  Run `validate` and `tests` again, and then the review again. Do not run the
+  review again for a fault that you keep.
+- **1:** no review was made, and stderr says why. Tell the user the reason, give
+  them the same command for a terminal, and go on to Step 6. Do the same if the
+  user refuses the call. Do not retry it in another way.
+
+On stderr, the command can also name paths of the repo whose uncommitted state
+changed during the review. Tell the user each path, and do not undo the change.
+
+A review holds for one text of `plan.md`. After each later change of the file,
+run the review again, or tell the user that the plan as it is now has no review.
 
 ## Step 6: Hand over
 
 Give the user the path of the plan, the number of phases and steps, the branch,
 the title of the pull request, and each requirement that the plan leaves out.
-End with the command that starts the night, for a terminal in the repo:
+Also give the result of the review: no fault, each fault that stays and why, or
+that no review was made and why. End with the command that starts the night, for
+a terminal in the repo:
 
 ```sh
 claude_factory_run <plan>
