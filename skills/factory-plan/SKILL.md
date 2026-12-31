@@ -147,6 +147,23 @@ whether they want to close the gaps of that plan. To close them, follow
 [the way after a run](references/after-a-run.md). If the folder has only a
 `plan.md`, with or without a `plan.json`, ask before you replace it.
 
+In the state folder of `claude_factory`, write only `plan.md`.
+`claude_factory validate` writes `plan.json`. The state folder,
+`${XDG_STATE_HOME:-$HOME/.local/state}/claude-factory`, holds one folder for
+each repo, and nothing else. Each other file of the session has its own place:
+
+- **A draft of the plan or of its steps, notes, a helper script, or a copy of
+  the old state of a halted run:** the folder of the spec, such as
+  `documents/<name>-grillme/` or `documents/ISSUE-<n>/`. Git ignores that
+  folder, so a file there does not count as a change of the repo.
+- **A draft of a plan that must not start yet:** also the folder of the spec.
+  Leave it there. `claude_factory_run` cannot start it by its name there.
+- **A clone of another repo:** `~/workspace/worktrees/upstream-<name>`. Never
+  clone inside a repo. An agent that reads the clone there would load its
+  `CLAUDE.md`, and the tests of the repo could read its build files. If the
+  sandbox cannot write to that folder, ask the user before you clone.
+- **A file that nobody needs after the session:** `$TMPDIR`.
+
 Write the file with the Write tool, in the format of `claude_factory format`.
 Copy the ticket of the spec into `ticket`, and the approved title and line about
 the issues into `pull_request`. Leave `pull_request` out if the plan gets none,
