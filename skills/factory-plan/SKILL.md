@@ -47,8 +47,10 @@ says where the folder of a plan is.
   It names the steps below that it needs. Before you write a step for the plan,
   run `claude_factory format`, and read all of it.
 - **A plan that never ran:** the input is the name of a plan, or the path of its
-  `plan.md`, and its folder has only a `plan.md`, with or without a `plan.json`.
-  Say that it never ran, and ask the user what to do with it. Do not replace it.
+  `plan.md`, and its folder has a `plan.md`, but no `progress.jsonl` and no
+  folder `runs`. It can also have a `plan.json`, a `review.json` and a folder
+  `reviews`, because `validate` and `review` write them without a run. Say that
+  it never ran, and ask the user what to do with it. Do not replace it.
 - **Neither a file nor a plan:** say so, and ask the user what they mean. Do not
   guess.
 
@@ -144,8 +146,9 @@ git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g'
 A new plan never replaces a plan that ran. If the folder has a `progress.jsonl`
 or a folder `runs`, that plan ran. Ask the user for another plan name, or
 whether they want to close the gaps of that plan. To close them, follow
-[the way after a run](references/after-a-run.md). If the folder has only a
-`plan.md`, with or without a `plan.json`, ask before you replace it.
+[the way after a run](references/after-a-run.md). If the folder has a `plan.md`
+of a plan that never ran, as "Choose the way" defines it, ask before you replace
+it.
 
 In the state folder of `claude_factory`, write only `plan.md`.
 `claude_factory validate` writes `plan.json`. There is one exception: after a
