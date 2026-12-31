@@ -148,9 +148,13 @@ whether they want to close the gaps of that plan. To close them, follow
 `plan.md`, with or without a `plan.json`, ask before you replace it.
 
 In the state folder of `claude_factory`, write only `plan.md`.
-`claude_factory validate` writes `plan.json`. The state folder,
-`${XDG_STATE_HOME:-$HOME/.local/state}/claude-factory`, holds one folder for
-each repo, and nothing else. Each other file of the session has its own place:
+`claude_factory validate` writes `plan.json`. There is one exception: after a
+run, add the new steps to a `plan.json` that the user edited, and repair them
+there, as [the way after a run](references/after-a-run.md) says.
+
+The state folder, `${XDG_STATE_HOME:-$HOME/.local/state}/claude-factory`, holds
+one folder for each repo, and nothing else. Each other file of the session has
+its own place:
 
 - **A draft of the plan or of its steps, notes, a helper script, or a copy of
   the old state of a halted run:** the folder of the spec, such as
