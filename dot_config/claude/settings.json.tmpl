@@ -18,17 +18,28 @@
 {{- if eq .chezmoi.os "android" -}}
 {{-   $statusline = printf "bash %s" $statusline -}}
 {{- end -}}
+{{- /* The "hooks" block, one row per entry: event, matcher ("" for none),
+       command, and an optional timeout in seconds. Each tool below adds its
+       own rows; the loop after them groups the rows by event. */ -}}
+{{- $hookRows := list -}}
+{{- $askPrompts := "permission_prompt|elicitation_dialog" -}}
 {{- /* agent-hatch's hook, which records this session's status on its tmux
        pane for the prefix + u picker and the status bar tile. Run through
-       bash for the same Termux reason as above. */ -}}
+       bash for the same Termux reason as above. Which event means which
+       state, and why PostToolUse only acts while waiting, is in the header of
+       agent-hatch/hooks/status.sh. Notification is --quiet because
+       preferredNotifChannel below already rings for permission prompts; Stop
+       and AskUserQuestion ring from the hook. */ -}}
 {{- $hatch := printf "bash %s claude" (joinPath .chezmoi.homeDir ".config/tmux/agent-hatch/hooks/status.sh") -}}
-{{- /* Android notifications when a Termux session waits for you; the header
-       of termux-notify.sh says which event posts and which clears. Empty on
-       the other machines, which leaves those hook entries out. */ -}}
-{{- $termuxNotify := "" -}}
-{{- if eq .chezmoi.os "android" -}}
-{{-   $termuxNotify = printf "bash %s" (joinPath .chezmoi.homeDir ".config/claude/termux-notify.sh") -}}
-{{- end -}}
+{{- $hookRows = concat $hookRows (list
+      (list "SessionStart"     ""                (print $hatch " idle --quiet"))
+      (list "UserPromptSubmit" ""                (print $hatch " busy"))
+      (list "PreToolUse"       "AskUserQuestion" (print $hatch " waiting"))
+      (list "PostToolUse"      ""                (print $hatch " busy --if-waiting"))
+      (list "Notification"     $askPrompts       (print $hatch " waiting --quiet"))
+      (list "Stop"             ""                (print $hatch " idle"))
+      (list "SessionEnd"       ""                (print $hatch " gone"))
+    ) -}}
 {{- /* Orca's agent status hook, which reports working / waiting / done to its
        tabs, dashboard and notifications. Orca installs its own copy into
        ~/.claude/settings.json, which CLAUDE_CONFIG_DIR keeps Claude Code from
@@ -39,8 +50,12 @@
        it. */ -}}
 {{- $orcaHook := joinPath .chezmoi.homeDir ".orca/agent-hooks/claude-hook.sh" -}}
 {{- $orca := printf "if [ -n \"${ORCA_PANE_KEY-}\" ] && [ -x %s ]; then ORCA_HOOK_AGENT_PID=$PPID exec /bin/sh %s; fi; cat >/dev/null" $orcaHook $orcaHook -}}
-{{- $orcaHooks := printf "{ \"hooks\": [{ \"type\": \"command\", \"command\": %s, \"timeout\": 10 }] }" ($orca | quote) -}}
-{{- $orcaToolHooks := printf "{ \"matcher\": \"*\", \"hooks\": [{ \"type\": \"command\", \"command\": %s, \"timeout\": 10 }] }" ($orca | quote) -}}
+{{- range list "SessionStart" "UserPromptSubmit" "SubagentStart" "SubagentStop" "TeammateIdle" "PostCompact" "Stop" "StopFailure" "SessionEnd" -}}
+{{-   $hookRows = append $hookRows (list . "" $orca 10) -}}
+{{- end -}}
+{{- range list "PreToolUse" "PermissionRequest" "PostToolUse" "PostToolUseFailure" -}}
+{{-   $hookRows = append $hookRows (list . "*" $orca 10) -}}
+{{- end -}}
 {{- /* atuin's agent history hook, which records each Bash command Claude Code
        runs in atuin's history with claude-code as its author. These are the
        entries `atuin hook install claude-code` writes into
@@ -53,9 +68,35 @@
        cloud hosts in /etc/hosts. Copilot's half is
        ~/.config/copilot/hooks/atuin.json. */ -}}
 {{- $atuin := lookPath "atuin" -}}
-{{- $atuinHooks := "" -}}
 {{- if $atuin -}}
-{{-   $atuinHooks = printf "{ \"matcher\": \"^Bash$\", \"hooks\": [{ \"type\": \"command\", \"command\": %s }] }" (printf "%s hook claude-code" $atuin | quote) -}}
+{{-   range list "PreToolUse" "PostToolUse" "PostToolUseFailure" -}}
+{{-     $hookRows = append $hookRows (list . "^Bash$" (print $atuin " hook claude-code")) -}}
+{{-   end -}}
+{{- end -}}
+{{- /* Android notifications when a Termux session waits for you; the header
+       of termux-notify.sh says which event posts and which clears. */ -}}
+{{- if eq .chezmoi.os "android" -}}
+{{-   $termuxNotify := printf "bash %s" (joinPath .chezmoi.homeDir ".config/claude/termux-notify.sh") -}}
+{{-   $hookRows = concat $hookRows (list
+        (list "UserPromptSubmit" ""                (print $termuxNotify " clear"))
+        (list "PreToolUse"       "AskUserQuestion" (print $termuxNotify " post"))
+        (list "Notification"     $askPrompts       (print $termuxNotify " post"))
+        (list "Stop"             ""                (print $termuxNotify " post"))
+        (list "SessionEnd"       ""                (print $termuxNotify " clear"))
+      ) -}}
+{{- end -}}
+{{- $hooks := dict -}}
+{{- range $hookRows -}}
+{{-   $event := index . 0 -}}
+{{-   $command := dict "type" "command" "command" (index . 2) -}}
+{{-   if gt (len .) 3 -}}
+{{-     $_ := set $command "timeout" (index . 3) -}}
+{{-   end -}}
+{{-   $entry := dict "hooks" (list $command) -}}
+{{-   if index . 1 -}}
+{{-     $_ := set $entry "matcher" (index . 1) -}}
+{{-   end -}}
+{{-   $_ := set $hooks $event (append (get $hooks $event | default list) $entry) -}}
 {{- end -}}
 {{- /*
     Permissions. Rules are checked deny, then ask, then allow; the first match
@@ -79,99 +120,10 @@
            no NORMAL counterpart; the script draws every vim mode instead */}}
     "hideVimModeIndicator": true
   },
-{{- /* Which event means which state, and why PostToolUse only acts while
-       waiting, is in the header of agent-hatch/hooks/status.sh. Notification
-       is --quiet because preferredNotifChannel above already rings for
-       permission prompts; Stop and AskUserQuestion ring from the hook. Each
-       event's second entry is Orca's ($orcaHooks above). Not on Windows,
-       which has no tmux to report to, and where Orca's hook is a .cmd. */}}
+{{- /* Not on Windows, which has no tmux to report to, and where Orca's hook is
+       a .cmd. */}}
 {{- if ne .chezmoi.os "windows" }}
-  "hooks": {
-    "SessionStart": [
-      { "hooks": [{ "type": "command", "command": {{ printf "%s idle --quiet" $hatch | quote }} }] },
-      {{ $orcaHooks }}
-    ],
-    "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": {{ printf "%s busy" $hatch | quote }} }] },
-      {{ $orcaHooks }}
-      {{- if $termuxNotify }},
-      { "hooks": [{ "type": "command", "command": {{ printf "%s clear" $termuxNotify | quote }} }] }
-      {{- end }}
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [{ "type": "command", "command": {{ printf "%s waiting" $hatch | quote }} }]
-      },
-      {{ $orcaToolHooks }}
-      {{- if $atuinHooks }},
-      {{ $atuinHooks }}
-      {{- end }}
-      {{- if $termuxNotify }},
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }]
-      }
-      {{- end }}
-    ],
-    "PermissionRequest": [
-      {{ $orcaToolHooks }}
-    ],
-    "PostToolUse": [
-      { "hooks": [{ "type": "command", "command": {{ printf "%s busy --if-waiting" $hatch | quote }} }] },
-      {{ $orcaToolHooks }}
-      {{- if $atuinHooks }},
-      {{ $atuinHooks }}
-      {{- end }}
-    ],
-    "PostToolUseFailure": [
-      {{ $orcaToolHooks }}
-      {{- if $atuinHooks }},
-      {{ $atuinHooks }}
-      {{- end }}
-    ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog",
-        "hooks": [{ "type": "command", "command": {{ printf "%s waiting --quiet" $hatch | quote }} }]
-      }
-      {{- if $termuxNotify }},
-      {
-        "matcher": "permission_prompt|elicitation_dialog",
-        "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }]
-      }
-      {{- end }}
-    ],
-    "SubagentStart": [
-      {{ $orcaHooks }}
-    ],
-    "SubagentStop": [
-      {{ $orcaHooks }}
-    ],
-    "TeammateIdle": [
-      {{ $orcaHooks }}
-    ],
-    "PostCompact": [
-      {{ $orcaHooks }}
-    ],
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": {{ printf "%s idle" $hatch | quote }} }] },
-      {{ $orcaHooks }}
-      {{- if $termuxNotify }},
-      { "hooks": [{ "type": "command", "command": {{ printf "%s post" $termuxNotify | quote }} }] }
-      {{- end }}
-    ],
-    "StopFailure": [
-      {{ $orcaHooks }}
-    ],
-    "SessionEnd": [
-      { "hooks": [{ "type": "command", "command": {{ printf "%s gone" $hatch | quote }} }] },
-      {{ $orcaHooks }}
-      {{- if $termuxNotify }},
-      { "hooks": [{ "type": "command", "command": {{ printf "%s clear" $termuxNotify | quote }} }] }
-      {{- end }}
-    ]
-  },
+  "hooks": {{ $hooks | toPrettyJson | indent 2 | trim }},
 {{- end }}
 {{- /* the company's managed strictKnownMarketplaces only allows its own
        marketplace, so third-party ones are personal-machine only */}}
