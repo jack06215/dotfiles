@@ -1,8 +1,9 @@
 #!/usr/bin/env zsh
 # Runs the tests of the launchers in claude.zsh: each test_*.zsh beside this
 # file, all at the same time. It prints one line for a test file that passes,
-# and the whole output of one that fails. Their files are in one temporary
-# folder, which stays when a test file fails.
+# after each line of it that starts with "skip ", and the whole output of one
+# that fails. Their files are in one temporary folder, which stays when a test
+# file fails.
 #
 #   zsh tools/claude-test/run.zsh
 
@@ -15,7 +16,7 @@ typeset -r folder=${0:A:h}
 # main
 # Runs the test files, and prints their results in order.
 function main() {
-  local work name last
+  local work name last line
   local -a names pids
   local -i i failed=0
 
@@ -32,6 +33,11 @@ function main() {
     if wait "${pids[i]}" \
       && last=$(tail -n 1 "$work/$name.out") \
       && [[ $last == <1->' of '<1->' assertions passed.' ]]; then
+      while IFS= read -r line; do
+        if [[ $line == 'skip '* ]]; then
+          print -r -- "skip  $name: ${line#skip }"
+        fi
+      done <"$work/$name.out"
       print -r -- "ok    $name: $last"
     else
       failed+=1
