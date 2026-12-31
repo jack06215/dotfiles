@@ -148,10 +148,14 @@ EOF
 print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
 # For the commands that start in a new shell, which has no tmux function.
 # STUB_CLIENTS is the list of the clients, with an empty line for a client that
-# has only attached.
+# has only attached. STUB_BIN_ERROR is the command that fails with an error.
 cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
+if [[ $1 == "$STUB_BIN_ERROR" ]]; then
+  echo "stub tmux: $1 failed" >&2
+  exit 1
+fi
 if [[ $1 == list-clients && -n $STUB_CLIENTS ]]; then
   printf '%s\n' "$STUB_CLIENTS"
 fi
@@ -283,7 +287,7 @@ function new_case() {
     STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
     STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
-    STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 \
+    STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 STUB_BIN_ERROR='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -610,8 +614,8 @@ run_hook
 rc=$?
 assert 'the hook keeps each client that switched in' eval '((rc == 0)) &&
   is_lines "$dir/tmux-bin.log" \
-    list-clients -t "=$session" \
-    -F "#{?client_last_session,#{client_name},}" \
+    list-clients -t "$STUB_SESSION_ID" \
+    -F "#{?#{!=:#{client_last_session},},#{client_name},}" \
     refresh-client -t /dev/ttys001 -f no-detach-on-destroy \
     refresh-client -t /dev/ttys002 -f no-detach-on-destroy'
 
@@ -629,6 +633,27 @@ for clients in '' $'\n'; do
       has "$dir/tmux-bin.log" list-clients &&
       lacks "$dir/tmux-bin.log" refresh-client'
 done
+
+# As when the session or a client is gone before the hook runs.
+typeset failing
+for failing in list-clients refresh-client; do
+  new_case "hook-$failing-error"
+  launch "$scratch_repo" my-plan
+  read_hook
+  STUB_CLIENTS=$'/dev/ttys001\n/dev/ttys002' STUB_BIN_ERROR=$failing
+  run_hook
+  rc=$?
+  assert "the hook shows no error in tmux when $failing fails" \
+    eval '((rc == 0)) && [[ ! -s $dir/hook.log ]] &&
+      has_lines "$dir/tmux-bin.log" "$failing" -t'
+done
+
+new_case hook-no-id
+STUB_SESSION_ID=''
+launch "$scratch_repo" my-plan
+rc=$?
+assert 'without the id of the session, there is no hook' eval '((rc == 0)) &&
+  lacks "$dir/tmux.log" set-hook && has "$dir/launch.log" "started my-plan"'
 
 new_case hook-error
 STUB_HOOK_RC=1

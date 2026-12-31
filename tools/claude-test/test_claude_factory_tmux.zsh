@@ -29,7 +29,7 @@ export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
   GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 
 typeset repo=${0:A:h:h:h}
-typeset real_tmux=${commands[tmux]}
+typeset real_tmux=${commands[tmux]} real_home=$HOME
 integer failures=0 total=0
 
 # The folder of the two sockets. It is empty before the folder exists and after
@@ -409,6 +409,30 @@ function kill_session_keeps_switched() {
   stays_on_home
 }
 
+# A condition of a tmux format takes the name 0 as false. tmux gives this name
+# to its first session.
+function q_keeps_switched_from_zero() {
+  reason='the inner server did not start'
+  start_inner && tmux new-session -d -s 0 -x 200 -y 50 -- sleep 600 || return
+  reason='the terminal did not attach to 0'
+  attach_terminal 0 || return
+  reason='the run did not start, or its driver did not wait for a key'
+  start_run && switch_to_run || return
+  type_key q
+  need 'the session of the run is gone' session_gone "$run" &&
+    need 'the client is on 0' is_on "$client" 0
+}
+
+function q_keeps_switched_after_rename() {
+  start_case || return
+  reason='rename-session failed'
+  tmux rename-session -t "=$run" renamed || return
+  run=renamed
+  switch_to_run || return
+  type_key q
+  stays_on_home
+}
+
 function q_detaches_attached() {
   reason='the inner server did not start'
   start_inner || return
@@ -487,22 +511,116 @@ function runner_shows_skip() {
   return 1
 }
 
+# make_stub_tmux <version>: makes a tmux in $scratch/tmux-<version> that knows
+# its version, and starts no server.
+function make_stub_tmux() {
+  local folder=$scratch/tmux-$1
+  mkdir -p -- "$folder" || return
+  cat >"$folder/tmux" <<EOF
+#!/bin/sh
+if [ "\$1" = -V ]; then
+  echo 'tmux $1'
+  exit
+fi
+echo 'stub tmux: no server' >&2
+exit 1
+EOF
+  chmod +x "$folder/tmux"
+}
+
+# skips_with <PATH> <reason>: with this PATH, this test file prints the reason
+# why it skips, and passes.
+function skips_with() {
+  local output
+  local -i rc
+  output=$(PATH=$1 HOME=$real_home CFRT_MUST_SKIP=1 "$SHELL" \
+    "$repo/tools/claude-test/test_claude_factory_tmux.zsh" </dev/null 2>&1)
+  rc=$?
+  ((rc == 0)) && [[ $'\n'$output == \
+    *$'\n'"skip $2"$'\n1 of 1 assertions passed.' ]] && return
+  print -r -- "$output"
+  return 1
+}
+
+# The case of failed_case_shows_state.
+function fails_on_purpose() {
+  start_case && switch_to_run || return
+  reason='this case always fails'
+  return 1
+}
+
+# has_in_order <text> <part>...: the text has the parts, one after the other.
+function has_in_order() {
+  local rest=$1 part
+  shift
+  for part in "$@"; do
+    [[ $rest == *"$part"* ]] || return
+    rest=${rest#*"$part"}
+  done
+}
+
+# failed_case_shows_state: a case that fails prints its reason. For the time
+# before and after, it prints the clients with their sessions, the hooks of the
+# run session and the text of the driver pane. The terminal shows that text too,
+# so the order counts.
+function failed_case_shows_state() {
+  local output
+  local -a state=(
+    '- clients:' /dev/ ' is on factory-' '- sessions:'
+    '- hooks of the run session factory-' client-session-changed run-shell
+    '- pane of the driver %' 'starts a shell here' '- terminal:'
+  )
+  run_case fails_on_purpose >"$scratch/failed-case.log" 2>&1
+  output=$(<"$scratch/failed-case.log")
+  has_in_order "$output" 'fails_on_purpose: this case always fails' \
+    '--- before.log' "${state[@]}" '--- after.log' "${state[@]}" && return
+  print -r -- "$output"
+  return 1
+}
+
+# cleanup_removes_sockets: cleanup passes, and the socket folder is gone.
+function cleanup_removes_sockets() {
+  local folder=$sockets
+  cleanup && [[ -n $folder && ! -e $folder ]]
+}
+
 if ! start_inner 2>"$scratch/start.log"; then
   skip "no tmux server can start: $(<"$scratch/start.log")"
 fi
+# A process of skips_with must have ended above. Without this, it would start
+# more of them, without an end.
+if [[ -n $CFRT_MUST_SKIP ]]; then
+  print -ru2 -- 'This test file did not skip.'
+  exit 1
+fi
 
+make_stub_tmux 3.5a && make_stub_tmux 3.6 || exit 1
+assert 'the test skips without tmux' \
+  skips_with "$scratch/no-tmux" 'tmux not found'
+assert 'the test skips with a tmux that is too old' \
+  skips_with "$scratch/tmux-3.5a:$PATH" \
+  'tmux 3.6 or newer is needed, and this is: tmux 3.5a'
+assert 'the test skips when no tmux server can start' \
+  skips_with "$scratch/tmux-3.6:$PATH" \
+  'no tmux server can start: stub tmux: no server'
 assert 'run.zsh shows a skip of a file that passes' runner_shows_skip
 assert 'q keeps a switched client' run_case q_keeps_switched
 assert 'q closes a popup' run_case q_closes_popup
 assert 'TERM keeps a switched client' run_case term_keeps_switched
 assert 'kill-session keeps a switched client' \
   run_case kill_session_keeps_switched
+assert 'q keeps a client that switched from a session with the name 0' \
+  run_case q_keeps_switched_from_zero
+assert 'q keeps a client that switched after a rename of the session' \
+  run_case q_keeps_switched_after_rename
 assert 'q detaches a client that only attached' run_case q_detaches_attached
 assert 'q detaches a switched client with no other session' \
   run_case q_detaches_without_other_session
 assert 'a switched client stays after another session closes' \
   run_case switched_stays_later
-assert 'the test stops its servers and removes their sockets' cleanup
+assert 'a case that fails prints what tmux knew' failed_case_shows_state
+assert 'the test stops its servers and removes their sockets' \
+  cleanup_removes_sockets
 
 print -r -- $'\n'"$((total - failures)) of $total assertions passed."
 ((failures == 0))

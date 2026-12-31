@@ -788,12 +788,21 @@ function claude_factory_run() {
 #   The name of the session.
 function _claude_factory_keep_clients() {
   emulate -L zsh
+  # The user can rename the session before a client switches into it. The id
+  # stays.
+  local session_id
+  session_id=$(tmux display-message -p -t "=$1:" '#{session_id}' 2>/dev/null)
+  [[ -n $session_id ]] || return
   # The script is POSIX sh inside the single quotes of the hook, so it has none
-  # of its own. run-shell expands formats first, and turns ## into #. A status
-  # that is not 0, or any output, would show in tmux.
-  local script="tmux list-clients -t \"=$1\""
-  script+=' -F "##{?client_last_session,##{client_name},}" 2>/dev/null'
-  script+=' | while IFS= read -r client; do if [ -n "$client" ]; then'
+  # of its own. The id starts with a $, which sh must not expand. run-shell
+  # expands formats first, and turns ## into #. A status that is not 0, or any
+  # output, would show in tmux.
+  local script="tmux list-clients -t \"\\$session_id\""
+  # The condition compares, because tmux takes a session with the name 0 as
+  # false.
+  script+=' -F "##{?##{!=:##{client_last_session},},##{client_name},}"'
+  script+=' 2>/dev/null | while IFS= read -r client; do'
+  script+=' if [ -n "$client" ]; then'
   script+=' tmux refresh-client -t "$client" -f no-detach-on-destroy'
   script+=' </dev/null >/dev/null 2>&1; fi; done; exit 0'
   tmux set-hook -t "=$1:" client-session-changed \
