@@ -149,6 +149,7 @@ print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
 # For the commands that start in a new shell, which has no tmux function.
 # STUB_CLIENTS is the list of the clients, with an empty line for a client that
 # has only attached. STUB_BIN_ERROR is the command that fails with an error.
+# STUB_SESSIONS is the same as for the function tmux below.
 cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
@@ -158,6 +159,10 @@ if [[ $1 == "$STUB_BIN_ERROR" ]]; then
 fi
 if [[ $1 == list-clients && -n $STUB_CLIENTS ]]; then
   printf '%s\n' "$STUB_CLIENTS"
+fi
+if [[ $1 == has-session && " $STUB_SESSIONS " != *" $3 "* ]]; then
+  echo "stub tmux: can't find session: $3" >&2
+  exit 1
 fi
 EOF
 # STUB_TTY is the state of the terminal. It is empty when stdin is no terminal.
@@ -198,6 +203,8 @@ function pycli_cmdline() {
 # that split it, so that a test can run them. The id of a pane is its number
 # after a %.
 #
+# STUB_SESSIONS has the names that are taken, each one with a = before it and a
+# space between them. has-session fails with an error for any other target.
 # STUB_SESSION is the name of the session. It is empty for a session that is
 # gone. STUB_SIZE is the width and the height of the client. It is empty when
 # no client is there. STUB_PANES is the list of the panes. STUB_FOCUS has a line
@@ -212,6 +219,12 @@ function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
   local -a panes
   case $1 in
+    has-session)
+      if [[ " $STUB_SESSIONS " != *" $3 "* ]]; then
+        print -ru2 -- "stub tmux: can't find session: $3"
+        return 1
+      fi
+      ;;
     set-hook)
       if [[ $STUB_HOOK_RC != 0 ]]; then
         print -ru2 -- 'stub tmux: no such hook'
@@ -288,6 +301,7 @@ function new_case() {
     STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
     STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 STUB_BIN_ERROR='' \
+    STUB_SESSIONS='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -299,6 +313,16 @@ function launch() {
   local -i status_of_launch=$?
   session=$(grep -m1 '^factory-' "$dir/tmux.log" 2>/dev/null)
   return $status_of_launch
+}
+
+# read_result_file <run or queue>: sets result_file to the file that the driver
+# got for its result. Fails when its name does not have the time of the start.
+function read_result_file() {
+  local -a words
+  words=("${(@f)$(<"$dir/$1.args")}")
+  result_file=${words[${words[(ie)--result-file]}+1]}
+  [[ $result_file == \
+    "$TMPDIR"/factory-[0-9](#c8)-[0-9](#c6).result ]]
 }
 
 # open_window: runs the words that the launcher gave to `tmux new-session`, in
@@ -485,7 +509,7 @@ function removes() {
   has_lines "$dir/tmux.log" set-option -p -u -t %0 "$1"
 }
 
-typeset dir session record_time idle_time launcher keys_left
+typeset dir session result_file record_time idle_time launcher keys_left
 integer rc keys_fd=0
 
 print -r -- $'\n# Launch: arguments'
@@ -532,8 +556,9 @@ assert 'it does not show the status' lacks "$dir/launch.log" 'stub status'
 assert 'the driver does not run in the foreground' [ ! -e "$dir/run.args" ]
 assert 'the session starts in the repository root, as large as the client' \
   has_lines "$dir/tmux.log" -c "$scratch_repo" -x 196 -y 54
-assert 'the session name is factory-<YYYYMMDD-HHMMSS>' \
-  eval '[[ $session == factory-[0-9](#c8)-[0-9](#c6) ]]'
+assert 'the session has the name of its plan' [ "$session" = factory-my-plan ]
+assert 'the launcher shows no error about a name that is free' \
+  lacks "$dir/launch.log" 'stub tmux'
 assert 'the session gets the @hatch_dedicated mark' has_lines \
   "$dir/tmux.log" set-option -t "=$session:" @hatch_dedicated claude
 assert 'the session gets detach-on-destroy' has_lines \
@@ -566,16 +591,18 @@ assert 'the text names the plan' \
 
 STUB_WAIT=''
 open_window
+assert 'the name of the result file has the time of the start' \
+  read_result_file run
 assert 'the window starts the driver with the plan and the flags' \
   is_lines "$dir/run.args" run my-plan --result-file \
-  "$TMPDIR/$session.result" --draft-pr --run-usd 60 --stop-at 06:30
+  "$result_file" --draft-pr --run-usd 60 --stop-at 06:30
 assert 'the driver gets the assignments of pycli_cmdline' \
   has "$dir/run.env" set
 assert 'the driver runs in the repository root' \
   is_lines "$dir/run.cwd" "$scratch_repo"
 assert 'the notification gives the result line of the driver' \
   has "$dir/notify.log" "$STUB_RESULT"
-assert 'the result file is gone' [ ! -e "$TMPDIR/$session.result" ]
+assert 'the result file is gone' [ ! -e "$result_file" ]
 open_view 1
 assert 'Progress watches the plan' is_lines "$dir/watch.args" watch my-plan
 assert 'Progress shows the view' has "$dir/watch.log" 'stub watch'
@@ -690,15 +717,68 @@ assert 'Progress watches each plan, in their order' \
 open_view 2
 assert 'Live watches each plan, in their order' is_lines "$dir/watch.args" \
   watch plan-a "$scratch_repo/sub/my plan" plan-c --live
+assert 'a queue has the first plan and the number of the others' \
+  [ "$session" = factory-plan-a+2 ]
 assert 'the text says how many plans start' \
   has "$dir/launch.log" "started 3 plans in tmux session $session"
 open_window
+assert 'the name of the result file of a queue has the time of the start' \
+  read_result_file queue
 assert 'the window starts a queue with the plans in their order' \
   is_lines "$dir/queue.args" queue plan-a "$scratch_repo/sub/my plan" plan-c \
-  --result-file "$TMPDIR/$session.result" --draft-pr --queue-usd 60
+  --result-file "$result_file" --draft-pr --queue-usd 60
 assert 'no single run starts' [ ! -e "$dir/run.args" ]
 assert 'the subtitle says how many plans ran' \
   has "$dir/notify.log" 'repo (3 plans)'
+
+print -r -- $'\n# Launch: the name of the session'
+
+new_case name-taken
+STUB_SESSIONS='=factory-my-plan'
+launch "$scratch_repo" my-plan
+assert 'a second run gets a number' [ "$session" = factory-my-plan-2 ]
+assert 'each tmux command gets the name with the number' eval \
+  'has_lines "$dir/tmux.log" -t "=$session:" @hatch_dedicated claude &&
+    read_hook && lacks_lines "$dir/tmux.log" -t "=factory-my-plan:"'
+assert 'the text has the name with the number' \
+  has "$dir/launch.log" "tmux kill-session -t $session"
+
+new_case name-taken-twice
+STUB_SESSIONS='=factory-my-plan =factory-my-plan-2'
+launch "$scratch_repo" my-plan
+assert 'a third run gets the next number' [ "$session" = factory-my-plan-3 ]
+
+new_case name-taken-queue
+STUB_SESSIONS='=factory-my-plan+1'
+launch "$scratch_repo" my-plan other-plan
+assert 'a second queue gets a number' [ "$session" = factory-my-plan+1-2 ]
+
+# name_is <folder> <plan> <name>: a run of the plan, from the folder, gets a
+# session with the name.
+integer name_cases=0
+function name_is() {
+  name_cases+=1
+  new_case "name-$name_cases"
+  launch "$1" "$2"
+  [[ $session == "$3" ]] && return
+  print -r -- "      the name is $session"
+  return 1
+}
+typeset plan_folder="$scratch_repo/sub/my plan"
+assert 'a path to a plan.md gives the name of its folder' \
+  name_is "$scratch_repo" 'sub/my plan/plan.md' factory-my-plan
+assert 'a plan.md of the current folder gives the name of that folder' \
+  name_is "$plan_folder" plan.md factory-my-plan
+assert 'a path to a plan.md in the home folder gives the name of its folder' \
+  name_is "$scratch_repo" '~/plans/gaps/plan.md' factory-gaps
+assert 'a path to a folder gives its last part' \
+  name_is "$scratch_repo" 'sub/my plan/' factory-my-plan
+assert 'the current folder gives its name' \
+  name_is "$plan_folder" . factory-my-plan
+assert 'a path to a folder in the home folder gives its last part' \
+  name_is "$scratch_repo" '~/plans/gaps/' factory-gaps
+assert 'a character that is not ASCII, or that tmux reads, becomes a dash' \
+  name_is "$scratch_repo" 'v1.2:a#b_Cé' factory-v1-2-a-b_C-
 
 print -r -- $'\n# Launch: a window that cannot be split'
 
@@ -717,8 +797,10 @@ load true
 launch "$scratch_repo" my-plan
 open_window
 load false
+assert 'the result file of a company machine has the time of the start' \
+  read_result_file run
 assert 'the driver does not get --draft-pr' is_lines "$dir/run.args" \
-  run my-plan --result-file "$TMPDIR/$session.result"
+  run my-plan --result-file "$result_file"
 
 print -r -- $'\n# Launch: words that a shell would change'
 
@@ -726,8 +808,12 @@ new_case words
 typeset odd="it's a \$HOME *; plan"
 launch "$scratch_repo" "$odd" --run-usd '1 "2" $3'
 open_window
+assert 'odd characters become a dash' \
+  [ "$session" = factory-it-s-a--HOME----plan ]
+assert 'odd characters do not change the name of the result file' \
+  read_result_file run
 assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
-  --result-file "$TMPDIR/$session.result" --draft-pr --run-usd '1 "2" $3'
+  --result-file "$result_file" --draft-pr --run-usd '1 "2" $3'
 open_view 2
 assert 'a view gets them unchanged' \
   is_lines "$dir/watch.args" watch "$odd" --live
@@ -768,10 +854,16 @@ rc=$?
 assert 'the command succeeds' [ $rc -eq 0 ]
 assert 'it reads the plan' is_lines "$dir/status.args" status my-plan
 assert 'the text names the plan' \
-  has "$dir/launch.log" 'started my-plan in tmux session factory-'
+  has "$dir/launch.log" 'started my-plan in tmux session factory-my-plan'
 assert 'the window loads the library that has the function' \
   has_lines "$dir/tmux-bin.log" zsh "$ZDOTDIR/src/claude.zsh" my-plan
 assert 'the driver gets the flags' has "$dir/tmux-bin.log" '--run-usd 60'
+
+new_case command-name-taken
+STUB_SESSIONS='=factory-my-plan'
+launch_command my-plan
+assert 'a second run of the command gets a number' \
+  has "$dir/launch.log" 'started my-plan in tmux session factory-my-plan-2'
 
 new_case command-usage
 launch_command

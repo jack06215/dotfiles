@@ -645,6 +645,10 @@ function claude_overnight_watch() {
 # completes gets a draft pull request, if its front matter has `pull_request`.
 # On the company machine, that needs your own --draft-pr.
 #
+# The session has the name of the plan, such as factory-my-plan. For a queue, it
+# has the first plan and the number of the others: factory-my-plan+2. When a
+# session has that name already, the new one gets -2, -3 and so on at its end.
+#
 # Arguments:
 #   The plans. Each one is a path to a plan.md or to its folder, or the name of
 #   a plan of the current repository.
@@ -729,10 +733,11 @@ function claude_factory_run() {
     return 1
   fi
 
-  local target
-  target=factory-$(date +%Y%m%d-%H%M%S)
+  local target stamp
+  target=$(_claude_factory_session_name "${plans[@]}") || return
+  stamp=$(date +%Y%m%d-%H%M%S)
   # The driver creates the file, and _claude_factory_run removes it.
-  local result_file=${${TMPDIR:-/tmp}%/}/$target.result
+  local result_file=${${TMPDIR:-/tmp}%/}/factory-$stamp.result
   local subcommand=run
   if ((${#plans} > 1)); then
     subcommand=queue
@@ -776,6 +781,52 @@ function claude_factory_run() {
   # command. tmux does not attach from inside tmux, where M-s works.
   print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
   print -r -- "To stop the run: tmux kill-session -t $target"
+}
+
+# Print the name of a plan: the folder of a plan.md, the last part of another
+# path, or else the argument itself.
+#
+# Arguments:
+#   The plan, as claude_factory_run takes it.
+function _claude_factory_plan_name() {
+  emulate -L zsh
+  local plan=$1
+  # The same test for a path as in claude_factory_run.
+  if [[ $plan == '~'* ]]; then
+    plan=${plan%/}
+  elif [[ $plan == */* || $plan == *.md || -e $plan ]]; then
+    plan=${plan:a}
+  else
+    print -r -- "$plan"
+    return
+  fi
+  if [[ $plan == *.md ]]; then
+    plan=${plan:h}
+  fi
+  print -r -- "${plan:t}"
+}
+
+# Print a name for the tmux session of a run that no session has yet.
+#
+# Arguments:
+#   The plans.
+function _claude_factory_session_name() {
+  emulate -L zsh
+  local plan_name
+  plan_name=$(_claude_factory_plan_name "$1") || return
+  # tmux gives ., : and # a meaning of their own in a name.
+  local base=factory-${plan_name//[^a-zA-Z0-9_-]/-}
+  if (($# > 1)); then
+    base+=+$(($# - 1))
+  fi
+
+  local name=$base
+  local -i number=1
+  while tmux has-session -t "=$name" 2>/dev/null; do
+    number+=1
+    name=$base-$number
+  done
+  print -r -- "$name"
 }
 
 # Keep each client that switched into the session of a run when the session
