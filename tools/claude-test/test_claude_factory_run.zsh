@@ -925,6 +925,39 @@ assert 'a path to a folder in the home folder gives its last part' \
 assert 'a character that is not ASCII, or that tmux reads, becomes a dash' \
   name_is "$scratch_repo" 'v1.2:a#b_Cé' factory-v1-2-a-b_C-
 
+# Only the calls that need this folder get it as HOME, because chezmoi needs
+# the real one.
+typeset scratch_home=$scratch/scratch-home
+mkdir -p -- "$scratch_home"
+HOME=$scratch_home assert \
+  'a plan.md directly in the home folder gives the name of the home folder' \
+  name_is "$scratch_repo" '~/plan.md' factory-scratch-home
+HOME=$scratch_home assert 'the home folder gives its name' \
+  name_is "$scratch_repo" '~' factory-scratch-home
+HOME=$scratch_home assert 'the home folder with a slash gives its name' \
+  name_is "$scratch_repo" '~/' factory-scratch-home
+HOME=$scratch_home assert 'a path in the home folder is normalised' \
+  name_is "$scratch_repo" '~/plans/../plan.md' factory-scratch-home
+HOME=$scratch_home assert 'after the ~, no character is a pattern or code' \
+  name_is "$scratch_repo" '~/a*[b]$HOME$(echo c)/plan.md' \
+  'factory-a--b--HOME--echo-c-'
+HOME=$scratch_home assert 'only the leading ~ is expanded' \
+  name_is "$scratch_repo" '~x:~' factory--x--
+assert 'a ~ with the name of no user keeps its text' \
+  name_is "$scratch_repo" '~no-such-user-x/plans/gaps/plan.md' factory-gaps
+assert 'zsh prints no error about the user' eval \
+  'has "$dir/launch.log" started && lacks "$dir/launch.log" "no such user"'
+
+new_case home-plan
+HOME=$scratch_home launch "$scratch_repo" '~/plan.md'
+assert 'the text has the name of the home folder, and not the ~' \
+  has_lines "$dir/launch.log" \
+  'Progress or Live gone? claude_factory_dashboard scratch-home'
+assert 'the plan is recorded as it was typed' plans_come_back '~/plan.md'
+open_window
+assert 'the driver gets the plan as it was typed' \
+  has_lines "$dir/run.args" run '~/plan.md'
+
 print -r -- $'\n# Launch: a window that cannot be split'
 
 new_case no-split
@@ -1609,6 +1642,22 @@ assert 'a path finds the queue too' eval '((rc == 0)) && splits 1'
 open_view 20
 assert 'the new Live watches each plan of the queue' \
   is_lines "$dir/watch.args" watch plan-a "$plan_folder" plan-c --live
+
+dashboard_case home-expanded
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES="%0 ${(q)scratch_home}/plan.md"
+HOME=$scratch_home dashboard "$scratch_repo" '~/plan.md'
+rc=$?
+assert 'a path with a ~ finds the run of the expanded path' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
+
+dashboard_case home-typed
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES='%0 \~/plan.md'
+HOME=$scratch_home dashboard "$scratch_repo" scratch-home
+rc=$?
+assert 'the name of the home folder finds the run of a path with a ~' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
 
 dashboard_case ended
 STUB_VIEWS=$'%1 0 Progress\n%0 0 '

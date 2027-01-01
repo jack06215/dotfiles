@@ -977,10 +977,20 @@ function _claude_factory_find_log() {
 #   The plan, as claude_factory_run takes it.
 function _claude_factory_plan_name() {
   emulate -L zsh
+  # Without this, zsh stops at the ~ of a user that it does not know.
+  setopt no_nomatch
   local plan=$1
   # The same test for a path as in claude_factory_run.
   if [[ $plan == '~'* ]]; then
-    plan=${plan%/}
+    local home=${plan%%/*}
+    local rest=${plan#"$home"}
+    # An assignment reads no pattern, but it expands a ~ after a : too. So only
+    # the text of a user name goes there.
+    if [[ $home != '~'*[^a-zA-Z0-9_.+-]* ]]; then
+      home=${~home}
+    fi
+    plan=$home$rest
+    plan=${plan:a}
   elif [[ $plan == */* || $plan == *.md || -e $plan ]]; then
     plan=${plan:a}
   else
