@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
-# Tests for claude_factory_run in dot_config/zsh/src/claude.zsh.tmpl, with stub
-# claude_factory, zsh, caffeinate, stty, tmux and notify. No real claude, tmux
-# or notification starts.
+# Tests for claude_factory_run and claude_factory_dashboard in
+# dot_config/zsh/src/claude.zsh.tmpl, with stub claude_factory, zsh, caffeinate,
+# stty, tmux and notify. No real claude, tmux or notification starts.
 #
 #   zsh tools/claude-test/test_claude_factory_run.zsh
 #
@@ -215,9 +215,20 @@ function pycli_cmdline() {
 # comes as soon as the pane has the busy record, as from a ctrl-x on the new
 # row. The stub first waits until the driver can note a TERM, which needs
 # STUB_WAIT.
+#
+# STUB_ALL_PANES is the list of the panes of the server with their plans, and
+# STUB_VIEWS that of the panes of the window with their views. STUB_LIST_RC is
+# the exit code of list-panes, which prints an error when it is not 0.
+# STUB_OPTIONS has a line for each option of a pane that show-options finds: the
+# pane, the option and the value. It takes @factory_plans from STUB_ALL_PANES.
+# STUB_FIRST_PANE is the number of the first
+# pane that the stub makes. A test without new-session sets it, so that no new
+# pane gets the id of the Event log.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
   local -a panes
+  local -i number
+  local line
   case $1 in
     has-session)
       if [[ " $STUB_SESSIONS " != *" $3 "* ]]; then
@@ -246,8 +257,8 @@ function tmux() {
       [[ $1 == split-window && $STUB_SPLIT_RC != 0 ]] && return $STUB_SPLIT_RC
       panes=("$STUB_DIR"/pane-*.cmd(N))
       print -rN -- "${(@)argv[${argv[(i)--]}+1,-1]}" \
-        >"$STUB_DIR/pane-${#panes}.cmd"
-      print -r -- "%${#panes}"
+        >"$STUB_DIR/pane-$((number = STUB_FIRST_PANE + ${#panes})).cmd"
+      print -r -- "%$number"
       ;;
     display-message)
       if [[ $* == *client_width* ]]; then
@@ -258,8 +269,25 @@ function tmux() {
         print -r -- "$STUB_SESSION"
       fi
       ;;
+    show-options)
+      # show-options -pqv -t <pane> <option>
+      for line in "${(@f)STUB_OPTIONS}" \
+        "${(@)${(@f)STUB_ALL_PANES}/ / @factory_plans }"; do
+        if [[ $line == "$4 $5 "* ]]; then
+          print -r -- "${line#"$4 $5 "}"
+        fi
+      done
+      ;;
     list-panes)
-      if [[ $* == *pane_in_mode* ]]; then
+      if [[ $STUB_LIST_RC != 0 ]]; then
+        print -ru2 -- 'stub tmux: no server running'
+        return $STUB_LIST_RC
+      fi
+      if [[ $2 == -a ]]; then
+        print -r -- "$STUB_ALL_PANES"
+      elif [[ $* == *@factory_view* ]]; then
+        print -r -- "$STUB_VIEWS"
+      elif [[ $* == *pane_in_mode* ]]; then
         print -r -- "$STUB_FOCUS"
       else
         print -r -- "$STUB_PANES"
@@ -301,7 +329,8 @@ function new_case() {
     STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
     STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 STUB_BIN_ERROR='' \
-    STUB_SESSIONS='' \
+    STUB_SESSIONS='' STUB_ALL_PANES='' STUB_VIEWS='' STUB_LIST_RC=0 \
+    STUB_OPTIONS='' STUB_FIRST_PANE=0 \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -719,6 +748,17 @@ assert 'no text says that the row needs an agent' eval \
   'lacks "$dir/launch.log" "only while an agent" &&
     lacks "$dir/window.log" "only while an agent" &&
     has "$dir/window.log" ctrl-x'
+assert 'the texts name the command: the launcher' has_lines "$dir/launch.log" \
+  'Watch: prefix + u, then Enter on its row. M-d closes the view.' \
+  'Progress or Live gone? claude_factory_dashboard my-plan'
+assert 'the texts name the command: the window' has "$dir/window.log" \
+  'does nothing here. claude_factory_dashboard <plan> opens them again.'
+
+new_case texts-queue
+launch "$scratch_repo" 'sub/my plan/plan.md' other-plan
+assert 'the text of a queue has the name of its first plan' \
+  has_lines "$dir/launch.log" \
+  'Progress or Live gone? claude_factory_dashboard my plan'
 
 print -r -- $'\n# Launch: three plans'
 
@@ -1217,6 +1257,260 @@ assert 'the launcher ends after Enter' end_window
 read_last_stty
 assert 'the shell gets the old mode of the terminal' eval \
   '[[ $last_stty == stub-state ]] && ! no_shell'
+
+print -r -- $'\n# The dashboard: the views that are missing'
+
+# dashboard_case <name>: a run of my-plan works in the pane %0 of the scratch
+# repository. Its user has renamed the session. The next new pane is %20.
+function dashboard_case() {
+  new_case "dashboard-$1"
+  STUB_FIRST_PANE=20 STUB_SESSION=renamed
+  STUB_ALL_PANES=$'%0 my-plan\n%1 \n%2 '
+  STUB_OPTIONS="%0 @factory_root $scratch_repo"
+  STUB_OPTIONS+=$'\n%0 @hatch_run claude-factory|busy|1||zsh'
+}
+
+# dashboard <folder> <argument>...: runs claude_factory_dashboard from the
+# folder.
+function dashboard() {
+  (cd -- "$1" && claude_factory_dashboard "${(@)argv[2,-1]}") \
+    </dev/null >"$dir/out.log" 2>"$dir/err.log"
+}
+
+# splits <number>: the command split a pane so many times.
+function splits() {
+  [[ $(grep -c '^split-window$' "$dir/tmux.log") == $1 ]]
+}
+
+# opened <view> <new pane> <split pane> <flag>...: the command split the pane
+# with these flags, and gave the new pane its title and its two options.
+function opened() {
+  local view=$1 new=$2 from=$3
+  shift 3
+  has_lines "$dir/tmux.log" split-window -d "$@" -P -F '#{pane_id}' \
+    -t "$from" -c "$scratch_repo" &&
+    has_lines "$dir/tmux.log" select-pane -t "$new" -T "$view" &&
+    has_lines "$dir/tmux.log" set-option -p -t "$new" @overnight_watch 1 &&
+    has_lines "$dir/tmux.log" set-option -p -t "$new" @factory_view "$view"
+}
+
+# says <text>: the output is the line with this text, and then the way there.
+function says() {
+  is_lines "$dir/out.log" \
+    "claude_factory_dashboard: $1 in tmux session renamed" \
+    'Go there: M-s, or outside tmux: tmux attach -t renamed' &&
+    [[ ! -s $dir/err.log ]]
+}
+
+# fails_with <exit code> <line>...: the command failed with the code, and
+# stderr has these lines and no other.
+function fails_with() {
+  ((rc == $1)) && is_lines "$dir/err.log" "${(@)argv[2,-1]}" &&
+    [[ ! -s $dir/out.log ]]
+}
+
+dashboard_case live-closed
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+dashboard "$scratch_repo/sub" my-plan
+rc=$?
+assert 'Live is closed, the command opens it' eval '((rc == 0)) && splits 1 &&
+  opened Live %20 %1 -h -l 55% && says "opened Live"'
+assert 'the command looks for the views in the window of the Event log' \
+  has_lines "$dir/tmux.log" list-panes -t %0
+open_view 20
+assert 'the new Live watches the plan as it happens' \
+  is_lines "$dir/watch.args" watch my-plan --live
+# The list of the panes has the new one, with the mark that the command gave it.
+STUB_PANES=$'%1 1\n%0 \n%20 '
+if has_lines "$dir/tmux.log" set-option -p -t %20 @overnight_watch 1; then
+  STUB_PANES+=1
+fi
+run_window run
+assert 'Enter closes a view that the command opened' eval \
+  'has_lines "$dir/tmux.log" kill-pane -t %20 &&
+    has_lines "$dir/tmux.log" kill-pane -t %1 &&
+    lacks_lines "$dir/tmux.log" kill-pane -t %0'
+
+dashboard_case progress-closed
+STUB_VIEWS=$'%2 0 Live\n%0 0 '
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'Progress is closed, the command opens it' eval '((rc == 0)) &&
+  splits 1 && opened Progress %20 %2 -h -b -l 45% && says "opened Progress"'
+open_view 20
+assert 'the new Progress watches the plan' \
+  is_lines "$dir/watch.args" watch my-plan
+
+dashboard_case both-closed
+STUB_VIEWS='%0 0 '
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'both are closed' eval '((rc == 0)) && splits 2 &&
+  opened Progress %20 %0 -v -b -l 80% && opened Live %21 %20 -h -l 55% &&
+  says "opened Progress and Live"'
+assert 'the command moves no client' eval \
+  'lacks "$dir/tmux.log" switch-client && lacks "$dir/tmux.log" attach &&
+    lacks "$dir/tmux.log" select-window'
+
+dashboard_case both-open
+STUB_VIEWS=$'%1 0 Progress\n%2 0 Live\n%0 0 '
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'both are open' eval '((rc == 0)) && splits 0 &&
+  lacks "$dir/tmux.log" kill-pane && says "Progress and Live are open"'
+
+dashboard_case dead
+STUB_VIEWS=$'%1 0 Progress\n%2 1 Live\n%0 0 '
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'a dead view is replaced' eval '((rc == 0)) && splits 1 &&
+  opened Live %20 %1 -h -l 55% && says "opened Live" &&
+  [[ $(<"$dir/tmux.log") == *$'\''kill-pane\n-t\n%2\n'\''*split-window* ]]'
+
+dashboard_case queue
+STUB_VIEWS=$'%2 0 Live\n%0 0 '
+STUB_ALL_PANES="%0 plan-a ${(q)plan_folder} plan-c"
+dashboard "$scratch_repo" 'my plan'
+rc=$?
+assert 'a plan of a queue finds the queue' eval '((rc == 0)) && splits 1 &&
+  opened Progress %20 %2 -h -b -l 45%'
+open_view 20
+assert 'the new view watches each plan of the queue' \
+  is_lines "$dir/watch.args" watch plan-a "$plan_folder" plan-c
+
+dashboard_case queue-path
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES="%0 plan-a ${(q)plan_folder} plan-c"
+dashboard "$plan_folder" plan.md
+rc=$?
+assert 'a path finds the queue too' eval '((rc == 0)) && splits 1'
+open_view 20
+assert 'the new Live watches each plan of the queue' \
+  is_lines "$dir/watch.args" watch plan-a "$plan_folder" plan-c --live
+
+dashboard_case ended
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_OPTIONS=${STUB_OPTIONS/busy/idle}
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'the command opens a view after the run has ended' eval \
+  '((rc == 0)) && opened Live %20 %1 -h -l 55%'
+
+print -r -- $'\n# The dashboard: which one it is'
+
+dashboard_case no-record
+STUB_ALL_PANES=$'%0 \n%1 \n%2 '
+typeset no_dashboard='claude_factory_dashboard: no dashboard for my-plan;'
+no_dashboard+=' to watch it here: claude_factory watch my-plan'
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'a session without the record is not found' \
+  eval 'fails_with 1 "$no_dashboard" && splits 0'
+
+dashboard_case outside
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+dashboard "$scratch" my-plan
+rc=$?
+assert 'outside a repo, one dashboard is found' eval \
+  '((rc == 0)) && opened Live %20 %1 -h -l 55%'
+
+# dashboards <pane> <root> <busy or idle>...: the server has these dashboards
+# of my-plan, each with its views closed.
+function dashboards() {
+  STUB_ALL_PANES='' STUB_OPTIONS='' STUB_VIEWS=''
+  local pane root state
+  for pane root state in "$@"; do
+    STUB_ALL_PANES+="$pane my-plan"$'\n'
+    STUB_OPTIONS+="$pane @factory_root $root"$'\n'
+    STUB_OPTIONS+="$pane @hatch_run claude-factory|$state|1||zsh"$'\n'
+  done
+}
+
+dashboard_case busy
+dashboards %3 "$scratch_repo" idle %5 "$scratch_repo" busy \
+  %8 "$scratch_repo" idle
+dashboard "$scratch_repo" my-plan
+assert 'the run that works wins' opened Progress %20 %5 -v -b -l 80%
+
+# As text, %9 would come after %10.
+dashboard_case newest
+dashboards %9 "$scratch_repo" idle %10 "$scratch_repo" idle \
+  %3 "$scratch_repo" idle
+dashboard "$scratch_repo" my-plan
+assert 'the newest wins' opened Progress %20 %10 -v -b -l 80%
+
+dashboard_case this-repo
+dashboards %3 "$scratch_repo" idle %5 /other/repo busy
+dashboard "$scratch_repo/sub" my-plan
+assert 'only the dashboard of this repo counts' \
+  opened Progress %20 %3 -v -b -l 80%
+
+dashboard_case other-repo
+dashboards %5 /other/repo busy
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'a dashboard of another repo alone is not found' \
+  eval 'fails_with 1 "$no_dashboard" && splits 0'
+
+dashboard_case two-repos
+dashboards %3 "$scratch_repo" idle %5 /other/repo busy %6 /other/repo idle
+dashboard "$scratch" my-plan
+rc=$?
+typeset several='claude_factory_dashboard: my-plan has a dashboard in several'
+several+=' repos; run it in one of:'
+assert 'two repos outside a repo' eval \
+  'fails_with 1 "$several" "$scratch_repo" /other/repo && splits 0'
+
+print -r -- $'\n# The dashboard: errors'
+
+typeset usage='usage: claude_factory_dashboard <plan>'
+dashboard_case no-argument
+dashboard "$scratch_repo"
+rc=$?
+assert 'no argument gives the usage and 64' fails_with 64 "$usage"
+
+dashboard_case two-arguments
+dashboard "$scratch_repo" my-plan other-plan
+rc=$?
+assert 'two arguments give the usage and 64' fails_with 64 "$usage"
+assert 'the usage runs no tmux command' [ ! -e "$dir/tmux.log" ]
+
+dashboard_case no-dashboard
+dashboard "$scratch_repo" sub/other-plan
+rc=$?
+assert 'no dashboard gives the other way to watch' fails_with 1 \
+  "${no_dashboard//my-plan/sub/other-plan}"
+
+dashboard_case no-server
+STUB_LIST_RC=1
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'no tmux server is no dashboard' fails_with 1 "$no_dashboard"
+
+typeset view
+for view in Progress Live; do
+  dashboard_case "no-split-$view"
+  STUB_SPLIT_RC=1
+  # The other view is there.
+  STUB_VIEWS="%1 0 ${${(M)view:#Live}:+Progress}${${(M)view:#Progress}:+Live}"
+  dashboard "$scratch_repo" my-plan
+  rc=$?
+  assert "a failed split names the view: $view" fails_with 1 \
+    "claude_factory_dashboard: cannot open $view in tmux session renamed"
+done
+
+dashboard_case no-tmux
+(path=() && claude_factory_dashboard my-plan) >"$dir/out.log" 2>"$dir/err.log"
+rc=$?
+assert 'no tmux gives 127' \
+  fails_with 127 'claude_factory_dashboard: tmux not found'
+
+dashboard_case no-pycli
+(unfunction pycli_cmdline && claude_factory_dashboard my-plan) \
+  >"$dir/out.log" 2>"$dir/err.log"
+rc=$?
+assert 'no pycli_cmdline gives 127' fails_with 127 \
+  'claude_factory_dashboard: pycli_cmdline not found (pycli.zsh)'
 
 print -r -- $'\n'"$((total - failures)) of $total assertions passed."
 ((failures == 0))
