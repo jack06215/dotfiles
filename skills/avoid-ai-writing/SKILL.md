@@ -58,6 +58,9 @@ the engine.
 - `style`, `validate` and `receipt` exit 1 for a finding. `receipt` still prints
   the receipt then.
 - `diff` and `receipt` exit 3 when the two texts differ too much to compare.
+- `detect` exits 2 with `unrecognized arguments: --rules` when the command is
+  older than that flag. Run it again without `--rules extended`, use its hits,
+  and report that the detector ran without the rules for current models.
 
 Keep the rules below for each of these cases.
 
@@ -188,7 +191,18 @@ In **structure** mode, your job is to:
 2. **Extract the skeleton**: number the beats in order
 3. **Report and assess**: run the five checks and mark each finding a clear problem or a judgment call
 
-**Detector and diff (rewrite, detect, edit).** When the command exists, run `avoid_ai_writing detect --file <input> --context <mode> --source-mode <plain|rendered-markdown>` before the audit, taking `--context` from the [detector mode mapping](references/patterns.md#detector-mode-mapping) (`blog` is `general`; `technical-blog` and `docs` are `technical`; `casual` is `personal`; `linkedin` and `investor-email` are `marketing`; the command rejects profile names) and `rendered-markdown` for Markdown input; save pasted text to a scratch file first. Treat its hits as candidate matches under the editing contract. Use its counts for rate- and density-based rules, but it reports some metrics only above its own thresholds, so count by hand whenever it omits one the selected profile needs. In rewrite and edit modes, once the final text is assembled, run `avoid_ai_writing diff <original> <final>` on the kept original and a scratch copy of Final rewrite, or the edited file, and write Changes or Edits made from its hunks, naming the rule behind each. A planned edit with no hunk, or a hunk with no rule, is a verification failure, not a change. If a command is missing or exits nonzero, keep the model-only path: without `detect`, say the detector did not run; without `diff`, label Changes (rewrite) or Edits made (edit) model-only.
+**Detector and diff (rewrite, detect, edit).** When the command exists, run `avoid_ai_writing detect --file <input> --context <mode> --source-mode <plain|rendered-markdown> --rules extended` before the audit, taking `--context` from the [detector mode mapping](references/patterns.md#detector-mode-mapping) (`blog` is `general`; `technical-blog` and `docs` are `technical`; `casual` is `personal`; `linkedin` and `investor-email` are `marketing`; the command rejects profile names) and `rendered-markdown` for Markdown input; save pasted text to a scratch file first. Treat its hits as candidate matches under the editing contract. Use its counts for rate- and density-based rules, but it reports some metrics only above its own thresholds, so count by hand whenever it omits one the selected profile needs. In rewrite and edit modes, once the final text is assembled, run `avoid_ai_writing diff <original> <final>` on the kept original and a scratch copy of Final rewrite, or the edited file, and write Changes or Edits made from its hunks, naming the rule behind each. A planned edit with no hunk, or a hunk with no rule, is a verification failure, not a change. If a command is missing or exits nonzero, keep the model-only path: without `detect`, say the detector did not run; without `diff`, label Changes (rewrite) or Edits made (edit) model-only.
+
+**Rules for current models (rewrite, detect, edit).** `--rules extended` adds
+hits for habits that the older rules miss, such as an offer of more work. They
+are in `extendedIssues`, apart from `issues`, and the score leaves them out, so a
+score of 0 can still come with hits. Each has a type that starts with `x-`. Find
+the entry with that type in
+[the catalog](references/patterns.md#what-to-remove-or-fix): it gives the tier and
+the cases that pass. In rewrite and edit modes, run the same `detect` command on
+the final text too, because `validate` does not check these types. Account for
+each `extendedIssues` hit that is left: repair it within the editing budget, or
+report it as a residual with the reason.
 
 ---
 
@@ -387,7 +401,11 @@ This skill is adapted from
 Bronsdon, v3.43.0, commit `4bb8904c437c0cdaa54c40e40f37c4860a93b674`. The
 license is MIT, see [LICENSE](LICENSE).
 
-The main changes: the commands are `avoid_ai_writing`, links to the upstream
+The rules for current models are not from upstream. They are the types that start
+with `x-`, with their entries in `references/patterns.md` and section E of
+`detector/CATEGORIES.md`.
+
+The other main changes: the commands are `avoid_ai_writing`, links to the upstream
 copies of this skill's own files open the local files, and another product of
 the author is left out. `examples/README.md` leaves out the upstream section
 "Where encoded guides live", with its links. The other upstream links stay, such
