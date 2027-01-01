@@ -85,6 +85,12 @@ its line `Repair:` decides.
 - **Let nothing wait for a later comparison.** The page shows a defect, a
   contradiction of the plan, a repair and a deviation only until the next
   completed run.
+- **Before the outline, find the tests that a step breaks.** Do this for each
+  new or corrected step that changes data which leaves its module:
+  search for the tests that the change breaks, and read the commit hook of the
+  repo. Do both as in "Step 2: Find the commands and the conventions" of the
+  skill. A corrected step counts too, such as one whose list of files you
+  correct after a halted run.
 
 ## 4. Show the outline, and wait
 

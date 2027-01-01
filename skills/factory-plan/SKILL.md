@@ -102,6 +102,21 @@ update the branch yourself.
 Then read the code that the spec changes, and an example of each pattern that
 the steps must follow. Do not plan a file that you did not look for.
 
+Then find the tests that the change breaks. Do this for each part of the spec
+that changes data which leaves its module, such as saved state, a message, a
+file format or an output. A test in another language or folder can compare it,
+and a worker cannot repair a test that is not in the lists of its step.
+
+1. Search the whole repo, in every language, for tests that compare that data.
+   Search for the name of the method or command that carries the data, and for
+   its field names.
+1. Read each test that you find, and decide whether the change breaks it. A test
+   that compares the whole value exactly breaks when a field is added.
+1. Read the config of the commit hook of the repo, and what the hook runs. The
+   driver commits with the hooks. So a test that the hook runs and that a step
+   breaks stops the run, also when no check of the step runs it. A repo with no
+   hook needs nothing.
+
 ## Step 3: Propose the outline, and wait
 
 Show the user:
@@ -195,8 +210,13 @@ and `base` if the plan starts from the default branch. In each step:
 - **List every file that the step writes**, also a test, a `BUILD` file, an
   index, a lock file or a generated file. The driver refuses a change outside
   the lists.
+- **List each test that the change breaks, or may break**, from the search of
+  Step 2, and say in the step what changes in it. Leave a test that surely does
+  not break out of the lists and out of the check.
 - **Check the files of the step only**, with commands that fail when the work
-  is not done.
+  is not done. Run the narrowest target or command that covers each test in the
+  lists of the step, in every language. Add no other test that the search found:
+  a red on a file that the step may not write halts the run.
 - **Give a commit subject** in the convention of the repo.
 
 ## Step 5: Validate the plan
@@ -223,7 +243,8 @@ request or commands, ask the user again.
 
 When `validate` prints `no fault`, list the tests that a check runs and that its
 step may not write. If a step breaks such a test, the run halts, and `validate`
-does not see that:
+does not see that. The command sees only the tests that a check already runs, so
+it does not replace the search of Step 2:
 
 ```sh
 claude_factory tests <path of plan.md>
