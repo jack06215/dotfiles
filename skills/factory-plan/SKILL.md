@@ -218,6 +218,48 @@ request or commands, ask the user again.
   sandbox does not let Bash write to the state folder. Say so, and give the user
   the same command for a terminal, where it writes `plan.json`.
 
+When `validate` prints `no fault`, list the tests that a check runs and that its
+step may not write. If a step breaks such a test, the run halts, and `validate`
+does not see that:
+
+```sh
+claude_factory tests <path of plan.md>
+```
+
+The command writes no file. Its lines are not faults, and it exits 0 also when
+it prints some. It exits 1, with `claude_factory: <text>` on stderr, only when
+it cannot read the plan, or when the `repo` of the plan is not a folder. Each
+line about a step starts with `<plan path>:<line>: step <number>:`. Read the
+rest like this:
+
+- `the check runs <file>, which step <n> writes and this step may not`: this
+  test is the most likely to break, so look at each of these. With more steps,
+  the middle reads `which steps 1.1 and 2.7 write`.
+- `the check runs <file>, which this step may not write`: an older test.
+- `the check runs <count> older test files that this step may not write (--all
+  names them)`: the step has more than 10 of them. If the step can break one of
+  them, run `claude_factory tests --all <path of plan.md>`.
+- `cannot tell which tests "<command>" runs`: find them yourself. The command
+  also says this for a label whose test is not there at that step, such as one
+  that only a later step creates.
+- `<plan path>: no check runs a test that its step may not write`: there is
+  nothing to do.
+
+Decide for each file of a line:
+
+- **The step can break the test:** add the file to "Files to modify" of that
+  step, and say in the step what changes in it.
+- **The step cannot break it:** leave the file out. The command cannot know
+  which test a change breaks, so do not add each file that it prints.
+- **An earlier step breaks it:** the line names the step whose check runs the
+  test, which can be later than the step that breaks it. Then the step that
+  breaks the test needs the file in its list, and the test in its check.
+
+Do not drop a file from a check to make a line go away. After a change of a
+step, delete `plan.json` and run `validate` again, as above for each change of
+the steps. Then run `claude_factory tests` again. A line that you decided to
+leave can stay.
+
 Then compare the plan with the spec: each requirement has a step, or the user
 knows that it has none.
 
