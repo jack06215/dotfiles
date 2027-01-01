@@ -742,17 +742,20 @@ open_view 1
 rc=$?
 assert 'a view that fails gives its exit code' [ $rc -eq 2 ]
 
-# printed <word>: runs the `tmux <word> ...` command that the launcher printed,
-# as if the user typed it. The stub tmux records what it gets.
+# printed <word> <file> <session>: runs the `tmux <word> ...` command at the end
+# of a line of the file, as if the user typed it. The stub tmux records what it
+# gets: the exact name of the session as one argument, and no other target.
 function printed() {
   local line
-  line=$(grep -o "tmux $1 -t [^ ,;\"]*" "$dir/launch.log") || return 1
+  line=$(grep -o "tmux $1 -t .*" "$2") || return 1
   : >"$dir/tmux.log"
   eval "$line" 2>>"$dir/printed.log" &&
-    has_lines "$dir/tmux.log" "$1" -t "$session"
+    is_lines "$dir/tmux.log" "$1" -t "=$3"
 }
-assert 'the printed attach command works in zsh' printed attach
-assert 'the printed kill-session command works in zsh' printed kill-session
+assert 'the printed attach command works in zsh' \
+  printed attach "$dir/launch.log" "$session"
+assert 'the printed kill-session command works in zsh' \
+  printed kill-session "$dir/launch.log" "$session"
 
 print -r -- $'\n# Launch: the clients that switched into the session'
 
@@ -883,7 +886,7 @@ assert 'each tmux command gets the name with the number' eval \
   'has_lines "$dir/tmux.log" -t "=$session:" @hatch_dedicated claude &&
     read_hook && lacks_lines "$dir/tmux.log" -t "=factory-my-plan:"'
 assert 'the text has the name with the number' \
-  has "$dir/launch.log" "tmux kill-session -t $session"
+  has "$dir/launch.log" "tmux kill-session -t '=$session'"
 
 new_case name-taken-twice
 STUB_SESSIONS='=factory-my-plan =factory-my-plan-2'
@@ -921,6 +924,59 @@ assert 'a path to a folder in the home folder gives its last part' \
   name_is "$scratch_repo" '~/plans/gaps/' factory-gaps
 assert 'a character that is not ASCII, or that tmux reads, becomes a dash' \
   name_is "$scratch_repo" 'v1.2:a#b_Cé' factory-v1-2-a-b_C-
+
+# Only the calls that need this folder get it as HOME, because chezmoi needs
+# the real one.
+typeset scratch_home=$scratch/scratch-home
+mkdir -p -- "$scratch_home"
+HOME=$scratch_home assert \
+  'a plan.md directly in the home folder gives the name of the home folder' \
+  name_is "$scratch_repo" '~/plan.md' factory-scratch-home
+HOME=$scratch_home assert 'the home folder gives its name' \
+  name_is "$scratch_repo" '~' factory-scratch-home
+HOME=$scratch_home assert 'the home folder with a slash gives its name' \
+  name_is "$scratch_repo" '~/' factory-scratch-home
+HOME=$scratch_home assert 'a path in the home folder is normalised' \
+  name_is "$scratch_repo" '~/plans/../plan.md' factory-scratch-home
+HOME=$scratch_home assert 'after the ~, no character is a pattern or code' \
+  name_is "$scratch_repo" '~/a*[b]$HOME$(echo c)/plan.md' \
+  'factory-a--b--HOME--echo-c-'
+# A pattern that matches no file would keep its text, so these match one.
+mkdir -p -- "$scratch_home/axb"
+: >"$scratch_home/axb/plan.md"
+HOME=$scratch_home assert 'after the ~, a ? that matches a file is text' \
+  name_is "$scratch_repo" '~/a?b/plan.md' factory-a-b
+HOME=$scratch_home assert 'after the ~, a * that matches a file is text' \
+  name_is "$scratch_repo" '~/a*b/plan.md' factory-a-b
+HOME=$scratch_home assert 'after the ~, a [x] that matches a file is text' \
+  name_is "$scratch_repo" '~/a[x]b/plan.md' factory-a-x-b
+HOME=$scratch_home assert 'after the ~, a [ without its ] is text' \
+  name_is "$scratch_repo" '~/[/plan.md' factory--
+assert 'zsh prints no error about the pattern' eval \
+  'has "$dir/launch.log" started && lacks "$dir/launch.log" "bad pattern"'
+HOME=$scratch_home assert 'only the leading ~ is expanded' \
+  name_is "$scratch_repo" '~x:~' factory--x--
+typeset root_home=~root
+assert 'a ~ with the name of a user gives the home folder of that user' \
+  name_is "$scratch_repo" '~root/plan.md' "factory-${root_home:t}"
+assert 'a ~ with the name of no user keeps its text' \
+  name_is "$scratch_repo" '~no-such-user-x/plans/gaps/plan.md' factory-gaps
+assert 'zsh prints no error about the user' eval \
+  'has "$dir/launch.log" started && lacks "$dir/launch.log" "no such user"'
+# zsh also reads ~name as the variable name when that is an absolute path. The
+# launcher once had the rest of the path in such a variable.
+assert 'a ~ with the name of a variable for the rest of the path is text' \
+  name_is "$scratch_repo" '~rest/plan.md' factory--rest
+
+new_case home-plan
+HOME=$scratch_home launch "$scratch_repo" '~/plan.md'
+assert 'the text has the name of the home folder, and not the ~' \
+  has_lines "$dir/launch.log" \
+  'Progress or Live gone? claude_factory_dashboard scratch-home'
+assert 'the plan is recorded as it was typed' plans_come_back '~/plan.md'
+open_window
+assert 'the driver gets the plan as it was typed' \
+  has_lines "$dir/run.args" run '~/plan.md'
 
 print -r -- $'\n# Launch: a window that cannot be split'
 
@@ -1489,7 +1545,7 @@ function opened() {
 function says() {
   is_lines "$dir/out.log" \
     "claude_factory_dashboard: $1 in tmux session renamed" \
-    'Go there: M-s, or outside tmux: tmux attach -t renamed' &&
+    "Go there: M-s, or outside tmux: tmux attach -t '=renamed'" &&
     [[ ! -s $dir/err.log ]]
 }
 
@@ -1550,6 +1606,13 @@ rc=$?
 assert 'both are open' eval '((rc == 0)) && splits 0 &&
   lacks "$dir/tmux.log" kill-pane && says "Progress and Live are open"'
 
+dashboard_case quoted-name
+STUB_VIEWS=$'%1 0 Progress\n%2 0 Live\n%0 0 '
+STUB_SESSION="my plan's run"
+dashboard "$scratch_repo" my-plan
+assert 'the printed attach command works for a name with a space and a quote' \
+  printed attach "$dir/out.log" "$STUB_SESSION"
+
 dashboard_case dead
 STUB_VIEWS=$'%1 0 Progress\n%2 1 Live\n%0 0 '
 dashboard "$scratch_repo" my-plan
@@ -1599,6 +1662,32 @@ assert 'a path finds the queue too' eval '((rc == 0)) && splits 1'
 open_view 20
 assert 'the new Live watches each plan of the queue' \
   is_lines "$dir/watch.args" watch plan-a "$plan_folder" plan-c --live
+
+dashboard_case home-expanded
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES="%0 ${(q)scratch_home}/plan.md"
+HOME=$scratch_home dashboard "$scratch_repo" '~/plan.md'
+rc=$?
+assert 'a path with a ~ finds the run of the expanded path' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
+
+dashboard_case home-typed
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES='%0 \~/plan.md'
+HOME=$scratch_home dashboard "$scratch_repo" scratch-home
+rc=$?
+assert 'the name of the home folder finds the run of a path with a ~' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
+
+# The command has the repository in the variable repo_root when it reads the
+# recorded plans.
+dashboard_case home-variable
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES='%0 \~repo_root/plan.md'
+dashboard "$scratch_repo" '~repo_root/plan.md'
+rc=$?
+assert 'a ~ with the name of a variable of the command finds its run' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
 
 dashboard_case ended
 STUB_VIEWS=$'%1 0 Progress\n%0 0 '
