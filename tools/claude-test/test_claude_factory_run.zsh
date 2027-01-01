@@ -147,9 +147,18 @@ EOF
 
 print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
 # For the commands that start in a new shell, which has no tmux function.
+# STUB_CLIENTS is the list of the clients, with an empty line for a client that
+# has only attached. STUB_BIN_ERROR is the command that fails with an error.
 cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
+if [[ $1 == "$STUB_BIN_ERROR" ]]; then
+  echo "stub tmux: $1 failed" >&2
+  exit 1
+fi
+if [[ $1 == list-clients && -n $STUB_CLIENTS ]]; then
+  printf '%s\n' "$STUB_CLIENTS"
+fi
 EOF
 # STUB_TTY is the state of the terminal. It is empty when stdin is no terminal.
 cat >"$scratch/bin/stty" <<'EOF'
@@ -194,14 +203,21 @@ function pycli_cmdline() {
 # no client is there. STUB_PANES is the list of the panes. STUB_FOCUS has a line
 # for each pane: 1 for the pane with the focus, and 1 for a pane in copy mode.
 # STUB_SESSION_ID is the id of the session. STUB_SPLIT_RC is the exit code of a
-# split. STUB_OPTION_RC is the exit code of set-option, which
-# prints an error when it is not 0. With STUB_RECORD_TERM, a TERM comes as soon
-# as the pane has the busy record, as from a ctrl-x on the new row. The stub
-# first waits until the driver can note a TERM, which needs STUB_WAIT.
+# split. STUB_OPTION_RC is the exit code of set-option, and STUB_HOOK_RC that of
+# set-hook. Each prints an error when it is not 0. With STUB_RECORD_TERM, a TERM
+# comes as soon as the pane has the busy record, as from a ctrl-x on the new
+# row. The stub first waits until the driver can note a TERM, which needs
+# STUB_WAIT.
 function tmux() {
   print -rl -- "$@" >>"$STUB_DIR/tmux.log"
   local -a panes
   case $1 in
+    set-hook)
+      if [[ $STUB_HOOK_RC != 0 ]]; then
+        print -ru2 -- 'stub tmux: no such hook'
+        return $STUB_HOOK_RC
+      fi
+      ;;
     set-option)
       if [[ $STUB_OPTION_RC != 0 ]]; then
         print -ru2 -- 'stub tmux: no such pane'
@@ -271,7 +287,7 @@ function new_case() {
     STUB_SIZE='' STUB_PANES='' STUB_SPLIT_RC=0 STUB_WATCH_RC=0 \
     STUB_OPTION_RC=0 TMUX_PANE=%0 STUB_FOCUS=$'0 1\n1 0\n0 0' \
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
-    STUB_RECORD_TERM='' \
+    STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 STUB_BIN_ERROR='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -301,6 +317,24 @@ function open_view() {
   words=("${(@0)$(<"$dir/pane-$1.cmd")}")
   rm -f -- "$dir/watch.args"
   "${(@)words[1,-2]}" </dev/null >"$dir/watch.log" 2>&1
+}
+
+# read_hook: sets hook to the value of the hook that the launcher set. Fails
+# when the launcher set none on the session.
+function read_hook() {
+  local before=$'\n'"set-hook"$'\n-t\n'"=$session:"$'\nclient-session-changed\n'
+  local text=$'\n'$(<"$dir/tmux.log")$'\n'
+  hook=''
+  [[ $text == *"$before"* ]] || return 1
+  hook=${${text#*"$before"}%%$'\n'*}
+  [[ $hook == "run-shell -b '"*"'" ]]
+}
+
+# run_hook: runs the script of the hook, as run-shell does after it expands the
+# formats.
+function run_hook() {
+  local script=${${hook#"run-shell -b '"}%"'"}
+  sh -c "${script//'##'/#}" </dev/null >"$dir/hook.log" 2>&1
 }
 
 # lacks_lines <file> <line>...: these lines do not follow each other in it.
@@ -568,6 +602,66 @@ function printed() {
 }
 assert 'the printed attach command works in zsh' printed attach
 assert 'the printed kill-session command works in zsh' printed kill-session
+
+print -r -- $'\n# Launch: the clients that switched into the session'
+
+new_case hook
+launch "$scratch_repo" my-plan
+typeset hook
+assert 'the session of a run gets the hook for its clients' read_hook
+STUB_CLIENTS=$'/dev/ttys001\n\n/dev/ttys002'
+run_hook
+rc=$?
+assert 'the hook keeps each client that switched in' eval '((rc == 0)) &&
+  is_lines "$dir/tmux-bin.log" \
+    list-clients -t "$STUB_SESSION_ID" \
+    -F "#{?#{!=:#{client_last_session},},#{client_name},}" \
+    refresh-client -t /dev/ttys001 -f no-detach-on-destroy \
+    refresh-client -t /dev/ttys002 -f no-detach-on-destroy'
+
+# The second list is that of a popup, which has only attached.
+typeset clients
+for clients in '' $'\n'; do
+  new_case "hook-no-client-${#clients}"
+  launch "$scratch_repo" my-plan
+  read_hook
+  STUB_CLIENTS=$clients
+  run_hook
+  rc=$?
+  assert "the hook changes no client when none switched in: ${(qqqq)clients}" \
+    eval '((rc == 0)) && [[ ! -s $dir/hook.log ]] &&
+      has "$dir/tmux-bin.log" list-clients &&
+      lacks "$dir/tmux-bin.log" refresh-client'
+done
+
+# As when the session or a client is gone before the hook runs.
+typeset failing
+for failing in list-clients refresh-client; do
+  new_case "hook-$failing-error"
+  launch "$scratch_repo" my-plan
+  read_hook
+  STUB_CLIENTS=$'/dev/ttys001\n/dev/ttys002' STUB_BIN_ERROR=$failing
+  run_hook
+  rc=$?
+  assert "the hook shows no error in tmux when $failing fails" \
+    eval '((rc == 0)) && [[ ! -s $dir/hook.log ]] &&
+      has_lines "$dir/tmux-bin.log" "$failing" -t'
+done
+
+new_case hook-no-id
+STUB_SESSION_ID=''
+launch "$scratch_repo" my-plan
+rc=$?
+assert 'without the id of the session, there is no hook' eval '((rc == 0)) &&
+  lacks "$dir/tmux.log" set-hook && has "$dir/launch.log" "started my-plan"'
+
+new_case hook-error
+STUB_HOOK_RC=1
+launch "$scratch_repo" my-plan
+rc=$?
+assert 'a tmux that refuses the hook stops nothing' eval '((rc == 0)) &&
+  has "$dir/tmux.log" set-hook && has "$dir/launch.log" "started my-plan" &&
+  lacks "$dir/launch.log" "stub tmux"'
 
 print -r -- $'\n# Launch: the texts about the row in the picker'
 

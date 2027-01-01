@@ -608,6 +608,17 @@ you can read them later. Then press a key in the Event log:
 
 Both keys also remove the row.
 
+A terminal that switched to the session of the run, such as with `M-s`, shows
+another session when that session closes. It takes the most recently active one,
+which is most often the one from before. This holds for `q`, for `Ctrl-x` after
+the end, and for `tmux kill-session`. If there is no other session, the terminal
+leaves tmux. With `q`, a popup of the picker still closes, and a `tmux attach`
+from a shell goes back to the shell.
+
+The terminal keeps the client flag `no-detach-on-destroy` until it detaches. So
+after one visit to a run, closing the session that it shows moves it to another
+one.
+
 A run that you start without `claude_factory_run` has a row only while one of
 its agents works.
 
