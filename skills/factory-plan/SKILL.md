@@ -207,6 +207,13 @@ and `base` if the plan starts from the default branch. In each step:
     a command, a heading, a key or a message.
   - **Do not put code in the plan to prevent a red try.** A red try is normal.
     The next worker gets its output.
+- **Keep details of another repo out of the step.** This applies when the
+  spec is outside the repo that the plan changes. State the facts that the
+  worker needs in the step's own words. Its title, its body and its commit
+  subject name no path, no commit, no issue text and no other detail of the repo
+  of the spec. A command of the plan that needs a file of that repo may name it.
+  The claims of the audit and the summaries of the workers repeat the words of
+  the steps, and they reach commits and a pull request that others may read.
 - **List every file that the step writes**, also a test, a `BUILD` file, an
   index, a lock file or a generated file. The driver refuses a change outside
   the lists.
