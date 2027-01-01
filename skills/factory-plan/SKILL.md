@@ -47,8 +47,10 @@ says where the folder of a plan is.
   It names the steps below that it needs. Before you write a step for the plan,
   run `claude_factory format`, and read all of it.
 - **A plan that never ran:** the input is the name of a plan, or the path of its
-  `plan.md`, and its folder has only a `plan.md`, with or without a `plan.json`.
-  Say that it never ran, and ask the user what to do with it. Do not replace it.
+  `plan.md`, and its folder has a `plan.md`, but no `progress.jsonl` and no
+  folder `runs`. It can also have a `plan.json`, a `review.json` and a folder
+  `reviews`, because `validate` and `review` write them without a run. Say that
+  it never ran, and ask the user what to do with it. Do not replace it.
 - **Neither a file nor a plan:** say so, and ask the user what they mean. Do not
   guess.
 
@@ -144,8 +146,9 @@ git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g'
 A new plan never replaces a plan that ran. If the folder has a `progress.jsonl`
 or a folder `runs`, that plan ran. Ask the user for another plan name, or
 whether they want to close the gaps of that plan. To close them, follow
-[the way after a run](references/after-a-run.md). If the folder has only a
-`plan.md`, with or without a `plan.json`, ask before you replace it.
+[the way after a run](references/after-a-run.md). If the folder has a `plan.md`
+of a plan that never ran, as "Choose the way" defines it, ask before you replace
+it.
 
 In the state folder of `claude_factory`, write only `plan.md`.
 `claude_factory validate` writes `plan.json`. There is one exception: after a
@@ -261,13 +264,58 @@ the steps. Then run `claude_factory tests` again. A line that you decided to
 leave can stay.
 
 Then compare the plan with the spec: each requirement has a step, or the user
-knows that it has none.
+knows that it has none. If this comparison changes the steps, run `validate` and
+`tests` again, as above.
+
+Run the review last, because each later change of `plan.md` makes it out of
+date:
+
+```sh
+claude_factory review <path of plan.md>
+```
+
+The command starts one agent that looks for faults that `validate` cannot see.
+It costs money, at most $5 by default, and can take many minutes. It writes
+`review.json` and a folder `reviews/` beside the plan.
+
+- Load the function in the same Bash call, as "The claude_factory command" says.
+- Set `dangerouslyDisableSandbox` for this call. The agent needs the sign-in of
+  Claude Code, which the sandbox hides. The user is there and approves the call.
+- Give the call a long timeout, or run it in the background and wait for its
+  end. Do not change `plan.md` and do not hand over while it runs.
+
+It prints one line for each fault, such as
+`<plan path>: steps 3.2, 3.3: <fault>`, and then one line with the count and the
+cost. The exit code says what to do:
+
+- **0:** the review found no fault. Go on to Step 6.
+- **3:** there is at least one fault. Read the steps that each line names, and
+  decide for each fault:
+  - **The fault is real:** repair its cause in `plan.md`. If the repair changes
+    the approved phases, branch, pull request or commands, ask the user first.
+  - **The reviewer is wrong:** keep the fault, which means that the plan stays
+    as it is there. Tell the user each kept fault, with the reason.
+
+  If you repaired a fault, delete `plan.json` if the steps changed, as above.
+  Run `validate` and `tests` again, and then the review again. Do not run the
+  review again for a fault that you keep.
+- **1:** no review was made, and stderr says why. Tell the user the reason, give
+  them the same command for a terminal, and go on to Step 6. Do the same if the
+  user refuses the call. Do not retry it in another way.
+
+On stderr, the command can also name paths of the repo whose uncommitted state
+changed during the review. Tell the user each path, and do not undo the change.
+
+A review holds for one text of `plan.md`. After each later change of the file,
+run the review again, or tell the user that the plan as it is now has no review.
 
 ## Step 6: Hand over
 
 Give the user the path of the plan, the number of phases and steps, the branch,
 the title of the pull request, and each requirement that the plan leaves out.
-End with the command that starts the night, for a terminal in the repo:
+Also give the result of the review: no fault, each fault that stays and why, or
+that no review was made and why. End with the command that starts the night, for
+a terminal in the repo:
 
 ```sh
 claude_factory_run <plan>
