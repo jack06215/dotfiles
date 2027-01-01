@@ -742,17 +742,20 @@ open_view 1
 rc=$?
 assert 'a view that fails gives its exit code' [ $rc -eq 2 ]
 
-# printed <word>: runs the `tmux <word> ...` command that the launcher printed,
-# as if the user typed it. The stub tmux records what it gets.
+# printed <word> <file> <session>: runs the `tmux <word> ...` command at the end
+# of a line of the file, as if the user typed it. The stub tmux records what it
+# gets: the exact name of the session as one argument, and no other target.
 function printed() {
   local line
-  line=$(grep -o "tmux $1 -t [^ ,;\"]*" "$dir/launch.log") || return 1
+  line=$(grep -o "tmux $1 -t .*" "$2") || return 1
   : >"$dir/tmux.log"
   eval "$line" 2>>"$dir/printed.log" &&
-    has_lines "$dir/tmux.log" "$1" -t "$session"
+    is_lines "$dir/tmux.log" "$1" -t "=$3"
 }
-assert 'the printed attach command works in zsh' printed attach
-assert 'the printed kill-session command works in zsh' printed kill-session
+assert 'the printed attach command works in zsh' \
+  printed attach "$dir/launch.log" "$session"
+assert 'the printed kill-session command works in zsh' \
+  printed kill-session "$dir/launch.log" "$session"
 
 print -r -- $'\n# Launch: the clients that switched into the session'
 
@@ -883,7 +886,7 @@ assert 'each tmux command gets the name with the number' eval \
   'has_lines "$dir/tmux.log" -t "=$session:" @hatch_dedicated claude &&
     read_hook && lacks_lines "$dir/tmux.log" -t "=factory-my-plan:"'
 assert 'the text has the name with the number' \
-  has "$dir/launch.log" "tmux kill-session -t $session"
+  has "$dir/launch.log" "tmux kill-session -t '=$session'"
 
 new_case name-taken-twice
 STUB_SESSIONS='=factory-my-plan =factory-my-plan-2'
@@ -1489,7 +1492,7 @@ function opened() {
 function says() {
   is_lines "$dir/out.log" \
     "claude_factory_dashboard: $1 in tmux session renamed" \
-    'Go there: M-s, or outside tmux: tmux attach -t renamed' &&
+    "Go there: M-s, or outside tmux: tmux attach -t '=renamed'" &&
     [[ ! -s $dir/err.log ]]
 }
 
@@ -1549,6 +1552,13 @@ dashboard "$scratch_repo" my-plan
 rc=$?
 assert 'both are open' eval '((rc == 0)) && splits 0 &&
   lacks "$dir/tmux.log" kill-pane && says "Progress and Live are open"'
+
+dashboard_case quoted-name
+STUB_VIEWS=$'%1 0 Progress\n%2 0 Live\n%0 0 '
+STUB_SESSION="my plan's run"
+dashboard "$scratch_repo" my-plan
+assert 'the printed attach command works for a name with a space and a quote' \
+  printed attach "$dir/out.log" "$STUB_SESSION"
 
 dashboard_case dead
 STUB_VIEWS=$'%1 0 Progress\n%2 1 Live\n%0 0 '

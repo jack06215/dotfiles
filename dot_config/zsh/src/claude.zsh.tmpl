@@ -804,10 +804,13 @@ function claude_factory_run() {
   print -r -- "claude_factory_run: started $label in tmux session $target"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
   print -r -- "Progress or Live gone? claude_factory_dashboard $plan_name"
-  # No = before the names: zsh reads a word such as =name as the path of a
-  # command. tmux does not attach from inside tmux, where M-s works.
-  print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
-  print -r -- "To stop the run: tmux kill-session -t $target"
+  # Without the =, tmux also takes a session whose name only starts with this
+  # one, such as that of a later run. Without the quotes, zsh reads =name as the
+  # path of a command. tmux does not attach from inside tmux, where M-s works.
+  local exact_target="=$target"
+  print -r -- "At any time: M-s, or outside tmux:" \
+    "tmux attach -t ${(qq)exact_target}"
+  print -r -- "To stop the run: tmux kill-session -t ${(qq)exact_target}"
 }
 
 # Open each of Progress and Live that is missing in the tmux session of a run
@@ -903,7 +906,10 @@ function claude_factory_dashboard() {
     result="opened ${(j: and :)opened}"
   fi
   print -r -- "claude_factory_dashboard: $result in tmux session $session"
-  print -r -- "Go there: M-s, or outside tmux: tmux attach -t $session"
+  # Exact and quoted, as in claude_factory_run.
+  local exact_target="=$session"
+  print -r -- "Go there: M-s, or outside tmux:" \
+    "tmux attach -t ${(qq)exact_target}"
 }
 
 # Print the id of the Event log pane of a run of the plan. Inside a repository,

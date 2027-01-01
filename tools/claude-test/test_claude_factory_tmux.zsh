@@ -1,9 +1,9 @@
 #!/usr/bin/env zsh
 # Tests for claude_factory_run and claude_factory_dashboard in
 # dot_config/zsh/src/claude.zsh.tmpl with a real tmux: where a client goes when
-# the session of a run closes, and where the panes and the focus are after a
-# closed view comes back. The driver, its views, the notification and caffeinate
-# are stubs.
+# the session of a run closes, which session the printed kill-session command
+# stops, and where the panes and the focus are after a closed view comes back.
+# The driver, its views, the notification and caffeinate are stubs.
 #
 #   zsh tools/claude-test/test_claude_factory_tmux.zsh
 #
@@ -480,6 +480,49 @@ function switched_stays_later() {
     need 'the client is on other' is_on "$client" other
 }
 
+# start_printed_case: starts a run without a terminal, and sets kill_line to the
+# kill-session command that the launcher printed.
+function start_printed_case() {
+  reason='the inner server did not start'
+  start_inner || return
+  reason='the run did not start, or its driver did not wait for a key'
+  start_run || return
+  reason='the launcher printed no kill-session command'
+  kill_line=$(grep -o 'tmux kill-session -t .*' "$dir/launch.log")
+}
+
+# run_kill_line: runs the printed command, as if the user typed it. Its tmux is
+# the script in $scratch/bin, which reaches only the inner server.
+function run_kill_line() {
+  eval "$kill_line" >"$dir/printed.log" 2>&1
+}
+
+function printed_kill_stops_own_run() {
+  local kill_line
+  start_printed_case || return
+  save_state
+  reason='the printed command failed'
+  run_kill_line || return
+  need 'the session of the run is gone' session_gone "$run"
+}
+
+# Without an exact target, tmux takes the -2 session, whose name starts with
+# that of the closed run.
+function printed_kill_stops_no_other() {
+  local kill_line
+  start_printed_case || return
+  reason='the second session did not start'
+  tmux new-session -d -s "$run-2" -x 200 -y 50 -- sleep 600 || return
+  save_state
+  reason='the session of the run did not close'
+  tmux kill-session -t "=$run" || return
+  need 'the session of the run is gone' session_gone "$run" || return
+  reason='the printed command of a closed run succeeded'
+  ! run_kill_line || return
+  reason='the printed command stopped the -2 session'
+  has_session "$run-2"
+}
+
 # read_places: sets places to the left edge, top edge, width and height of each
 # pane of the run, and panes to its id. The keys are Progress, Live, and log for
 # the Event log. Sets focus to the id of the pane with the focus.
@@ -626,7 +669,7 @@ function run_case() {
     print_state >"$dir/after.log" 2>&1
     print -r -- "      $1: $reason"
     local file
-    for file in "$dir"/{launch,popup,dashboard,before,after}.log(N); do
+    for file in "$dir"/{launch,popup,dashboard,printed,before,after}.log(N); do
       print -r -- "      --- ${file:t}"
       sed 's/^/      /' "$file"
     done
@@ -769,6 +812,10 @@ assert 'both views come back to their places, and the focus stays' \
   run_case both_come_back
 assert 'a new Live has the place and the focus of a dead one' \
   run_case dead_live_comes_back_with_focus
+assert 'the printed kill-session command stops its own run' \
+  run_case printed_kill_stops_own_run
+assert 'the printed kill-session command of a closed run stops no other session' \
+  run_case printed_kill_stops_no_other
 assert 'a case that fails prints what tmux knew' failed_case_shows_state
 assert 'the test stops its servers and removes their sockets' \
   cleanup_removes_sockets
