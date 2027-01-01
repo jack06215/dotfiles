@@ -792,7 +792,8 @@ function claude_factory_run() {
 
 # Open each of Progress and Live that is missing in the tmux session of a run
 # that claude_factory_run started, such as after a Ctrl-C there. The focus does
-# not move, and no terminal goes to another session.
+# not move: a view that replaces a dead one with the focus gets it. No terminal
+# goes to another session.
 #
 #   claude_factory_dashboard my-plan
 #
@@ -831,17 +832,22 @@ function claude_factory_dashboard() {
   plans=("${(@Q)${(z)$(tmux show-options -pqv -t "$log_pane" \
     @factory_plans)}}")
 
-  # A view that failed stays as a dead pane with its error.
-  local line
+  # A view that failed stays as a dead pane with its error. When it closes, tmux
+  # gives its focus to another pane, and the new view must take it back.
+  local line dead_focus=''
   local -a words
   local -A panes
   for line in ${(f)"$(tmux list-panes -t "$log_pane" \
-    -F '#{pane_id} #{pane_dead} #{@factory_view}' 2>/dev/null)"}; do
+    -F '#{pane_id} #{pane_dead} #{@factory_view} #{pane_active}' \
+    2>/dev/null)"}; do
     words=("${(@s: :)line}")
     [[ ${words[3]} == (Progress|Live) ]] || continue
     if [[ ${words[2]} == 0 ]]; then
       panes[${words[3]}]=${words[1]}
     else
+      if [[ ${words[4]} == 1 ]]; then
+        dead_focus=${words[3]}
+      fi
       tmux kill-pane -t "${words[1]}" 2>/dev/null
     fi
   done
@@ -865,6 +871,9 @@ function claude_factory_dashboard() {
       print -ru2 -- "claude_factory_dashboard: cannot open $view in tmux" \
         "session $session"
       return 1
+    fi
+    if [[ $view == "$dead_focus" ]]; then
+      tmux select-pane -t "${panes[$view]}"
     fi
     opened+=("$view")
   done

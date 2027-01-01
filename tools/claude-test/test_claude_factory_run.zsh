@@ -1417,6 +1417,27 @@ assert 'a dead view is replaced' eval '((rc == 0)) && splits 1 &&
   opened Live %20 %1 -h -l 55% && says "opened Live" &&
   [[ $(<"$dir/tmux.log") == *$'\''kill-pane\n-t\n%2\n'\''*split-window* ]]'
 
+# gives_focus <pane>: the last tmux command gave the focus to the pane. The
+# select-pane that sets a title has more words.
+function gives_focus() {
+  [[ $(<"$dir/tmux.log") == *$'\nselect-pane\n-t\n'"$1" ]]
+}
+
+# The last field of a pane is 1 when it has the focus.
+dashboard_case dead-focus
+STUB_VIEWS=$'%1 0 Progress 0\n%2 1 Live 1\n%0 0  0'
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'the new view takes the focus of a dead one' eval '((rc == 0)) &&
+  opened Live %20 %1 -h -l 55% && gives_focus %20'
+
+dashboard_case dead-no-focus
+STUB_VIEWS=$'%1 0 Progress 0\n%2 1 Live 0\n%0 0  1'
+dashboard "$scratch_repo" my-plan
+rc=$?
+assert 'the new view takes no focus when the dead one had none' eval \
+  '((rc == 0)) && opened Live %20 %1 -h -l 55% && ! gives_focus %20'
+
 dashboard_case queue
 STUB_VIEWS=$'%2 0 Live\n%0 0 '
 STUB_ALL_PANES="%0 plan-a ${(q)plan_folder} plan-c"
