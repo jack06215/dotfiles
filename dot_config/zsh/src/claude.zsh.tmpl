@@ -979,6 +979,9 @@ function _claude_factory_plan_name() {
   emulate -L zsh
   # Without this, zsh stops at the ~ of a user that it does not know.
   setopt no_nomatch
+  # zsh reads ~root as $root when that is an absolute path, and the callers have
+  # the repository there. This one hides it, so that ~root is the user.
+  local root=''
   local plan=$1
   # The same test for a path as in claude_factory_run.
   if [[ $plan == '~'* ]]; then

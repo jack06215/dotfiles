@@ -941,8 +941,24 @@ HOME=$scratch_home assert 'a path in the home folder is normalised' \
 HOME=$scratch_home assert 'after the ~, no character is a pattern or code' \
   name_is "$scratch_repo" '~/a*[b]$HOME$(echo c)/plan.md' \
   'factory-a--b--HOME--echo-c-'
+# A pattern that matches no file would keep its text, so these match one.
+mkdir -p -- "$scratch_home/axb"
+: >"$scratch_home/axb/plan.md"
+HOME=$scratch_home assert 'after the ~, a ? that matches a file is text' \
+  name_is "$scratch_repo" '~/a?b/plan.md' factory-a-b
+HOME=$scratch_home assert 'after the ~, a * that matches a file is text' \
+  name_is "$scratch_repo" '~/a*b/plan.md' factory-a-b
+HOME=$scratch_home assert 'after the ~, a [x] that matches a file is text' \
+  name_is "$scratch_repo" '~/a[x]b/plan.md' factory-a-x-b
+HOME=$scratch_home assert 'after the ~, a [ without its ] is text' \
+  name_is "$scratch_repo" '~/[/plan.md' factory--
+assert 'zsh prints no error about the pattern' eval \
+  'has "$dir/launch.log" started && lacks "$dir/launch.log" "bad pattern"'
 HOME=$scratch_home assert 'only the leading ~ is expanded' \
   name_is "$scratch_repo" '~x:~' factory--x--
+typeset root_home=~root
+assert 'a ~ with the name of a user gives the home folder of that user' \
+  name_is "$scratch_repo" '~root/plan.md' "factory-${root_home:t}"
 assert 'a ~ with the name of no user keeps its text' \
   name_is "$scratch_repo" '~no-such-user-x/plans/gaps/plan.md' factory-gaps
 assert 'zsh prints no error about the user' eval \

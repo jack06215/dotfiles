@@ -727,9 +727,13 @@ function skips_with() {
   return 1
 }
 
-# The case of failed_case_shows_state.
+# The case of failed_case_shows_state. In place of the printed command, it runs
+# one that always leaves an error of tmux in printed.log.
 function fails_on_purpose() {
+  local kill_line="tmux kill-session -t '=no-such-run'"
   start_case && switch_to_run || return
+  reason='tmux stopped a session that is not there'
+  run_kill_line && return 1
   reason='this case always fails'
   return 1
 }
@@ -744,10 +748,10 @@ function has_in_order() {
   done
 }
 
-# failed_case_shows_state: a case that fails prints its reason. For the time
-# before and after, it prints the clients with their sessions, the hooks and the
-# panes of the run session and the text of the driver pane. The terminal shows
-# that text too, so the order counts.
+# failed_case_shows_state: a case that fails prints its reason and the output of
+# the printed command. For the time before and after, it prints the clients with
+# their sessions, the hooks and the panes of the run session and the text of the
+# driver pane. The terminal shows that text too, so the order counts.
 function failed_case_shows_state() {
   local output
   local -a state=(
@@ -759,7 +763,8 @@ function failed_case_shows_state() {
   run_case fails_on_purpose >"$scratch/failed-case.log" 2>&1
   output=$(<"$scratch/failed-case.log")
   has_in_order "$output" 'fails_on_purpose: this case always fails' \
-    '--- before.log' "${state[@]}" '--- after.log' "${state[@]}" && return
+    '--- printed.log' no-such-run '--- before.log' "${state[@]}" \
+    '--- after.log' "${state[@]}" && return
   print -r -- "$output"
   return 1
 }
