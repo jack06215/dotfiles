@@ -979,20 +979,24 @@ function _claude_factory_plan_name() {
   emulate -L zsh
   # Without this, zsh stops at the ~ of a user that it does not know.
   setopt no_nomatch
-  # zsh reads ~root as $root when that is an absolute path, and the callers have
-  # the repository there. This one hides it, so that ~root is the user.
-  local root=''
   local plan=$1
   # The same test for a path as in claude_factory_run.
   if [[ $plan == '~'* ]]; then
     local home=${plan%%/*}
-    local rest=${plan#"$home"}
+    local user=${home#\~}
     # An assignment reads no pattern, but it expands a ~ after a : too. So only
     # the text of a user name goes there.
     if [[ $home != '~'*[^a-zA-Z0-9_.+-]* ]]; then
+      # zsh reads ~root as $root when that is an absolute path, and a caller has
+      # the repository there. So hide a local variable with the name of the user.
+      # Here, no variable of this function has an absolute path, so it hides
+      # only those of the callers.
+      if [[ ${parameters[$user]} == scalar-local* && ${(P)user} == /* ]]; then
+        local -h "$user="
+      fi
       home=${~home}
     fi
-    plan=$home$rest
+    plan=$home${plan#"~$user"}
     plan=${plan:a}
   elif [[ $plan == */* || $plan == *.md || -e $plan ]]; then
     plan=${plan:a}

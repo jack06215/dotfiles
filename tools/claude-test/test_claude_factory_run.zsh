@@ -963,6 +963,10 @@ assert 'a ~ with the name of no user keeps its text' \
   name_is "$scratch_repo" '~no-such-user-x/plans/gaps/plan.md' factory-gaps
 assert 'zsh prints no error about the user' eval \
   'has "$dir/launch.log" started && lacks "$dir/launch.log" "no such user"'
+# zsh also reads ~name as the variable name when that is an absolute path. The
+# launcher once had the rest of the path in such a variable.
+assert 'a ~ with the name of a variable for the rest of the path is text' \
+  name_is "$scratch_repo" '~rest/plan.md' factory--rest
 
 new_case home-plan
 HOME=$scratch_home launch "$scratch_repo" '~/plan.md'
@@ -1673,6 +1677,16 @@ STUB_ALL_PANES='%0 \~/plan.md'
 HOME=$scratch_home dashboard "$scratch_repo" scratch-home
 rc=$?
 assert 'the name of the home folder finds the run of a path with a ~' eval \
+  '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
+
+# The command has the repository in the variable repo_root when it reads the
+# recorded plans.
+dashboard_case home-variable
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_ALL_PANES='%0 \~repo_root/plan.md'
+dashboard "$scratch_repo" '~repo_root/plan.md'
+rc=$?
+assert 'a ~ with the name of a variable of the command finds its run' eval \
   '((rc == 0)) && splits 1 && opened Live %20 %1 -h -l 55%'
 
 dashboard_case ended
