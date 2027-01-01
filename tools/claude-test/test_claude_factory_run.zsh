@@ -149,7 +149,9 @@ print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
 # For the commands that start in a new shell, which has no tmux function.
 # STUB_CLIENTS is the list of the clients, with an empty line for a client that
 # has only attached. STUB_BIN_ERROR is the command that fails with an error.
-# STUB_SESSIONS is the same as for the function tmux below.
+# STUB_SESSIONS, STUB_ALL_PANES, STUB_VIEWS, STUB_SESSION and STUB_OPTIONS are
+# the same as for the function tmux below, but @factory_plans comes from
+# STUB_OPTIONS here. A pane that splits another is always %20.
 cat >"$scratch/bin/tmux" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >>"$STUB_DIR/tmux-bin.log"
@@ -164,6 +166,24 @@ if [[ $1 == has-session && " $STUB_SESSIONS " != *" $3 "* ]]; then
   echo "stub tmux: can't find session: $3" >&2
   exit 1
 fi
+case $1 in
+  list-panes)
+    if [[ $2 == -a ]]; then
+      printf '%s\n' "$STUB_ALL_PANES"
+    elif [[ $* == *@factory_view* ]]; then
+      printf '%s\n' "$STUB_VIEWS"
+    fi
+    ;;
+  show-options)
+    while IFS= read -r line; do
+      if [[ $line == "$4 $5 "* ]]; then
+        printf '%s\n' "${line#"$4 $5 "}"
+      fi
+    done <<<"$STUB_OPTIONS"
+    ;;
+  display-message) printf '%s\n' "$STUB_SESSION" ;;
+  split-window) echo %20 ;;
+esac
 EOF
 # STUB_TTY is the state of the terminal. It is empty when stdin is no terminal.
 cat >"$scratch/bin/stty" <<'EOF'
@@ -893,7 +913,7 @@ assert 'a view gets them unchanged' \
 assert 'the plans come back as they were: odd characters' plans_come_back "$odd"
 assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
 
-print -r -- $'\n# Launch: the command for a shell without the function'
+print -r -- $'\n# The commands for a shell without the functions'
 
 # Claude Code and other programs start zshfn, with the name of its symlink.
 typeset command_dir=$scratch/command
@@ -943,6 +963,36 @@ new_case command-usage
 launch_command
 rc=$?
 assert 'the command gives the exit code of the function' [ $rc -eq 64 ]
+
+ln -s -- "$repo/dot_local/bin/executable_zshfn" \
+  "$command_dir/claude_factory_dashboard"
+assert 'chezmoi makes the dashboard command a symlink to zshfn' \
+  is_lines "$repo/dot_local/bin/symlink_claude_factory_dashboard" zshfn
+
+# dashboard_command <argument>...: as launch_command, for the dashboard.
+function dashboard_command() {
+  (cd -- "$scratch_repo" && zsh "$command_dir/claude_factory_dashboard" "$@") \
+    </dev/null >"$dir/out.log" 2>"$dir/err.log"
+}
+
+# Live is missing, so the command also needs pycli_cmdline.
+new_case command-dashboard
+STUB_SESSION=renamed STUB_ALL_PANES=$'%0 my-plan\n%1 '
+STUB_VIEWS=$'%1 0 Progress\n%0 0 '
+STUB_OPTIONS="%0 @factory_root $scratch_repo"$'\n%0 @factory_plans my-plan'
+dashboard_command my-plan
+rc=$?
+assert 'the dashboard command finds a dashboard' eval '((rc == 0)) &&
+  has_lines "$dir/out.log" \
+    "claude_factory_dashboard: opened Live in tmux session renamed"'
+
+# zshfn also gives 64 for a name that it does not know, but without the usage.
+new_case command-dashboard-usage
+dashboard_command
+rc=$?
+assert 'the dashboard command gives the exit code of the function' eval \
+  '((rc == 64)) &&
+    is_lines "$dir/err.log" "usage: claude_factory_dashboard <plan>"'
 
 print -r -- $'\n# Run: a driver that gives a result'
 
