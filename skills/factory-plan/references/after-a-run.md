@@ -149,6 +149,10 @@ Change the same plan like this:
    and add the new steps to it too. In each other case, delete `plan.json` after
    the change. `validate` then writes it again. If an old `plan.json` stays as
    it was, `validate` reports each new step.
+1. Before you write a new or a corrected step that changes data which leaves its
+   module, search for the tests that it breaks, and read the commit hook of the
+   repo. Do both as in "Step 2: Find the commands and the conventions" of the
+   skill.
 1. Put the new steps in a new phase at the end of the plan. Its number is one
    more than the highest phase number. Follow the rules of "Step 4: Write the
    plan" of the skill for each step. Describe in words the gap that the step
