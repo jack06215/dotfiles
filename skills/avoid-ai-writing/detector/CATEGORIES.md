@@ -357,3 +357,25 @@ These `###` headings are not detection rules. Each needs a reason.
 | Detector mode mapping | Context-profile configuration, not a rule. |
 | Tolerance matrix | Context-profile configuration; its rows are mapped in D2. |
 | Auto-detection cues | Context-profile configuration, not a rule. |
+
+## E. Types of `--rules extended` (not from upstream)
+
+Sections A to D describe upstream alone. With `--rules extended`, the engine has
+nine more types, and each one extends a heading of `../references/patterns.md`.
+Section C still holds for meaning: where it calls a form judgment-only, an `x-`
+type can report the form, but only reading settles whether it is a finding.
+
+`packages/avoid_ai_writing/extended_tables.json` has the pattern, the source and
+the evidence of each rule.
+
+| Detector `type` | references/patterns.md heading | Tier | What needs reading |
+|---|---|---|---|
+| `x-offer-closer` | Chatbot artifacts | P0 | Whether the writer needs the answer to go on |
+| `x-placeholder` | Unfilled placeholders | P0 | Whether the text is a template or a draft |
+| `x-emoji-marker` | Formatting | P1 | Whether the emoji carries a value |
+| `x-footnote-mark` | Chatbot citation markup leaks | P1 | Whether the mark belongs to a footnote that is there |
+| `x-count-announcement` | Numbered list inflation | P2 | Whether the reader needs the number |
+| `x-importance-flag` | Confidence calibration phrases | P2 | Whether the text says what depends on it |
+| `x-contrast-frame` | Sentence structure | P2 | Whether the dismissed half is a real alternative |
+| `x-signpost` | Transition phrases to remove or rewrite | P2 | Whether the phrase is literal |
+| `x-costless-gain` | Tradeoff-free promises | P2 | Whether the object is concrete, or the text names the cost |
