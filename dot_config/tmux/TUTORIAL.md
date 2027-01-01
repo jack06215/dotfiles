@@ -642,6 +642,23 @@ The tmux session of a run has the name of its plan:
 
 Characters other than letters, digits, `_` and `-` become `-`.
 
+To attach to the session from outside tmux:
+
+```sh
+tmux attach -t '=factory-<plan>'
+```
+
+To stop the run and close its session:
+
+```sh
+tmux kill-session -t '=factory-<plan>'
+```
+
+The `=` makes tmux take only the session with exactly this name. Without it,
+tmux also takes a session whose name only starts with the target, such as
+`factory-<plan>-2`. The quotes are needed because zsh reads an unquoted word
+that starts with `=` as the path of a command.
+
 When Progress or Live is gone, this command opens it again:
 
 ```sh
