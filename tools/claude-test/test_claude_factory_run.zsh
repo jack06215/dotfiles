@@ -354,6 +354,18 @@ function read_hook() {
   [[ $hook == "run-shell -b '"*"'" ]]
 }
 
+# plans_come_back <plan>...: the value that the launcher recorded on the Event
+# log gives these plans, and no other word.
+function plans_come_back() {
+  local before=$'\nset-option\n-p\n-t\n%0\n@factory_plans\n'
+  local text=$'\n'$(<"$dir/tmux.log")$'\n' value
+  [[ $text == *"$before"* ]] || return 1
+  value=${${text#*"$before"}%%$'\n'*}
+  local -a words
+  words=("${(@Q)${(z)value}}")
+  ((${#words} == $#)) && [[ ${(pj:\0:)words} == "${(pj:\0:)@}" ]]
+}
+
 # run_hook: runs the script of the hook, as run-shell does after it expands the
 # formats.
 function run_hook() {
@@ -580,6 +592,14 @@ for pane in %1 %2; do
   assert "the run closes pane $pane at its end" \
     has_lines "$dir/tmux.log" set-option -p -t "$pane" @overnight_watch 1
 done
+for pane title in %1 Progress %2 Live; do
+  assert "each view says which one it is: $title" has_lines \
+    "$dir/tmux.log" set-option -p -t "$pane" @factory_view "$title"
+done
+assert 'the event log records the plans and the root' eval \
+  'has_lines "$dir/tmux.log" set-option -p -t %0 @factory_plans my-plan &&
+    has_lines "$dir/tmux.log" set-option -p -t %0 @factory_root \
+      "$scratch_repo"'
 assert 'the run does not close its own pane' \
   lacks_lines "$dir/tmux.log" -t %0 @overnight_watch 1
 assert 'a view that fails stays open' \
@@ -717,6 +737,8 @@ assert 'Progress watches each plan, in their order' \
 open_view 2
 assert 'Live watches each plan, in their order' is_lines "$dir/watch.args" \
   watch plan-a "$scratch_repo/sub/my plan" plan-c --live
+assert 'the plans come back as they were: three plans' \
+  plans_come_back plan-a "$scratch_repo/sub/my plan" plan-c
 assert 'a queue has the first plan and the number of the others' \
   [ "$session" = factory-plan-a+2 ]
 assert 'the text says how many plans start' \
@@ -790,6 +812,17 @@ assert 'the launcher succeeds without the views' [ $rc -eq 0 ]
 open_window
 assert 'the driver runs' has_lines "$dir/run.args" run my-plan
 
+print -r -- $'\n# Launch: a tmux that refuses each option'
+
+new_case launch-option-error
+STUB_OPTION_RC=1
+launch "$scratch_repo" my-plan
+rc=$?
+assert 'the launcher succeeds without the options' [ $rc -eq 0 ]
+assert 'both views open without the options' eval \
+  'has_lines "$dir/tmux.log" select-pane -t %1 -T Progress &&
+    has_lines "$dir/tmux.log" select-pane -t %2 -T Live'
+
 print -r -- $'\n# Launch: a company machine'
 
 new_case company
@@ -817,6 +850,7 @@ assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
 open_view 2
 assert 'a view gets them unchanged' \
   is_lines "$dir/watch.args" watch "$odd" --live
+assert 'the plans come back as they were: odd characters' plans_come_back "$odd"
 assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
 
 print -r -- $'\n# Launch: the command for a shell without the function'

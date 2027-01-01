@@ -773,6 +773,10 @@ function claude_factory_run() {
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
   _claude_factory_keep_clients "$target"
+  # These say later which plans and which repository the dashboard is for.
+  # ${(Q)${(z)value}} gives the plans back.
+  tmux set-option -p -t "$log_pane" @factory_plans "${(j: :)${(q)plans[@]}}"
+  tmux set-option -p -t "$log_pane" @factory_root "$root"
   _claude_factory_views "$log_pane" "$root" "${plans[@]}"
 
   print -r -- "claude_factory_run: started $label in tmux session $target"
@@ -883,24 +887,48 @@ function _claude_factory_views() {
 
   # Live comes last, so that it has the focus: a Ctrl-C there does not reach the
   # run, and its earlier lines are the ones to scroll to.
-  local title view_cmd pane=$log_pane
-  local -a flags split
-  for title in Progress Live; do
-    if [[ $title == Progress ]]; then
-      flags=() split=(-v -b -l 80%)
-    else
-      flags=(--live) split=(-h -l 55%)
-    fi
-    view_cmd=$(pycli_cmdline claude_factory watch "$@" "${flags[@]}") || return
-    # The view ends with 130 after a Ctrl-C. Without the trap, the signal ends
-    # this shell too, which counts as a failure.
-    pane=$(tmux split-window "${split[@]}" -P -F '#{pane_id}' -t "$pane" \
-      -c "$root" -- zsh -c 'trap : INT; eval "$1"; rc=$?
-        ((rc == 130)) || exit $rc' zsh "$view_cmd") || return
-    tmux select-pane -t "$pane" -T "$title"
-    # The run closes the pane by this mark.
-    tmux set-option -p -t "$pane" @overnight_watch 1
+  local progress_pane
+  progress_pane=$(_claude_factory_open_view Progress "$log_pane" "$root" \
+    -v -b -l 80% -- "$@") || return
+  _claude_factory_open_view Live "$progress_pane" "$root" \
+    -h -l 55% -- "$@" >/dev/null
+}
+
+# Open one view of a run in a new pane, and print the id of the pane. Fails only
+# when there is no pane: an error after the split stops nothing.
+#
+# Arguments:
+#   The view: Progress or Live.
+#   The pane to split.
+#   The root of the repository.
+#   The flags of tmux split-window for the place and the size, and then --.
+#   The plans.
+function _claude_factory_open_view() {
+  emulate -L zsh
+  local view=$1 pane=$2 root=$3
+  shift 3
+  local -a split flags
+  while (($# > 0)) && [[ $1 != -- ]]; do
+    split+=("$1")
+    shift
   done
+  shift
+  if [[ $view == Live ]]; then
+    flags=(--live)
+  fi
+
+  local view_cmd
+  view_cmd=$(pycli_cmdline claude_factory watch "$@" "${flags[@]}") || return
+  # The view ends with 130 after a Ctrl-C. Without the trap, the signal ends
+  # this shell too, which counts as a failure.
+  pane=$(tmux split-window "${split[@]}" -P -F '#{pane_id}' -t "$pane" \
+    -c "$root" -- zsh -c 'trap : INT; eval "$1"; rc=$?
+      ((rc == 130)) || exit $rc' zsh "$view_cmd") || return
+  tmux select-pane -t "$pane" -T "$view"
+  # The run closes the pane by this mark.
+  tmux set-option -p -t "$pane" @overnight_watch 1
+  tmux set-option -p -t "$pane" @factory_view "$view"
+  print -r -- "$pane"
 }
 
 # Drop the keys that wait in stdin. The terminal must be in the mode -icanon, or
