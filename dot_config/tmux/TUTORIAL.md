@@ -622,6 +622,31 @@ one.
 A run that you start without `claude_factory_run` has a row only while one of
 its agents works.
 
+The tmux session of a run has the name of its plan:
+
+- **One plan:** `factory-<plan>`.
+- **A queue:** `factory-<first plan>+<number of the others>`. A queue of three
+  plans that starts with `my-plan` is `factory-my-plan+2`.
+- **A second dashboard of the same plan:** the name gets `-2` at its end, then
+  `-3`.
+
+Characters other than letters, digits, `_` and `-` become `-`.
+
+When Progress or Live is gone, this command opens it again:
+
+```sh
+claude_factory_dashboard <plan>
+```
+
+It opens each of the two that is missing. Any plan of a queue finds the
+dashboard of the queue. The command also works after the end of the run, while
+the dashboard is still there. Outside a repo, it looks at the dashboards of all
+repos.
+
+The command does not take you to the session. Use `M-s`, or `tmux attach` from
+outside tmux. It does not find a session that started before this command
+existed.
+
 #### Where the status comes from
 
 Each agent reports its own. Hooks in its config call
@@ -963,6 +988,11 @@ The `run:` column is the record of a [factory run](#factory-runs), in the same
 form. Its first field is `claude-factory`, and its session field is empty. Only
 the Event log of a run that `claude_factory_run` started has this record. The
 picker uses it when the `agent:` column is empty.
+
+**Progress or Live is gone from the dashboard of a factory run.**
+Run `claude_factory_dashboard <plan>`. It opens each one that is missing. Then
+go to the session with `M-s` or `tmux attach`. See
+[Factory runs](#factory-runs).
 
 ---
 
