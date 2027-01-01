@@ -608,6 +608,16 @@ you can read them later. Then press a key in the Event log:
 
 Both keys also remove the row.
 
+A notification can also come during the run. It names the tmux session of the
+run. The driver of the monorepo sends one when an agent waits for a usage limit,
+and when a plan of a queue did not complete and the queue goes on. The README of
+`claude_factory` in the monorepo describes these two events.
+
+For this, `claude_factory_run` gives the driver the flag `--notify-command`, but
+only when the driver knows it. With an older checkout of the monorepo, only the
+notification at the end comes. If you give a `--notify-command` of your own, it
+replaces the notifications during the run.
+
 A terminal that switched to the session of the run, such as with `M-s`, shows
 another session when that session closes. It takes the most recently active one,
 which is most often the one from before. This holds for `q`, for `Ctrl-x` after

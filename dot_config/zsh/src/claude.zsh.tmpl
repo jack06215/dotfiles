@@ -655,7 +655,8 @@ function claude_overnight_watch() {
 #   Flags for `claude_factory run` or `claude_factory queue`, from the first
 #   word that starts with -. They come after the flags that this function
 #   adds, so that --no-draft-pr wins. A --result-file of your own wins too, but
-#   then the notification cannot show the result.
+#   then the notification cannot show the result. A --notify-command of your own
+#   replaces the notifications that come during the run.
 #
 # `claude_factory status` first reads each plan, in the foreground. If it
 # cannot read one, such as after a typo in the name, nothing starts. `validate`
@@ -678,6 +679,10 @@ function claude_overnight_watch() {
 #
 #   q       closes the tmux session with all its panes
 #   Enter   closes Progress and Live, and starts a shell in the Event log
+#
+# A notification also comes when an agent waits for a usage limit, and when a
+# plan of a queue did not complete and the queue goes on. An older driver, which
+# has no --notify-command, sends only the one at the end.
 #
 # When the session closes, a terminal that switched into it, such as with M-s,
 # goes to another session of the server. A popup closes.
@@ -752,6 +757,22 @@ function claude_factory_run() {
   flags+=(--draft-pr)
 {{- end }}
 
+  # The driver is the one of the branch that is checked out in the monorepo. An
+  # older one does not know the flag, and would end without a run.
+  local lib=${functions_source[claude_factory_run]}
+  local help_cmd help_text
+  if help_cmd=$(pycli_cmdline claude_factory "$subcommand" --help) \
+    && help_text=$(cd -- "$root" && eval "$help_cmd </dev/null 2>/dev/null") \
+    && [[ $help_text == *--notify-command* ]]; then
+    # The driver splits this as a POSIX shell does, and adds the text as the
+    # last argument. So each word is in single quotes, and $3 is the text.
+    local -a notify_words=(
+      zsh -c 'source -- "$1" && _claude_factory_notify "$2" "$3"'
+      zsh "$lib" "$label"
+    )
+    flags+=(--notify-command "${(j: :)${(qq)notify_words[@]}}")
+  fi
+
   # A new shell in tmux does not have the claude_factory function, so each
   # command goes there as a line of shell.
   local run_cmd
@@ -765,7 +786,6 @@ function claude_factory_run() {
     2>/dev/null)})
   ((${#size} == 2)) || size=(200 50)
 
-  local lib=${functions_source[claude_factory_run]}
   local log_pane
   log_pane=$(tmux new-session -d -s "$target" -c "$root" \
     -x "${size[1]}" -y "${size[2]}" \
@@ -1147,6 +1167,25 @@ function _claude_factory_wait_key() {
   return 0
 }
 
+# Send a desktop notification about a run, from the root of its repository. The
+# driver calls it during the run, in a new shell, and _claude_factory_run calls
+# it at the end.
+#
+# Arguments:
+#   The plan, as the user typed it, or the number of plans, for the subtitle.
+#   The text.
+function _claude_factory_notify() {
+  emulate -L zsh
+  local label=$1 message=$2 tmux_session
+  # A kill-session leaves no window to point to.
+  tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
+  if [[ -n $tmux_session ]]; then
+    message+=" See tmux session $tmux_session (M-s)."
+  fi
+  source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
+  notify "$message" 'Claude factory' "${PWD:t} ($label)" Glass
+}
+
 # The part of claude_factory_run that runs in the tmux window, from the
 # repository root. After the run, it writes an idle record for the picker, sends
 # the notification, and waits for a key while Progress and Live stay open (see
@@ -1210,19 +1249,13 @@ function _claude_factory_run() {
 
   # The driver writes no result when it does not know a flag, or when something
   # kills it.
-  local message tmux_session
+  local message
   [[ -r $result_file ]] && message=$(<"$result_file")
   rm -f -- "$result_file"
   if [[ -z $message ]]; then
     message="The driver ended with exit code $rc and gave no result."
   fi
-  # A kill-session leaves no window to point to.
-  tmux_session=$(tmux display-message -p -t "${TMUX_PANE:-}" '#S' 2>/dev/null)
-  if [[ -n $tmux_session ]]; then
-    message+=" See tmux session $tmux_session (M-s)."
-  fi
-  source -- "${ZDOTDIR:-$HOME/.config/zsh}/src/notify.zsh"
-  notify "$message" 'Claude factory' "${PWD:t} ($label)" Glass
+  _claude_factory_notify "$label" "$message"
 
   # Each key must come at once, without Enter after it. -isig stays from above,
   # so Ctrl-C is a key like another.

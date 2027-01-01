@@ -68,9 +68,27 @@ export TMPDIR=$scratch/tmp
 # 2). STUB_RESULT is the line. It is empty for a driver that something killed.
 # With STUB_WAIT, the driver works until the file driver.go is there, or for
 # about 10 seconds. driver.pid is empty when the driver has ended.
+#
+# A call for the help leaves its record in help.args, help.cwd and help.stdin,
+# and always prints an error too. With STUB_OLD_DRIVER, the help does not name
+# --notify-command. STUB_HELP_RC is the exit code of the help.
+#
+# With STUB_NOTICE, the driver gives this text to its notify command while it
+# works. It splits the command as the real driver does, and uses no shell.
 cat >"$scratch/claude_factory" <<'EOF'
 #!/usr/bin/env bash
 subcommand=$1
+if [[ $2 == --help ]]; then
+  printf '%s\n' "$@" >>"$STUB_DIR/help.args"
+  pwd -P >"$STUB_DIR/help.cwd"
+  cat >"$STUB_DIR/help.stdin"
+  echo "usage: claude_factory $subcommand [-h] [--result-file FILE]"
+  if [[ -z $STUB_OLD_DRIVER ]]; then
+    echo '  --notify-command COMMAND'
+  fi
+  echo 'stub help error' >&2
+  exit "$STUB_HELP_RC"
+fi
 printf '%s\n' "$@" >>"$STUB_DIR/$subcommand.args"
 pwd -P >"$STUB_DIR/$subcommand.cwd"
 printf '%s\n' "$STUB_ENV" >"$STUB_DIR/$subcommand.env"
@@ -97,9 +115,12 @@ if [[ $STUB_RC == 2 ]]; then
   exit 2
 fi
 result_file=/dev/null
+notify_command=''
 while (($# > 0)); do
   if [[ $1 == --result-file ]]; then
     result_file=$2
+  elif [[ $1 == --notify-command ]]; then
+    notify_command=$2
   fi
   shift
 done
@@ -118,6 +139,11 @@ fi
 # each case has its own message.
 git commit -q --allow-empty -m "stub step commit of ${STUB_DIR##*/}"
 echo 'stub report'
+if [[ -n $STUB_NOTICE && -n $notify_command ]]; then
+  python3 -c 'import shlex, subprocess, sys
+subprocess.run([*shlex.split(sys.argv[1]), sys.argv[2]])' \
+    "$notify_command" "$STUB_NOTICE"
+fi
 if [[ -n $STUB_WAIT ]]; then
   echo ready >"$STUB_DIR/driver.ready"
   for ((i = 0; i < 100; i++)); do
@@ -146,6 +172,8 @@ exec "$real_zsh" "\$@"
 EOF
 
 print -r -- '#!/usr/bin/env bash' >"$scratch/bin/caffeinate"
+# No fault in a test can then show a notification on the machine.
+print -r -- '#!/usr/bin/env bash' >"$scratch/bin/terminal-notifier"
 # For the commands that start in a new shell, which has no tmux function.
 # STUB_CLIENTS is the list of the clients, with an empty line for a client that
 # has only attached. STUB_BIN_ERROR is the command that fails with an error.
@@ -196,11 +224,13 @@ fi
 EOF
 chmod +x "$scratch/claude_factory" "$scratch"/bin/*
 
-# With STUB_NOTIFY_TERM, a TERM comes while the notification goes out. $$ would
-# be the process id of this script.
+# notify.log has the last call, and notify-all.log has each one. With
+# STUB_NOTIFY_TERM, a TERM comes while the notification goes out. $$ would be
+# the process id of this script.
 cat >"$scratch/zdotdir/src/notify.zsh" <<'EOF'
 function notify() {
   print -rl -- "$@" >"$STUB_DIR/notify.log"
+  print -rl -- "$@" >>"$STUB_DIR/notify-all.log"
   if [[ -n $STUB_NOTIFY_TERM ]]; then
     zmodload zsh/system
     kill -TERM "$sysparams[pid]"
@@ -350,7 +380,8 @@ function new_case() {
     STUB_SESSION_ID='$7' STUB_TTY='' STUB_NOTIFY_TERM='' \
     STUB_RECORD_TERM='' STUB_CLIENTS='' STUB_HOOK_RC=0 STUB_BIN_ERROR='' \
     STUB_SESSIONS='' STUB_ALL_PANES='' STUB_VIEWS='' STUB_LIST_RC=0 \
-    STUB_OPTIONS='' STUB_FIRST_PANE=0 \
+    STUB_OPTIONS='' STUB_FIRST_PANE=0 STUB_OLD_DRIVER='' STUB_HELP_RC=0 \
+    STUB_NOTICE='' \
     STUB_RESULT='Completed: 1 commit, $0.50. Nothing needs you.'
 }
 
@@ -372,6 +403,20 @@ function read_result_file() {
   result_file=${words[${words[(ie)--result-file]}+1]}
   [[ $result_file == \
     "$TMPDIR"/factory-[0-9](#c8)-[0-9](#c6).result ]]
+}
+
+# read_notify_command <run or queue> <library> <label>: sets notify_command to
+# the first notify command that the driver got. Fails when the words in it are
+# not those that load the library and call the function with the label.
+function read_notify_command() {
+  local -a words expected
+  words=("${(@f)$(<"$dir/$1.args")}")
+  notify_command=${words[${words[(ie)--notify-command]}+1]}
+  expected=(zsh -c 'source -- "$1" && _claude_factory_notify "$2" "$3"'
+    zsh "$2" "$3")
+  [[ "$(python3 -c 'import shlex, sys
+print(*shlex.split(sys.argv[1]), sep="\n")' "$notify_command")" == \
+    "${(pj:\n:)expected}" ]]
 }
 
 # open_window: runs the words that the launcher gave to `tmux new-session`, in
@@ -571,6 +616,7 @@ function removes() {
 }
 
 typeset dir session result_file record_time idle_time launcher keys_left
+typeset notify_command library=$scratch/claude-company-false.zsh
 integer rc keys_fd=0
 
 print -r -- $'\n# Launch: arguments'
@@ -662,9 +708,18 @@ STUB_WAIT=''
 open_window
 assert 'the name of the result file has the time of the start' \
   read_result_file run
+assert 'the driver gets a notify command: one plan' \
+  read_notify_command run "$library" my-plan
 assert 'the window starts the driver with the plan and the flags' \
   is_lines "$dir/run.args" run my-plan --result-file \
-  "$result_file" --draft-pr --run-usd 60 --stop-at 06:30
+  "$result_file" --draft-pr --notify-command "$notify_command" \
+  --run-usd 60 --stop-at 06:30
+assert 'the help call is for the subcommand of the run' \
+  is_lines "$dir/help.args" run --help
+assert 'the help call runs in the repository root' \
+  is_lines "$dir/help.cwd" "$scratch_repo"
+assert 'the launcher hides the errors of the help call' \
+  lacks "$dir/launch.log" 'stub help error'
 assert 'the driver gets the assignments of pycli_cmdline' \
   has "$dir/run.env" set
 assert 'the driver runs in the repository root' \
@@ -806,9 +861,14 @@ assert 'the text says how many plans start' \
 open_window
 assert 'the name of the result file of a queue has the time of the start' \
   read_result_file queue
+assert 'the driver gets a notify command: a queue' \
+  read_notify_command queue "$library" '3 plans'
 assert 'the window starts a queue with the plans in their order' \
   is_lines "$dir/queue.args" queue plan-a "$scratch_repo/sub/my plan" plan-c \
-  --result-file "$result_file" --draft-pr --queue-usd 60
+  --result-file "$result_file" --draft-pr \
+  --notify-command "$notify_command" --queue-usd 60
+assert 'the help call is for the subcommand of the queue' \
+  is_lines "$dir/help.args" queue --help
 assert 'no single run starts' [ ! -e "$dir/run.args" ]
 assert 'the subtitle says how many plans ran' \
   has "$dir/notify.log" 'repo (3 plans)'
@@ -892,8 +952,10 @@ open_window
 load false
 assert 'the result file of a company machine has the time of the start' \
   read_result_file run
+assert 'the driver gets a notify command: a company machine' \
+  read_notify_command run "$scratch/claude-company-true.zsh" my-plan
 assert 'the driver does not get --draft-pr' is_lines "$dir/run.args" \
-  run my-plan --result-file "$result_file"
+  run my-plan --result-file "$result_file" --notify-command "$notify_command"
 
 print -r -- $'\n# Launch: words that a shell would change'
 
@@ -905,13 +967,92 @@ assert 'odd characters become a dash' \
   [ "$session" = factory-it-s-a--HOME----plan ]
 assert 'odd characters do not change the name of the result file' \
   read_result_file run
+assert 'the driver gets a notify command: odd characters' \
+  read_notify_command run "$library" "$odd"
 assert 'the driver gets them unchanged' is_lines "$dir/run.args" run "$odd" \
-  --result-file "$result_file" --draft-pr --run-usd '1 "2" $3'
+  --result-file "$result_file" --draft-pr \
+  --notify-command "$notify_command" --run-usd '1 "2" $3'
 open_view 2
 assert 'a view gets them unchanged' \
   is_lines "$dir/watch.args" watch "$odd" --live
 assert 'the plans come back as they were: odd characters' plans_come_back "$odd"
 assert 'the subtitle holds the plan' has "$dir/notify.log" "repo ($odd)"
+
+print -r -- $'\n# Launch: the notify command of the driver'
+
+new_case old-driver
+STUB_OLD_DRIVER=1 STUB_NOTICE='An agent waits.'
+launch "$scratch_repo" my-plan --run-usd 60
+rc=$?
+open_window
+read_result_file run
+assert 'an older driver gets no notify command' eval '((rc == 0)) &&
+  is_lines "$dir/help.args" run --help &&
+  is_lines "$dir/run.args" run my-plan --result-file "$result_file" \
+    --draft-pr --run-usd 60'
+assert 'the notification at the end comes with an older driver' \
+  is_lines "$dir/notify-all.log" "$STUB_RESULT" 'Claude factory' \
+  'repo (my-plan)' Glass
+
+new_case help-error
+STUB_HELP_RC=1
+launch "$scratch_repo" my-plan
+rc=$?
+open_window
+read_result_file run
+assert 'a help call that fails adds nothing and stops nothing' eval \
+  '((rc == 0)) && is_lines "$dir/run.args" run my-plan \
+    --result-file "$result_file" --draft-pr'
+
+new_case help-stdin
+(cd -- "$scratch_repo" && claude_factory_run my-plan) \
+  <<<'typed ahead' >"$dir/launch.log" 2>&1
+assert 'the help call does not read the stdin of the user' eval \
+  '[[ -e $dir/help.stdin && ! -s $dir/help.stdin ]]'
+
+new_case notice
+STUB_SESSION=factory-my-plan STUB_NOTICE='An agent waits for a usage limit.'
+launch "$scratch_repo" my-plan
+open_window
+assert 'a notice of the driver sends a notification' \
+  is_lines "$dir/notify-all.log" \
+  "$STUB_NOTICE See tmux session factory-my-plan (M-s)." \
+  'Claude factory' 'repo (my-plan)' Glass \
+  "$STUB_RESULT See tmux session factory-my-plan (M-s)." \
+  'Claude factory' 'repo (my-plan)' Glass
+assert 'the notice asks for the session of its own pane' \
+  has_lines "$dir/tmux-bin.log" display-message -p -t %0 '#S'
+
+new_case notice-no-session
+STUB_NOTICE='An agent waits for a usage limit.'
+launch "$scratch_repo" my-plan
+open_window
+assert 'a notice without a session names none' \
+  is_lines "$dir/notify-all.log" \
+  "$STUB_NOTICE" 'Claude factory' 'repo (my-plan)' Glass \
+  "$STUB_RESULT" 'Claude factory' 'repo (my-plan)' Glass
+
+new_case notice-words
+STUB_NOTICE="it's \"late\" in \$HOME * \\ \`id\`; \$(id)"
+launch "$scratch_repo" "$odd"
+open_window
+assert 'a label and a text with quotes and $ arrive unchanged' \
+  has_lines "$dir/notify-all.log" \
+  "$STUB_NOTICE" 'Claude factory' "repo ($odd)" Glass "$STUB_RESULT"
+
+new_case notice-user
+STUB_NOTICE='An agent waits.'
+typeset user_command="sh -c 'echo \"\$2\" >\"\$1\"' sh ${(qq)dir}/by-user"
+launch "$scratch_repo" my-plan --notify-command "$user_command"
+open_window
+read_result_file run
+read_notify_command run "$library" my-plan
+assert 'a notify command of the user wins' eval \
+  'is_lines "$dir/run.args" run my-plan --result-file "$result_file" \
+    --draft-pr --notify-command "$notify_command" \
+    --notify-command "$user_command" &&
+    is_lines "$dir/by-user" "$STUB_NOTICE" &&
+    lacks "$dir/notify-all.log" "$STUB_NOTICE"'
 
 print -r -- $'\n# The commands for a shell without the functions'
 
