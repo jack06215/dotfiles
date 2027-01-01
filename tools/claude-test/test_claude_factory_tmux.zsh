@@ -1,7 +1,9 @@
 #!/usr/bin/env zsh
-# Tests for claude_factory_run in dot_config/zsh/src/claude.zsh.tmpl with a real
-# tmux: where a client goes when the session of a run closes. The driver, the
-# notification and caffeinate are stubs.
+# Tests for claude_factory_run and claude_factory_dashboard in
+# dot_config/zsh/src/claude.zsh.tmpl with a real tmux: where a client goes when
+# the session of a run closes, and where the panes and the focus are after a
+# closed view comes back. The driver, its views, the notification and caffeinate
+# are stubs.
 #
 #   zsh tools/claude-test/test_claude_factory_tmux.zsh
 #
@@ -31,6 +33,12 @@ export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
 typeset repo=${0:A:h:h:h}
 typeset real_tmux=${commands[tmux]} real_home=$HOME
 integer failures=0 total=0
+
+# A pane: its id, 1 when it has the focus, 1 when it is dead, its left edge, top
+# edge, width and height, and its view, which the Event log does not have.
+typeset pane_format='#{pane_id} #{pane_active} #{pane_dead}'
+pane_format+=' #{pane_left} #{pane_top} #{pane_width} #{pane_height}'
+pane_format+=' #{@factory_view}'
 
 # The folder of the two sockets. It is empty before the folder exists and after
 # cleanup has removed it.
@@ -319,6 +327,8 @@ function print_state() {
   tmux list-sessions
   print -r -- "- hooks of the run session $run:"
   tmux show-hooks -t "=$run:"
+  print -r -- "- panes of the run session $run, as $pane_format:"
+  tmux list-panes -t "=$run:" -F "$pane_format"
   print -r -- "- pane of the driver $driver_pane:"
   # Without its empty lines.
   print -rl -- ${(f)"$(tmux capture-pane -p -J -S - -t "$driver_pane" 2>&1)"}
@@ -470,11 +480,143 @@ function switched_stays_later() {
     need 'the client is on other' is_on "$client" other
 }
 
+# read_places: sets places to the left edge, top edge, width and height of each
+# pane of the run, and panes to its id. The keys are Progress, Live, and log for
+# the Event log. Sets focus to the id of the pane with the focus.
+function read_places() {
+  local line name
+  local -a words
+  places=() panes=() focus=''
+  for line in ${(f)"$(tmux list-panes -t "=$run:" -F "$pane_format" \
+    2>/dev/null)"}; do
+    words=("${(@s: :)line}")
+    name=${words[8]:-log}
+    places[$name]="${words[4,7]}"
+    panes[$name]=${words[1]}
+    if [[ ${words[2]} == 1 ]]; then
+      focus=${words[1]}
+    fi
+  done
+}
+
+# at_start_places: each of the three panes has its place from the start. A view
+# that opens on the other side of the split can differ by one cell, because tmux
+# rounds the percentage.
+function at_start_places() {
+  local name
+  local -a old new
+  local -i i
+  ((${#places} == 3)) || return
+  for name in Progress Live log; do
+    old=(${=start_places[$name]})
+    new=(${=places[$name]})
+    ((${#old} == 4 && ${#new} == 4)) || return
+    for i in 1 2 3 4; do
+      ((new[i] - old[i] <= 1 && old[i] - new[i] <= 1)) || return
+    done
+  done
+}
+
+# shows_watch <pane>: the view in the pane works.
+function shows_watch() {
+  [[ $(tmux capture-pane -p -t "$1" 2>/dev/null) == *'stub watch'* ]]
+}
+
+# pane_gone <pane>
+function pane_gone() {
+  local -a ids
+  ids=(${(f)"$(tmux list-panes -a -F '#{pane_id}' 2>/dev/null)"})
+  ((${ids[(Ie)$1]} == 0))
+}
+
+# pane_dead <pane>: its program has ended, and the pane is still there.
+function pane_dead() {
+  [[ $(tmux list-panes -t "$1" -F '#{pane_id} #{pane_dead}' 2>/dev/null) == \
+    *"$1 1"* ]]
+}
+
+# start_dashboard <pane>: starts a run whose views work, and gives the focus to
+# Progress, Live or log. Sets start_places.
+function start_dashboard() {
+  start_case || return
+  reason='the run does not have the panes Progress, Live and Event log'
+  read_places
+  ((${#places} == 3)) || return
+  start_places=("${(@kv)places}")
+  need 'Progress works' shows_watch "${panes[Progress]}" &&
+    need 'Live works' shows_watch "${panes[Live]}" || return
+  reason="$1 did not get the focus"
+  tmux select-pane -t "${panes[$1]}" || return
+  save_state
+}
+
+# dashboard_opens <views>: claude_factory_dashboard says that it opened the
+# views. Then both views work, and each pane is where it was at the start.
+function dashboard_opens() {
+  reason='claude_factory_dashboard failed'
+  (cd -- "$scratch/repo" && claude_factory_dashboard my-plan) \
+    </dev/null >"$dir/dashboard.log" 2>&1 || return
+  reason="claude_factory_dashboard did not say that it opened $1"
+  [[ $(<"$dir/dashboard.log") == \
+    "claude_factory_dashboard: opened $1 in tmux session $run"$'\n'* ]] ||
+    return
+  read_places
+  reason='a pane is not where it was at the start'
+  at_start_places || return
+  need 'Progress works again' shows_watch "${panes[Progress]}" &&
+    need 'Live works again' shows_watch "${panes[Live]}"
+}
+
+# comes_back <views> <focus> <view>...: a Ctrl-C closes each view, and then
+# claude_factory_dashboard opens the views. The pane with the focus, which stays
+# open, keeps it.
+function comes_back() {
+  local views=$1 kept view
+  start_dashboard "$2" || return
+  kept=${panes[$2]}
+  shift 2
+  for view in "$@"; do
+    reason="$view got no Ctrl-C"
+    tmux send-keys -t "${panes[$view]}" C-c || return
+    need "$view is closed" pane_gone "${panes[$view]}" || return
+  done
+  dashboard_opens "$views" || return
+  reason='the focus moved'
+  [[ $focus == "$kept" ]]
+}
+
+function live_comes_back() {
+  comes_back Live Progress Live
+}
+
+function progress_comes_back() {
+  comes_back Progress Live Progress
+}
+
+function both_come_back() {
+  comes_back 'Progress and Live' log Progress Live
+}
+
+# tmux moves the focus when the dead pane closes.
+function dead_live_comes_back_with_focus() {
+  local dead pid
+  start_dashboard Live || return
+  dead=${panes[Live]}
+  reason='Live got no TERM'
+  pid=$(tmux display-message -p -t "$dead" '#{pane_pid}')
+  [[ $pid == [0-9]## ]] && kill -TERM "$pid" || return
+  need 'Live is dead' pane_dead "$dead" || return
+  dashboard_opens Live || return
+  reason='the new Live does not have the focus of the dead one'
+  [[ ${panes[Live]} != "$dead" && $focus == "${panes[Live]}" ]]
+}
+
 # run_case <function>: runs a case in servers of its own. After a failure, it
 # prints the reason and what tmux knew before and after.
 function run_case() {
   local dir=$scratch/cases/$1 reason='' run='' driver_pane='' client='' \
-    found_client=''
+    found_client='' focus=''
+  local -A places panes start_places
   local -i passed=0
   mkdir -p -- "$dir"
   : >"$dir/launch.log"
@@ -484,7 +626,7 @@ function run_case() {
     print_state >"$dir/after.log" 2>&1
     print -r -- "      $1: $reason"
     local file
-    for file in "$dir"/{launch,popup,before,after}.log(N); do
+    for file in "$dir"/{launch,popup,dashboard,before,after}.log(N); do
       print -r -- "      --- ${file:t}"
       sed 's/^/      /' "$file"
     done
@@ -560,14 +702,15 @@ function has_in_order() {
 }
 
 # failed_case_shows_state: a case that fails prints its reason. For the time
-# before and after, it prints the clients with their sessions, the hooks of the
-# run session and the text of the driver pane. The terminal shows that text too,
-# so the order counts.
+# before and after, it prints the clients with their sessions, the hooks and the
+# panes of the run session and the text of the driver pane. The terminal shows
+# that text too, so the order counts.
 function failed_case_shows_state() {
   local output
   local -a state=(
     '- clients:' /dev/ ' is on factory-' '- sessions:'
     '- hooks of the run session factory-' client-session-changed run-shell
+    '- panes of the run session factory-' ' Progress' ' Live'
     '- pane of the driver %' 'starts a shell here' '- terminal:'
   )
   run_case fails_on_purpose >"$scratch/failed-case.log" 2>&1
@@ -618,6 +761,14 @@ assert 'q detaches a switched client with no other session' \
   run_case q_detaches_without_other_session
 assert 'a switched client stays after another session closes' \
   run_case switched_stays_later
+assert 'Live comes back to its place, and the focus stays' \
+  run_case live_comes_back
+assert 'Progress comes back to its place, and the focus stays' \
+  run_case progress_comes_back
+assert 'both views come back to their places, and the focus stays' \
+  run_case both_come_back
+assert 'a new Live has the place and the focus of a dead one' \
+  run_case dead_live_comes_back_with_focus
 assert 'a case that fails prints what tmux knew' failed_case_shows_state
 assert 'the test stops its servers and removes their sockets' \
   cleanup_removes_sockets

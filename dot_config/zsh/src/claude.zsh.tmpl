@@ -645,6 +645,10 @@ function claude_overnight_watch() {
 # completes gets a draft pull request, if its front matter has `pull_request`.
 # On the company machine, that needs your own --draft-pr.
 #
+# The session has the name of the plan, such as factory-my-plan. For a queue, it
+# has the first plan and the number of the others: factory-my-plan+2. When a
+# session has that name already, the new one gets -2, -3 and so on at its end.
+#
 # Arguments:
 #   The plans. Each one is a path to a plan.md or to its folder, or the name of
 #   a plan of the current repository.
@@ -666,10 +670,11 @@ function claude_overnight_watch() {
 #   Live        what the agent or the check does now, from `watch --live`
 #   Event log   the lines of the driver
 #
-# Ctrl-C closes Progress or Live, and the run continues. When the run ends, the
-# Event log shows the report of the driver and the new commits, and a desktop
-# notification gives the result. The three panes stay until you press a key in
-# the Event log, which then has the focus:
+# Ctrl-C closes Progress or Live, and the run continues.
+# claude_factory_dashboard opens them again. When the run ends, the Event log
+# shows the report of the driver and the new commits, and a desktop notification
+# gives the result. The three panes stay until you press a key in the Event log,
+# which then has the focus:
 #
 #   q       closes the tmux session with all its panes
 #   Enter   closes Progress and Live, and starts a shell in the Event log
@@ -729,10 +734,12 @@ function claude_factory_run() {
     return 1
   fi
 
-  local target
-  target=factory-$(date +%Y%m%d-%H%M%S)
+  local target stamp plan_name
+  target=$(_claude_factory_session_name "${plans[@]}") || return
+  plan_name=$(_claude_factory_plan_name "${plans[1]}") || return
+  stamp=$(date +%Y%m%d-%H%M%S)
   # The driver creates the file, and _claude_factory_run removes it.
-  local result_file=${${TMPDIR:-/tmp}%/}/$target.result
+  local result_file=${${TMPDIR:-/tmp}%/}/factory-$stamp.result
   local subcommand=run
   if ((${#plans} > 1)); then
     subcommand=queue
@@ -768,14 +775,219 @@ function claude_factory_run() {
   tmux set-option -t "=$target:" @hatch_dedicated claude
   tmux set-option -t "=$target:" detach-on-destroy on
   _claude_factory_keep_clients "$target"
+  # These say later which plans and which repository the dashboard is for.
+  # ${(Q)${(z)value}} gives the plans back.
+  tmux set-option -p -t "$log_pane" @factory_plans "${(j: :)${(q)plans[@]}}"
+  tmux set-option -p -t "$log_pane" @factory_root "$root"
   _claude_factory_views "$log_pane" "$root" "${plans[@]}"
 
   print -r -- "claude_factory_run: started $label in tmux session $target"
   print -r -- 'Watch: prefix + u, then Enter on its row. M-d closes the view.'
+  print -r -- "Progress or Live gone? claude_factory_dashboard $plan_name"
   # No = before the names: zsh reads a word such as =name as the path of a
   # command. tmux does not attach from inside tmux, where M-s works.
   print -r -- "At any time: M-s, or outside tmux: tmux attach -t $target"
   print -r -- "To stop the run: tmux kill-session -t $target"
+}
+
+# Open each of Progress and Live that is missing in the tmux session of a run
+# that claude_factory_run started, such as after a Ctrl-C there. The focus does
+# not move: a view that replaces a dead one with the focus gets it. No terminal
+# goes to another session.
+#
+#   claude_factory_dashboard my-plan
+#
+# Each plan of a queue finds the session of the queue, and the new view watches
+# all its plans. Inside a repository, only its own runs count. It also works
+# after the run has ended, until the session closes.
+#
+# Arguments:
+#   The plan: its name, or a path as for claude_factory_run.
+# Returns:
+#   64 for wrong arguments, 127 when tmux or pycli_cmdline is missing, and 1
+#   when there is no dashboard, when several repositories have one, or when a
+#   view does not open.
+function claude_factory_dashboard() {
+  emulate -L zsh
+
+  if (($# != 1)); then
+    print -ru2 -- 'usage: claude_factory_dashboard <plan>'
+    return 64
+  fi
+  if ((!$+commands[tmux])); then
+    print -ru2 -- 'claude_factory_dashboard: tmux not found'
+    return 127
+  fi
+  if ((!$+functions[pycli_cmdline])); then
+    print -ru2 -- \
+      'claude_factory_dashboard: pycli_cmdline not found (pycli.zsh)'
+    return 127
+  fi
+
+  local log_pane root session
+  log_pane=$(_claude_factory_find_log "$1") || return
+  root=$(tmux show-options -pqv -t "$log_pane" @factory_root)
+  session=$(tmux display-message -p -t "$log_pane" '#{session_name}')
+  local -a plans
+  plans=("${(@Q)${(z)$(tmux show-options -pqv -t "$log_pane" \
+    @factory_plans)}}")
+
+  # A view that failed stays as a dead pane with its error. When it closes, tmux
+  # gives its focus to another pane, and the new view must take it back.
+  local line dead_focus=''
+  local -a words
+  local -A panes
+  for line in ${(f)"$(tmux list-panes -t "$log_pane" \
+    -F '#{pane_id} #{pane_dead} #{@factory_view} #{pane_active}' \
+    2>/dev/null)"}; do
+    words=("${(@s: :)line}")
+    [[ ${words[3]} == (Progress|Live) ]] || continue
+    if [[ ${words[2]} == 0 ]]; then
+      panes[${words[3]}]=${words[1]}
+    else
+      if [[ ${words[4]} == 1 ]]; then
+        dead_focus=${words[3]}
+      fi
+      tmux kill-pane -t "${words[1]}" 2>/dev/null
+    fi
+  done
+
+  local view from
+  local -a opened split
+  for view in Progress Live; do
+    [[ -z ${panes[$view]} ]] || continue
+    if [[ $view == Live ]]; then
+      from=${panes[Progress]}
+      split=(-h -l 55%)
+    elif [[ -n ${panes[Live]} ]]; then
+      from=${panes[Live]}
+      split=(-h -b -l 45%)
+    else
+      from=$log_pane
+      split=(-v -b -l 80%)
+    fi
+    if ! panes[$view]=$(_claude_factory_open_view "$view" "$from" "$root" \
+      -d "${split[@]}" -- "${plans[@]}"); then
+      print -ru2 -- "claude_factory_dashboard: cannot open $view in tmux" \
+        "session $session"
+      return 1
+    fi
+    if [[ $view == "$dead_focus" ]]; then
+      tmux select-pane -t "${panes[$view]}"
+    fi
+    opened+=("$view")
+  done
+
+  local result='Progress and Live are open'
+  if ((${#opened} > 0)); then
+    result="opened ${(j: and :)opened}"
+  fi
+  print -r -- "claude_factory_dashboard: $result in tmux session $session"
+  print -r -- "Go there: M-s, or outside tmux: tmux attach -t $session"
+}
+
+# Print the id of the Event log pane of a run of the plan. Inside a repository,
+# only its own runs count. Of several, a run that still works wins over one that
+# has ended, and then the newest one wins.
+#
+# Arguments:
+#   The plan, as claude_factory_dashboard takes it.
+function _claude_factory_find_log() {
+  emulate -L zsh
+  local wanted repo_root
+  wanted=$(_claude_factory_plan_name "$1") || return
+  repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+
+  local line pane plan root best
+  local -a names
+  local -aU roots
+  local -i busy best_busy=0
+  for line in ${(f)"$(tmux list-panes -a -F '#{pane_id} #{@factory_plans}' \
+    2>/dev/null)"}; do
+    pane=${line%% *}
+    line=${line#* }
+    [[ -n $line ]] || continue
+    names=()
+    for plan in "${(@Q)${(z)line}}"; do
+      names+=("$(_claude_factory_plan_name "$plan")")
+    done
+    ((${names[(Ie)$wanted]} > 0)) || continue
+
+    root=$(tmux show-options -pqv -t "$pane" @factory_root 2>/dev/null)
+    [[ -z $repo_root || $root == "$repo_root" ]] || continue
+    roots+=("$root")
+
+    busy=0
+    if [[ $(tmux show-options -pqv -t "$pane" @hatch_run 2>/dev/null) \
+      == 'claude-factory|busy|'* ]]; then
+      busy=1
+    fi
+    # tmux counts the ids up, so the highest number is the newest pane.
+    if [[ -z $best ]] || ((busy > best_busy ||
+      (busy == best_busy && ${pane#\%} > ${best#\%}))); then
+      best=$pane
+      best_busy=$busy
+    fi
+  done
+
+  if [[ -z $best ]]; then
+    print -ru2 -- "claude_factory_dashboard: no dashboard for $1;" \
+      "to watch it here: claude_factory watch $1"
+    return 1
+  fi
+  if ((${#roots} > 1)); then
+    print -ru2 -- "claude_factory_dashboard: $1 has a dashboard in several" \
+      'repos; run it in one of:'
+    print -rlu2 -- "${roots[@]}"
+    return 1
+  fi
+  print -r -- "$best"
+}
+
+# Print the name of a plan: the folder of a plan.md, the last part of another
+# path, or else the argument itself.
+#
+# Arguments:
+#   The plan, as claude_factory_run takes it.
+function _claude_factory_plan_name() {
+  emulate -L zsh
+  local plan=$1
+  # The same test for a path as in claude_factory_run.
+  if [[ $plan == '~'* ]]; then
+    plan=${plan%/}
+  elif [[ $plan == */* || $plan == *.md || -e $plan ]]; then
+    plan=${plan:a}
+  else
+    print -r -- "$plan"
+    return
+  fi
+  if [[ $plan == *.md ]]; then
+    plan=${plan:h}
+  fi
+  print -r -- "${plan:t}"
+}
+
+# Print a name for the tmux session of a run that no session has yet.
+#
+# Arguments:
+#   The plans.
+function _claude_factory_session_name() {
+  emulate -L zsh
+  local plan_name
+  plan_name=$(_claude_factory_plan_name "$1") || return
+  # tmux gives ., : and # a meaning of their own in a name.
+  local base=factory-${plan_name//[^a-zA-Z0-9_-]/-}
+  if (($# > 1)); then
+    base+=+$(($# - 1))
+  fi
+
+  local name=$base
+  local -i number=1
+  while tmux has-session -t "=$name" 2>/dev/null; do
+    number+=1
+    name=$base-$number
+  done
+  print -r -- "$name"
 }
 
 # Keep each client that switched into the session of a run when the session
@@ -832,24 +1044,48 @@ function _claude_factory_views() {
 
   # Live comes last, so that it has the focus: a Ctrl-C there does not reach the
   # run, and its earlier lines are the ones to scroll to.
-  local title view_cmd pane=$log_pane
-  local -a flags split
-  for title in Progress Live; do
-    if [[ $title == Progress ]]; then
-      flags=() split=(-v -b -l 80%)
-    else
-      flags=(--live) split=(-h -l 55%)
-    fi
-    view_cmd=$(pycli_cmdline claude_factory watch "$@" "${flags[@]}") || return
-    # The view ends with 130 after a Ctrl-C. Without the trap, the signal ends
-    # this shell too, which counts as a failure.
-    pane=$(tmux split-window "${split[@]}" -P -F '#{pane_id}' -t "$pane" \
-      -c "$root" -- zsh -c 'trap : INT; eval "$1"; rc=$?
-        ((rc == 130)) || exit $rc' zsh "$view_cmd") || return
-    tmux select-pane -t "$pane" -T "$title"
-    # The run closes the pane by this mark.
-    tmux set-option -p -t "$pane" @overnight_watch 1
+  local progress_pane
+  progress_pane=$(_claude_factory_open_view Progress "$log_pane" "$root" \
+    -v -b -l 80% -- "$@") || return
+  _claude_factory_open_view Live "$progress_pane" "$root" \
+    -h -l 55% -- "$@" >/dev/null
+}
+
+# Open one view of a run in a new pane, and print the id of the pane. Fails only
+# when there is no pane: an error after the split stops nothing.
+#
+# Arguments:
+#   The view: Progress or Live.
+#   The pane to split.
+#   The root of the repository.
+#   The flags of tmux split-window for the place and the size, and then --.
+#   The plans.
+function _claude_factory_open_view() {
+  emulate -L zsh
+  local view=$1 pane=$2 root=$3
+  shift 3
+  local -a split flags
+  while (($# > 0)) && [[ $1 != -- ]]; do
+    split+=("$1")
+    shift
   done
+  shift
+  if [[ $view == Live ]]; then
+    flags=(--live)
+  fi
+
+  local view_cmd
+  view_cmd=$(pycli_cmdline claude_factory watch "$@" "${flags[@]}") || return
+  # The view ends with 130 after a Ctrl-C. Without the trap, the signal ends
+  # this shell too, which counts as a failure.
+  pane=$(tmux split-window "${split[@]}" -P -F '#{pane_id}' -t "$pane" \
+    -c "$root" -- zsh -c 'trap : INT; eval "$1"; rc=$?
+      ((rc == 130)) || exit $rc' zsh "$view_cmd") || return
+  tmux select-pane -t "$pane" -T "$view"
+  # The run closes the pane by this mark.
+  tmux set-option -p -t "$pane" @overnight_watch 1
+  tmux set-option -p -t "$pane" @factory_view "$view"
+  print -r -- "$pane"
 }
 
 # Drop the keys that wait in stdin. The terminal must be in the mode -icanon, or
@@ -936,7 +1172,8 @@ function _claude_factory_run() {
 
   print -r -- "claude_factory_run: $label, started $(date '+%F %T')."
   print -r -- 'M-d closes this view, and the run continues. Ctrl-C closes' \
-    'only Progress or Live, and does nothing here. To stop the run:' \
+    'only Progress or Live, and does nothing here.' \
+    'claude_factory_dashboard <plan> opens them again. To stop the run:' \
     'prefix + u, then ctrl-x on its row. tmux kill-session stops it too.'
 
   # See _claude_overnight_run for stty and the trap. The & goes inside the

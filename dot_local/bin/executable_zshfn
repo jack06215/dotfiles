@@ -23,6 +23,7 @@
 typeset -A funcs=(
   s3_fetch_blob aws.zsh
   claude_cmds claude.zsh
+  claude_factory_dashboard 'pycli.zsh claude.zsh'
   claude_factory_report claude.zsh
   claude_factory_run 'pycli.zsh claude.zsh'
   gbp git.zsh

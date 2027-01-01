@@ -17,7 +17,7 @@ from `$ZDOTDIR/src`, and calls the function with the same arguments.
 | --- | --- |
 | `s3_fetch_blob` | `aws.zsh` |
 | `claude_cmds`, `claude_factory_report` | `claude.zsh` |
-| `claude_factory_run` | `pycli.zsh`, `claude.zsh` |
+| `claude_factory_dashboard`, `claude_factory_run` | `pycli.zsh`, `claude.zsh` |
 | `gbp`, `gcg` | `git.zsh` |
 | `jqc`, `jqf` | `jq.zsh` |
 | `share` (Termux only) | `termux_share.zsh` |
