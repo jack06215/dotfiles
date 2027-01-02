@@ -371,7 +371,7 @@ the evidence of each rule.
 
 | Detector `type` | references/patterns.md heading | Tier | What needs reading |
 |---|---|---|---|
-| `x-offer-closer` | Chatbot artifacts | P0 | Whether the writer needs the answer to go on |
+| `x-offer-closer` | Chatbot artifacts | P0 | Whether the writer needs the answer to go on, or whether a person left the comment for a coauthor |
 | `x-placeholder` | Unfilled placeholders | P0 | Whether the text is a template or a draft |
 | `x-emoji-marker` | Formatting | P1 | Whether the emoji carries a value |
 | `x-footnote-mark` | Chatbot citation markup leaks | P1 | Whether the mark belongs to a footnote that is there |
@@ -382,5 +382,5 @@ the evidence of each rule.
 | `x-costless-gain` | Tradeoff-free promises | P2 | Whether the object is concrete, or the text names the cost |
 | `x-negated-report` | Negation chains | P2 | Whether it answers a question of the reader, and whether the form repeats |
 | `x-artifact-verb` | Mannered prose | P2 | Whether the verb is literal, and whether the form repeats |
-| `x-consequence-clause` | Superficial -ing analyses | P2 | Whether the reader can see the effect without it, and whether the form repeats |
+| `x-consequence-clause` | Superficial -ing analyses | P2 | Whether the reader can see the effect or the limit without it, and whether the form repeats |
 | `x-label-colon` | Infomercial engagement hooks | P2 | Whether the label introduces a list, and whether the form repeats |
