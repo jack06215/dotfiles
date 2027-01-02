@@ -361,7 +361,8 @@ These `###` headings are not detection rules. Each needs a reason.
 ## E. Types of `--rules extended` (not from upstream)
 
 Sections A to D describe upstream alone. With `--rules extended`, the engine has
-nine more types, and each one extends a heading of `../references/patterns.md`.
+thirteen more types, and each one extends a heading of
+`../references/patterns.md`.
 Section C still holds for meaning: where it calls a form judgment-only, an `x-`
 type can report the form, but only reading settles whether it is a finding.
 
@@ -379,3 +380,7 @@ the evidence of each rule.
 | `x-contrast-frame` | Sentence structure | P2 | Whether the dismissed half is a real alternative |
 | `x-signpost` | Transition phrases to remove or rewrite | P2 | Whether the phrase is literal |
 | `x-costless-gain` | Tradeoff-free promises | P2 | Whether the object is concrete, or the text names the cost |
+| `x-negated-report` | Negation chains | P2 | Whether it answers a question of the reader, and whether the form repeats |
+| `x-artifact-verb` | Mannered prose | P2 | Whether the verb is literal, and whether the form repeats |
+| `x-consequence-clause` | Superficial -ing analyses | P2 | Whether the reader can see the effect without it, and whether the form repeats |
+| `x-label-colon` | Infomercial engagement hooks | P2 | Whether the label introduces a list, and whether the form repeats |
