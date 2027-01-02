@@ -204,6 +204,12 @@ the final text too, because `validate` does not check these types. Account for
 each `extendedIssues` hit that is left: repair it within the editing budget, or
 report it as a residual with the reason.
 
+Four of these types are ordinary English when a text has them once:
+`x-negated-report`, `x-artifact-verb`, `x-consequence-clause` and
+`x-label-colon`. Report such a type only when one paragraph has it twice, or the
+whole text has it three times. Count in the text, because the detector lists the
+same words only once.
+
 ---
 
 <!-- patterns:catalog -->
